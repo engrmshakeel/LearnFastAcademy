@@ -103,6 +103,7 @@ data class AdminSummary(
     val liveNow: Int = 0,
     val enrollmentsPending: Int = 0,
     val courses: Int = 0,
+    val teacherRequestsPending: Int = 0,
     val settings: AccessSettings = AccessSettings(),
 )
 
@@ -141,7 +142,12 @@ data class LiveAbsent(val userId: Long, val name: String, val rollNo: String? = 
 
 @Serializable
 data class LiveJoin(val url: String, val appUrl: String, val room: String, val server: String, val displayName: String,
-                    val isModerator: Boolean = false, val liveClass: LiveClass? = null)
+                    val isModerator: Boolean = false, val liveClass: LiveClass? = null, val embed: LiveEmbed? = null)
+
+/** v1.5: JaaS room opened inside the app (null when the server has no JaaS keys: open [LiveJoin.url] in the browser). */
+@Serializable
+data class LiveEmbed(val provider: String = "jaas", val domain: String, val room: String, val jwt: String, val scriptUrl: String,
+                     val displayName: String = "", val subject: String = "", val isModerator: Boolean = false, val url: String = "")
 
 // ---------------------------------------------------------------- v1.4 teacher contacts (student home)
 @Serializable
@@ -164,6 +170,7 @@ data class Course(
     val myStatus: String? = null,          // none | pending | active | rejected | expired | cancelled (students)
     val myExpiresAt: String? = null, val hasAccess: Boolean = false,
     val outline: List<CourseSubject>? = null, val paymentInstructions: String? = null, val myRequest: Enrollment? = null,
+    val canEdit: Boolean = false,          // v1.5: teaches it (a teacher who only bought access can view, not edit)
 ) {
     val isFree get() = price <= 0.0
     val accessLabel get() = accessDays?.let { "$it days access" } ?: "Lifetime access"
@@ -183,13 +190,55 @@ data class Enrollment(
     val status: String, val amount: Double? = null, val method: String? = null, val txnRef: String? = null,
     val note: String? = null, val adminNote: String? = null, val requestedAt: String = "", val decidedAt: String? = null, val expiresAt: String? = null,
     val kind: String = "course",            // v1.4: course | class (join request for a tuition class)
+    // v1.5 payment screenshot and teacher requests
+    val requesterRole: String? = null, val freeRequest: Boolean = false, val proofFileId: Long? = null,
+    val expectedAmount: Double? = null, val checks: PaymentChecks? = null,
 ) {
     val isClass get() = kind == "class"
+    val byTeacher get() = requesterRole == "teacher"
     val methodLabel get() = when (method) {
         "jazzcash" -> "JazzCash"; "easypaisa" -> "Easypaisa"; "bank" -> "Bank transfer"; "cash" -> "Cash"
-        "admin" -> "Enrolled by admin"; "free" -> "Free course"; else -> method ?: ""
+        "admin" -> "Enrolled by admin"; "free" -> "Free course"; "free_request" -> "Asks for free access"
+        "teacher" -> "Added by a teacher"; else -> method ?: ""
     }
 }
+
+/** v1.5: what the server found on the payment screenshot, for the admin. */
+@Serializable
+data class PaymentChecks(
+    val amountSeen: Double? = null, val amountMatches: Boolean? = null, val accountMatches: Boolean? = null,
+    val refOnReceipt: Boolean? = null, val duplicateRef: Boolean = false, val duplicateImage: Boolean = false,
+    val receipt: ReceiptFields? = null,
+)
+
+/** v1.5: fields read from receipt text (POST /payments/read). */
+@Serializable
+data class ReceiptFields(
+    val method: String? = null, val amount: Double? = null, val txnRef: String? = null, val date: String? = null,
+    val sender: String? = null, val receiver: String? = null, val account: String? = null, val looksLikeReceipt: Boolean = false,
+)
+
+/** v1.5: a teacher asks the admin to add / remove a student or to teach a subject. */
+@Serializable
+data class TeacherRequest(
+    val id: Long, val kind: String, val status: String, val teacherId: Long, val teacherName: String? = null,
+    val batchId: Long, val batchName: String? = null, val isCourse: Boolean = false,
+    val subjectId: Long? = null, val subjectName: String? = null, val currentTeacherName: String? = null,
+    val studentId: Long? = null, val studentName: String? = null, val rollNo: String? = null,
+    val note: String? = null, val adminNote: String? = null, val requestedAt: String = "", val decidedAt: String? = null,
+) {
+    val title get() = when (kind) { "add_student" -> "Add student"; "remove_student" -> "Remove student"; else -> "Teach subject" }
+    val what get() = when (kind) {
+        "teach_subject" -> "Teach $subjectName in $batchName" + (currentTeacherName?.let { " (now: $it)" } ?: "")
+        "add_student" -> "Add $studentName${rollNo?.let { " #$it" } ?: ""} to $batchName"
+        else -> "Remove $studentName${rollNo?.let { " #$it" } ?: ""} from $batchName"
+    }
+}
+
+/** v1.5: an academy student a teacher can ask to add to their class. */
+@Serializable
+data class DirectoryStudent(val id: Long, val name: String, val rollNo: String? = null, val classLevel: String? = null,
+                            val area: String? = null, val requestPending: Boolean = false)
 
 // ---------------------------------------------------------------- v1.4 open sign-up: classes and subject teachers
 @Serializable
@@ -200,6 +249,7 @@ data class ClassInfo(
     val myStatus: String? = null,           // none | pending | active | rejected | cancelled (students)
     val hasAccess: Boolean = false, val paymentInstructions: String? = null, val myRequest: Enrollment? = null,
     val teacherOptions: List<TeacherOption>? = null,
+    val iTeach: Boolean = false,            // v1.5: the signed-in teacher teaches in this class
 ) {
     val timing get() = listOfNotNull(days, timeSlot).joinToString(" · ")
 }
@@ -208,6 +258,7 @@ data class ClassInfo(
 data class ClassSubject(
     val id: Long, val name: String, val colorHex: String? = null, val teacherId: Long? = null, val teacherName: String? = null,
     val myTeacherId: Long? = null, val myTeacherName: String? = null,
+    val iTeach: Boolean = false, val myTeachRequest: String? = null, // v1.5 (teachers)
 )
 
 @Serializable

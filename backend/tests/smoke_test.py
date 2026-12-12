@@ -17,6 +17,15 @@ def call(m, path, tok=None, expect=None, **kw):
     except Exception: return r
 def atok(x): return x["tokens"]["access_token"] if "tokens" in x else x.get("access_token")
 def tok(x): return x["tokens"]["access_token"] if "tokens" in x else x.get("access_token")
+import zlib, struct
+def payment_png(seed):
+    """A tiny valid PNG; different seeds give different bytes (and sha256)."""
+    raw = b"".join(b"\x00" + bytes([(seed * 7 + i) % 256, seed % 256, 99]) * 4 for i in range(4))
+    def chunk(t, d): return struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d) & 0xffffffff)
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 4, 4, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b"")
+def proof(token, seed, expect=None):
+    return call("POST", "/files", token, expect=expect, data={"purpose": "payment"}, files={"file": (f"pay{seed}.png", payment_png(seed), "image/png")})
+RECEIPT = "JazzCash\nTransaction Successful\nAmount Rs. 2,500.00\nTo: Learn Fast Academy 0300-0000000\nFrom: Ali Khan\nTID: {tid}\n12/12/2026 10:15 PM"
 # v1.3: teacher sign-up needs admin approval by default.
 TREG = {"name": "Teacher T", "email": "t@example.test", "phone": "03111111111", "password": "secret123", "role": "teacher",
         "subjects": "Physics, Maths", "preferred_timing": "Evening", "qualification": "MSc Physics", "experience_years": 5}
@@ -40,6 +49,15 @@ bid = b["id"]
 s1 = call("POST", "/students", T, json={"name": "Ali Khan", "phone": "03001234567", "roll_no": "9-01", "batch_ids": [bid]})
 s2 = call("POST", "/students", T, json={"name": "Sara Ahmed", "email": "sara@example.test", "roll_no": "9-02", "batch_ids": [bid]})
 call("POST", f"/batches/{bid}/students", T, json={"student_ids": [s1["id"], s2["id"]]})
+# v1.5: a teacher's additions wait for the admin
+roster0 = call("GET", f"/batches/{bid}/students", T)
+if any(x["id"] in (s1["id"], s2["id"]) for x in (roster0 if isinstance(roster0, list) else roster0.get("items", []))):
+    print("students added without approval"); fails.append("add_needs_approval")
+treqs = call("GET", "/teacher-requests?status=pending&kind=add_student", A)
+mine = [q for q in treqs if q["batch_id"] == bid and q["student_id"] in (s1["id"], s2["id"])]
+if len(mine) != 2: print("expected 2 add requests (deduped)", treqs); fails.append("add_requests")
+for q in mine: call("POST", f"/admin/teacher-requests/{q['id']}/approve", A)
+call("POST", f"/admin/teacher-requests/{mine[0]['id']}/approve", A, expect=409)
 sub = call("POST", f"/batches/{bid}/subjects", T, json={"name": "Physics"})
 ch = call("POST", f"/subjects/{sub['id']}/chapters", T, json={"title": "Forces", "tags": ["newton", "units"]})
 S1 = call("POST", "/auth/login", json={"identifier": "9-01", "password": s1["temporary_password"]})
@@ -205,7 +223,7 @@ lc2 = call("POST", "/live-classes", T, json={"batch_id": bid, "title": "Doubt cl
 up = call("GET", f"/live-classes?batch_id={bid}", S1)
 if not (up and up[0]["status"] == "live" and up[0]["can_join"] and len(up) == 2): fails.append("live list")
 j = call("POST", f"/live-classes/{lc2['id']}/join", S1)
-if "meet.jit.si/LearnFastAcademy-" not in j.get("url", "") or "Ali" not in j.get("display_name", ""): fails.append("join url")
+if not ("meet.jit.si/LearnFastAcademy-" in j.get("url", "") or (j.get("embed") and "8x8.vc/" in j["url"])) or "Ali" not in j.get("display_name", ""): fails.append("join url")
 sh = call("GET", f"/live-classes/{lc2['id']}", T)
 if [a["name"] for a in sh["attendees"]] != ["Ali Khan"] or [a["name"] for a in sh["absent"]] != ["Sara Ahmed"]: fails.append("live attendance")
 call("PATCH", f"/live-classes/{lc1['id']}", T, json={"title": "Forces revision 2", "duration_min": 500})
@@ -240,7 +258,7 @@ if call("GET", "/site/config").get("tiktok_pixel_id") != "CQ1A2B3C4D5E6F7G": fai
 call("PUT", "/admin/settings", A, json={"lead_forms_enabled": False})
 call("POST", "/leads", json=dict(FT, phone="03004444444"), expect=403)
 call("PUT", "/admin/settings", A, json={"lead_forms_enabled": True})
-if call("GET", "/app/version").get("latest_version_code") != 4: fails.append("version")
+if call("GET", "/app/version").get("latest_version_code") != 5: fails.append("version")
 # ---- v1.4: paid courses ----
 call("POST", "/courses", T, json={"name": "x"}, expect=403)                      # teachers cannot create courses
 call("POST", "/courses", A, json={"name": "Bad", "price": -5}, expect=422)
@@ -264,18 +282,28 @@ if cd["outline"][0]["chapters"][0]["videos"] != ["Waves lesson 1"] or "file_id" 
 call("GET", f"/videos/{cvid['id']}", S1, expect=403)                              # locked before paying
 call("GET", f"/materials?batch_id={cid}", S1, expect=403)
 call("GET", f"/files/{f['id']}/url", S1)                                          # (file also used by the open batch)
-call("POST", f"/courses/{cid}/enroll", S1, json={"method": "jazzcash"}, expect=422)  # needs transaction id
-call("POST", f"/courses/{cid}/enroll", S1, json={"method": "jazzcash", "txn_ref": "TX111"})
-cd = call("POST", f"/courses/{cid}/enroll", S1, json={"method": "jazzcash", "txn_ref": "TX112"})  # updates the waiting request
+call("POST", f"/courses/{cid}/enroll", S1, json={"method": "jazzcash", "txn_ref": "TX111"}, expect=422)  # v1.5: screenshot required
+call("POST", f"/courses/{cid}/enroll", S1, json={"method": "jazzcash", "txn_ref": "TX111", "proof_file_id": f["id"]}, expect=422)  # not a payment upload
+call("POST", f"/courses/{cid}/enroll", S1, json={"method": "jazzcash", "txn_ref": "TX111", "proof_file_id": proof(S1, 1)["id"]})
+pf1 = proof(S1, 2)
+cd = call("POST", f"/courses/{cid}/enroll", S1, json={"method": "jazzcash", "proof_file_id": pf1["id"],
+          "ocr_text": RECEIPT.format(tid="TX112")})  # updates the waiting request; the ID is read from the screenshot
 if cd["my_status"] != "pending" or cd["my_request"]["txn_ref"] != "TX112": fails.append("enrol pending")
 call("GET", f"/videos/{cvid['id']}", S1, expect=403)                              # still locked while pending
-call("POST", f"/courses/{cid}/enroll", T, json={"method": "cash"}, expect=403)
+call("POST", f"/courses/{cid}/enroll", T, json={"free_request": True}, expect=409)  # T teaches this course
 call("GET", "/admin/enrollments", T, expect=403)
 call("PUT", "/admin/site-settings", A, json={"course_payment_instructions": "JazzCash 0300-0000000 (Learn Fast Academy). Send the transaction ID."})
 if "JazzCash" not in (call("GET", f"/courses/{cid}", S1).get("payment_instructions") or ""): fails.append("payment instructions")
 if call("GET", "/admin/summary", A).get("enrollments_pending") != 1: fails.append("summary enrolments")
 en = call("GET", "/admin/enrollments?status=pending", A)
 if len(en) != 1 or en[0]["student_name"] != "Ali Khan" or en[0]["amount"] != 2500: fails.append("enrolment list")
+ck = en[0].get("checks") or {}
+if not (ck.get("amount_matches") and ck.get("account_matches") and ck.get("ref_on_receipt") and not ck.get("duplicate_ref")
+        and en[0]["proof_file_id"] == pf1["id"] and en[0]["requester_role"] == "student"): fails.append("payment checks"); print("    ", en[0])
+call("GET", f"/files/{pf1['id']}/url", A)                                           # admin opens the screenshot
+call("GET", f"/files/{pf1['id']}/url", S1)                                          # the payer too
+call("GET", f"/files/{pf1['id']}/url", T, expect=403)                               # teachers do not
+call("GET", f"/files/{pf1['id']}/url", S2, expect=403)
 ap1 = call("POST", f"/admin/enrollments/{en[0]['id']}/approve", A, json={})
 if ap1["status"] != "active" or not ap1["expires_at"]: fails.append("approve")
 call("POST", f"/admin/enrollments/{en[0]['id']}/approve", A, json={}, expect=409)
@@ -292,12 +320,14 @@ if os.environ.get("LFA_LOCAL_DB"):
     sql(f"UPDATE batch_students SET access_until = NOW() - INTERVAL 1 MINUTE WHERE batch_id = {cid}")
     call("GET", f"/videos/{cvid['id']}", S1, expect=403)
     if call("GET", f"/courses/{cid}", S1)["my_status"] != "expired": fails.append("course expired")
-    rn = call("POST", f"/courses/{cid}/enroll", S1, json={"method": "easypaisa", "txn_ref": "EP9"})  # renew
+    rn = call("POST", f"/courses/{cid}/enroll", S1, json={"method": "easypaisa", "txn_ref": "EP9", "proof_file_id": proof(S1, 3)["id"]})  # renew
     rid = call("GET", "/admin/enrollments?status=pending", A)[0]["id"]
     call("POST", f"/admin/enrollments/{rid}/approve", A, json={"days": 7})
     call("GET", f"/videos/{cvid['id']}", S1)
 # reject / revoke / direct enrol for the second student
-call("POST", f"/courses/{cid}/enroll", S2, json={"method": "bank", "txn_ref": "BANK-1"})
+call("POST", f"/courses/{cid}/enroll", S2, json={"method": "bank", "txn_ref": "TX112", "proof_file_id": proof(S2, 2)["id"]})  # same ID + same picture
+dup = call("GET", "/admin/enrollments?status=pending", A)[0]["checks"]
+if not (dup["duplicate_ref"] and dup["duplicate_image"]): fails.append("duplicate payment"); print("    ", dup)
 rj = call("GET", "/admin/enrollments?status=pending", A)[0]
 call("POST", f"/admin/enrollments/{rj['id']}/reject", A, json={"admin_note": "Payment not received"})
 if call("GET", f"/courses/{cid}", S2)["my_status"] != "rejected": fails.append("reject")
@@ -327,10 +357,11 @@ if not k10 or k10[0]["my_status"] != "none" or k10[0]["has_access"] or k10[0]["l
     fails.append("class catalog")
 if any(c["id"] == cid for c in cat): fails.append("courses are not classes")
 call("GET", f"/batches/{c10}", NK, expect=403)
-call("POST", f"/classes/{c10}/join", NK, json={"method": "jazzcash"}, expect=422)    # reference needed for a payment
-jr = call("POST", f"/classes/{c10}/join", NK, json={})                               # pay later
-if jr["my_status"] != "pending" or jr["my_request"]["method"] is not None: fails.append("join pending")
-jr = call("POST", f"/classes/{c10}/join", NK, json={"method": "easypaisa", "txn_ref": "EP-10"})
+call("POST", f"/classes/{c10}/join", NK, json={"method": "jazzcash"}, expect=422)    # v1.5: screenshot required
+call("POST", f"/classes/{c10}/join", NK, json={}, expect=422)                        # no "pay later" for a class with a fee
+call("POST", f"/classes/{c10}/join", NK, json={"method": "cash", "proof_file_id": proof(NK, 10)["id"]}, expect=422)  # no cash
+jr = call("POST", f"/classes/{c10}/join", NK, json={"method": "easypaisa", "txn_ref": "EP-10", "proof_file_id": proof(NK, 11)["id"]})
+if jr["my_status"] != "pending": fails.append("join pending")
 if jr["my_request"]["amount"] != 4000 or jr["my_request"]["txn_ref"] != "EP-10": fails.append("join with fee")
 call("POST", f"/classes/{c10}/join", T, json={}, expect=403)
 call("GET", "/admin/enrollments?kind=class", T, expect=403)
@@ -358,7 +389,9 @@ call("GET", f"/batches/{bid}/students", T2, expect=403)                         
 call("GET", f"/students/{nkid}/scoreboard", T2, expect=403)
 call("GET", f"/students/{nkid}/scoreboard", T)
 call("PATCH", f"/subjects/{chm['id']}", T2, json={"teacher_id": t2id}, expect=403)   # only the admin changes classes
-call("POST", f"/batches/{c10}/students", T, json={"student_ids": [s1["id"]]}, expect=403)
+call("POST", f"/batches/{c10}/students", T, json={"student_ids": [s1["id"]]})        # v1.5: becomes a request
+if not any(q["student_id"] == s1["id"] and q["batch_id"] == c10 for q in call("GET", "/teacher-requests?status=pending", T)): fails.append("add request")
+if any(u["id"] == s1["id"] for u in call("GET", f"/batches/{c10}/students", A)): fails.append("added without approval")
 st_t = call("PUT", f"/admin/users/{nkid}/teachers", A, json={"batch_id": c10, "teachers": [{"subject_id": chm["id"], "teacher_id": t2id}]})
 cls = [c for c in st_t["classes"] if c["id"] == c10][0]
 if [(x["name"], x["my_teacher_name"]) for x in cls["subjects"]] != [("Chemistry", "Teacher Two"), ("Maths", "Teacher T")] and \
@@ -373,6 +406,105 @@ call("PATCH", f"/admin/users/{t2id}", A, json={"extended_access": False})
 call("POST", f"/admin/enrollments/{ce[0]['id']}/revoke", A)
 if call("GET", f"/classes/{c10}", NK)["my_status"] != "cancelled": fails.append("class revoked")
 call("GET", f"/batches/{c10}", NK, expect=403)
+# ---- v1.5: payment screenshots, teacher requests, teacher course access ----
+rd = call("POST", "/payments/read", S1, json={"text": "Easypaisa\nYou have sent Rs 4,000 to\nReceiver Name: Learn Fast Academy\nAccount: 0345 1234567\nTrx ID: 21754938211\n12-Dec-2026"})
+if (rd["method"], rd["amount"], rd["txn_ref"], rd["date"], rd["account"]) != ("easypaisa", 4000.0, "21754938211", "2026-12-12", "03451234567") or not rd["looks_like_receipt"]:
+    fails.append("read easypaisa"); print("    ", rd)
+rd = call("POST", "/payments/read", S1, json={"text": "Meezan Bank\nFunds Transfer\nTotal Amount PKR 2,500.00\nTransaction Reference No: FT26346ABC12\nDate 2026-12-10"})
+if (rd["method"], rd["amount"], rd["txn_ref"], rd["date"]) != ("bank", 2500.0, "FT26346ABC12", "2026-12-10"): fails.append("read bank"); print("    ", rd)
+rd = call("POST", "/payments/read", S1, json={"text": "hello world"})
+if rd["looks_like_receipt"] or rd["amount"] is not None: fails.append("read nothing")
+proof(S1, 50, expect=None)
+call("POST", "/files", S1, data={"purpose": "payment"}, files={"file": ("x.pdf", pdf, "application/pdf")}, expect=415)  # images only
+# every subject has a teacher
+call("PATCH", f"/subjects/{sub['id']}", A, json={"teacher_id": 0}, expect=422)
+own = call("POST", f"/batches/{c10}/subjects", A, json={"name": "English"})
+if own["teacher_id"] is None: fails.append("subject default teacher")
+# a teacher sees every class, asks to teach a subject; the admin approves
+cls2 = {c["id"]: c for c in call("GET", "/classes", T2)}
+if bid not in cls2 or cls2[bid]["has_access"] or cls2[bid]["student_count"] is not None: fails.append("teacher class catalog"); print("    ", cls2.get(bid))
+phys = [x for x in cls2[bid]["subjects"] if x["id"] == sub["id"]][0]
+if phys["i_teach"] or phys["my_teach_request"] is not None: fails.append("teach flags")
+call("GET", f"/batches/{bid}/students", T2, expect=403)
+tq = call("POST", "/teacher-requests", T2, json={"kind": "teach_subject", "subject_id": sub["id"], "note": "I teach Physics"})
+if call("POST", "/teacher-requests", T2, json={"kind": "teach_subject", "subject_id": sub["id"]})["id"] != tq["id"]: fails.append("dedupe request")
+call("POST", "/teacher-requests", T, json={"kind": "teach_subject", "subject_id": sub["id"]}, expect=409)  # already its teacher
+if [x for x in call("GET", f"/classes/{bid}", T2)["subjects"] if x["id"] == sub["id"]][0]["my_teach_request"] != "pending": fails.append("teach pending")
+call("POST", f"/admin/teacher-requests/{tq['id']}/approve", T, expect=403)
+pend = call("GET", "/teacher-requests?status=pending", A)
+if not any(q["id"] == tq["id"] and q["current_teacher_name"] == "Teacher T" and q["teacher_name"] == "Teacher Two" for q in pend): fails.append("admin request list")
+if call("GET", "/admin/summary", A).get("teacher_requests_pending", 0) < 2: fails.append("summary teacher requests")
+call("POST", f"/admin/teacher-requests/{tq['id']}/approve", A)
+if call("GET", f"/batches/{bid}/subjects", T2)[0]["teacher_name"] != "Teacher Two": fails.append("teach approved")
+if sorted(u["id"] for u in call("GET", f"/batches/{bid}/students", T2)) != sorted([s1["id"], s2["id"]]): fails.append("new subject teacher roster")
+call("POST", f"/subjects/{sub['id']}/chapters", T2, json={"title": "Motion"})           # can now teach it
+# withdraw a request
+tq2 = call("POST", "/teacher-requests", T2, json={"kind": "teach_subject", "subject_id": mth["id"]})
+call("DELETE", f"/teacher-requests/{tq2['id']}", T, expect=403)
+if call("DELETE", f"/teacher-requests/{tq2['id']}", T2)["status"] != "cancelled": fails.append("cancel request")
+# add / remove students: the teacher picks from the academy list, the admin approves
+dirl = call("GET", f"/teacher/student-directory?batch_id={bid}", T)
+ids = [x["id"] for x in dirl]
+if s1["id"] in ids or nkid not in ids: fails.append("student directory"); print("    ", dirl)
+call("GET", f"/teacher/student-directory?batch_id={cid}", T2, expect=403)               # T2 does not teach the course
+aq = call("POST", "/teacher-requests", T, json={"kind": "add_student", "batch_id": bid, "student_id": nkid})
+if not [x for x in call("GET", f"/teacher/student-directory?batch_id={bid}&q=New", T) if x["id"] == nkid][0]["request_pending"]: fails.append("directory pending")
+call("POST", "/teacher-requests", T, json={"kind": "add_student", "batch_id": bid, "student_id": s1["id"]}, expect=409)  # already in it
+call("GET", f"/materials?batch_id={bid}", NK, expect=403)
+call("POST", f"/admin/teacher-requests/{aq['id']}/approve", A)
+call("GET", f"/materials?batch_id={bid}", NK)                                            # joined
+rq = call("DELETE", f"/batches/{bid}/students/{s2['id']}", T)
+if rq.get("status") != "pending": fails.append("remove request")
+call("GET", f"/materials?batch_id={bid}", S2)                                            # still in until approved
+rr = [q for q in call("GET", "/teacher-requests?kind=remove_student&status=pending", A) if q["student_id"] == s2["id"]][0]
+call("POST", f"/admin/teacher-requests/{rr['id']}/reject", A, json={"admin_note": "Keep her"})
+call("GET", f"/materials?batch_id={bid}", S2)
+rq = call("POST", "/teacher-requests", T, json={"kind": "remove_student", "batch_id": bid, "student_id": s2["id"]})
+call("POST", f"/admin/teacher-requests/{rq['id']}/approve", A)
+call("GET", f"/materials?batch_id={bid}", S2, expect=403)                                # removed
+call("POST", "/teacher-requests", T2, json={"kind": "add_student", "batch_id": cid, "student_id": s2["id"]}, expect=403)
+# a teacher may view a paid course after the admin approves (free or paid), but not change it
+cl2 = {c["id"]: c for c in call("GET", "/courses", T2)}
+if cid not in cl2 or cl2[cid]["has_access"] or cl2[cid]["can_edit"] or cl2[cid]["my_status"] != "none": fails.append("teacher course catalog"); print("    ", cl2.get(cid))
+call("GET", f"/videos/{cvid['id']}", T2, expect=403)
+call("POST", f"/courses/{cid}/enroll", T2, json={"method": "jazzcash"}, expect=422)    # paid needs a screenshot
+fr = call("POST", f"/courses/{cid}/enroll", T2, json={"free_request": True, "note": "Need it to prepare lessons"})
+if fr["my_status"] != "pending" or not fr["my_request"]["free_request"]: fails.append("free request")
+call("POST", f"/courses/{cid}/enroll", NK, json={"free_request": True}, expect=422)    # students cannot ask for free access
+tr = call("GET", "/admin/enrollments?status=pending&requester=teacher", A)
+if len(tr) != 1 or tr[0]["requester_role"] != "teacher" or not tr[0]["free_request"]: fails.append("teacher enrol list"); print("    ", tr)
+call("POST", f"/admin/enrollments/{tr[0]['id']}/approve", A, json={})
+call("GET", f"/videos/{cvid['id']}", T2)                                                # can view now
+c2 = call("GET", f"/courses/{cid}", T2)
+if not c2["has_access"] or c2["can_edit"]: fails.append("teacher course access"); print("    ", {k: c2[k] for k in ("has_access", "can_edit", "my_status")})
+call("PATCH", f"/videos/{cvid['id']}", T2, json={"title": "hacked"}, expect=403)          # cannot change it
+call("POST", f"/subjects/{csub['id']}/chapters", T2, json={"title": "x"}, expect=403)
+if call("GET", f"/batches/{cid}/students", T2) != []: fails.append("viewer sees no students")
+if any(u["id"] == t2id for u in call("GET", f"/batches/{cid}/students", A)): fails.append("teacher is not a course student")
+call("POST", f"/admin/enrollments/{tr[0]['id']}/revoke", A)
+call("GET", f"/videos/{cvid['id']}", T2, expect=403)
+# a teacher can also pay for a course with a screenshot
+call("POST", f"/courses/{cid}/enroll", T2, json={"method": "easypaisa", "proof_file_id": proof(T2, 60)["id"], "ocr_text": RECEIPT.format(tid="T2PAY1")})
+tp = call("GET", "/admin/enrollments?status=pending&requester=teacher", A)[0]
+if tp["txn_ref"] != "T2PAY1" or tp["free_request"]: fails.append("teacher paid request"); print("    ", tp)
+call("POST", f"/admin/enrollments/{tp['id']}/reject", A)
+# live class in the app (JaaS) when the server has keys
+if os.environ.get("LFA_JAAS_PUB"):
+    lc3 = call("POST", "/live-classes", T, json={"batch_id": bid, "title": "JaaS check", "start_now": True})
+    jt = call("POST", f"/live-classes/{lc3['id']}/join", T)
+    js = call("POST", f"/live-classes/{lc3['id']}/join", S1)
+    import base64
+    def claims(tkn): return json.loads(base64.urlsafe_b64decode(tkn.split(".")[1] + "=="))
+    em, es = jt.get("embed") or {}, js.get("embed") or {}
+    if not (em.get("provider") == "jaas" and "/LearnFastAcademy-" in em["room"] and em["room"].startswith("vpaas-magic-cookie-test/") and claims(em["jwt"])["context"]["user"]["moderator"] == "true"
+            and claims(es["jwt"])["context"]["user"]["moderator"] == "false" and es["url"].startswith("https://8x8.vc/")):
+        fails.append("jaas embed"); print("    ", em, es)
+    # verify the RS256 signature with the public key
+    h, pl, sg = es["jwt"].split(".")
+    open("/tmp/_jaas_in", "wb").write(f"{h}.{pl}".encode()); open("/tmp/_jaas_sig", "wb").write(base64.urlsafe_b64decode(sg + "=="))
+    v = subprocess.run(["openssl", "dgst", "-sha256", "-verify", os.environ["LFA_JAAS_PUB"], "-signature", "/tmp/_jaas_sig", "/tmp/_jaas_in"], capture_output=True, text=True)
+    print("   jaas signature:", v.stdout.strip())
+    if "Verified OK" not in v.stdout: fails.append("jaas signature")
 # refresh rotation
 lg = call("POST", "/auth/login", json={"identifier": "t@example.test", "password": "secret123"})
 rt = (lg.get("tokens") or lg)["refresh_token"]

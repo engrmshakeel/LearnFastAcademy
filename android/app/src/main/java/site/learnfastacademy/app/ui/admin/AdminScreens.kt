@@ -145,7 +145,9 @@ fun AdminTab(app: AppViewModel, nav: NavHostController, vm: AdminViewModel = hil
                     GradientStat("Waiting", s.pending.toString(), Icons.Default.HourglassTop, LfaGradients.Sunset, m, 2)
                     GradientStat("Ad leads", s.leadsNew.toString(), Icons.Default.Campaign, LfaGradients.Rose, m.clickable { nav.navigate(LeadsRoute) }, 3)
                     GradientStat("Payments", s.enrollmentsPending.toString(), Icons.Default.School, LfaGradients.Royal, m.clickable { nav.navigate(EnrollmentsRoute) }, 4)
-                    if (s.liveNow > 0) GradientStat("Live now", s.liveNow.toString(), Icons.Default.Videocam, LfaGradients.Mint, m, 5)
+                    GradientStat("Teacher requests", s.teacherRequestsPending.toString(), Icons.Default.Inbox, LfaGradients.Grape,
+                        m.clickable { nav.navigate(site.learnfastacademy.app.ui.navigation.TeacherRequestsRoute) }, 5)
+                    if (s.liveNow > 0) GradientStat("Live now", s.liveNow.toString(), Icons.Default.Videocam, LfaGradients.Mint, m, 6)
                 }
             }
             LfaTabs(listOf(TabSpec("Approvals", Icons.Default.HowToReg), TabSpec("Users", Icons.Default.Groups), TabSpec("Access", Icons.Default.ToggleOn))) { p ->

@@ -183,7 +183,7 @@ CREATE TABLE IF NOT EXISTS attendance (
 CREATE TABLE IF NOT EXISTS files (
   id            BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   owner_id      BIGINT UNSIGNED NOT NULL,
-  purpose       ENUM('material','video','thumbnail','assignment_prompt','submission','avatar','import') NOT NULL,
+  purpose       ENUM('material','video','thumbnail','assignment_prompt','submission','avatar','import','payment') NOT NULL,
   original_name VARCHAR(255) NOT NULL,
   mime          VARCHAR(100) NOT NULL,
   size_bytes    BIGINT UNSIGNED NOT NULL,
@@ -534,8 +534,36 @@ CREATE TABLE IF NOT EXISTS course_enrollments (       -- v1.4 paid course enrolm
   amount DECIMAL(10,2) NULL, method VARCHAR(40) NULL, txn_ref VARCHAR(80) NULL, note VARCHAR(500) NULL, admin_note VARCHAR(500) NULL,
   requested_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, decided_at DATETIME NULL, decided_by BIGINT UNSIGNED NULL,
   starts_at DATETIME NULL, expires_at DATETIME NULL,
+  proof_file_id BIGINT UNSIGNED NULL, ocr_json TEXT NULL, expected_amount DECIMAL(10,2) NULL, -- v1.5 payment screenshot
+  free_request TINYINT(1) NOT NULL DEFAULT 0,                                                  -- v1.5 teacher asks for free access
   INDEX idx_enrol_course (batch_id, student_id, status), INDEX idx_enrol_status (status, expires_at),
   FOREIGN KEY (batch_id) REFERENCES batches(id) ON DELETE CASCADE,
+  FOREIGN KEY (student_id) REFERENCES users(id) ON DELETE CASCADE,
+  CONSTRAINT fk_enrol_proof FOREIGN KEY (proof_file_id) REFERENCES files(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- v1.5: paid-course access granted to a teacher (view only; teaching rights come from subjects / class creator)
+CREATE TABLE IF NOT EXISTS teacher_access (
+  batch_id BIGINT UNSIGNED NOT NULL, teacher_id BIGINT UNSIGNED NOT NULL,
+  access_until DATETIME NULL, granted_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (batch_id, teacher_id), INDEX idx_ta_teacher (teacher_id),
+  FOREIGN KEY (batch_id) REFERENCES batches(id) ON DELETE CASCADE,
+  FOREIGN KEY (teacher_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- v1.5: a teacher asks the admin to add / remove a student or to teach a subject
+CREATE TABLE IF NOT EXISTS teacher_requests (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  kind ENUM('add_student','remove_student','teach_subject') NOT NULL,
+  teacher_id BIGINT UNSIGNED NOT NULL, batch_id BIGINT UNSIGNED NOT NULL,
+  subject_id BIGINT UNSIGNED NULL, student_id BIGINT UNSIGNED NULL,
+  status ENUM('pending','approved','rejected','cancelled') NOT NULL DEFAULT 'pending',
+  note VARCHAR(500) NULL, admin_note VARCHAR(500) NULL,
+  requested_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, decided_at DATETIME NULL, decided_by BIGINT UNSIGNED NULL,
+  INDEX idx_treq_status (status, kind), INDEX idx_treq_teacher (teacher_id, status),
+  FOREIGN KEY (teacher_id) REFERENCES users(id) ON DELETE CASCADE,
+  FOREIGN KEY (batch_id) REFERENCES batches(id) ON DELETE CASCADE,
+  FOREIGN KEY (subject_id) REFERENCES subjects(id) ON DELETE CASCADE,
   FOREIGN KEY (student_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 

@@ -1,7 +1,12 @@
-import { html, mount, $, $$, get, post, patch, put, del, modal, toast, confirmBox, fmtDate, pct, formJson } from '../core.js?v=14';
-import { header, batch, state, isTeacher, needBatch, empty, route, nav, loadSession } from '../app.js?v=14';
-import { input, onClick } from './_ui.js?v=14';
+import { html, mount, $, $$, get, post, patch, put, del, modal, toast, confirmBox, fmtDate, pct, formJson } from '../core.js?v=15';
+import { header, batch, state, isTeacher, isAdmin, needBatch, empty, route, nav, loadSession } from '../app.js?v=15';
+import { input, onClick } from './_ui.js?v=15';
+import { pickStudents, askRemove } from './requests.js?v=15';
 
+// v1.5: a teacher without admin rights adds or removes students through requests the admin approves.
+const scoped = () => isTeacher() && !isAdmin();
+const classChoices = () => state.batches.filter((x) => !scoped() || !x.is_course);
+const viaAdmin = html`<div class="small muted">${'Classes you tick are sent to the admin for approval.'}</div>`;
 const A = '/app';
 
 function tempPassword(name, pw) {
@@ -26,27 +31,31 @@ export async function students({ el, query }) {
   $('#search', el).addEventListener('submit', (e) => { e.preventDefault(); nav('/students?q=' + encodeURIComponent(e.target.q.value)); });
   $('#add').addEventListener('click', () => modal({ title: 'New student', body: html`${input('name', 'Full name', '', { required: true })}
       <div class="form-grid">${input('phone', 'Mobile number', '', { type: 'tel' })}${input('roll_no', 'Roll no.', '')}${input('email', 'Email (optional)', '', { type: 'email' })}${input('guardian_phone', 'Parent phone', '', { type: 'tel' })}</div>
-      <div class="field"><span>Batches</span><div class="chips">${state.batches.map((x) => html`<label class="chip"><input type="checkbox" name="batch" value="${x.id}" ${b && x.id === b.id ? 'checked' : ''}> ${x.name}</label>`)}</div></div>`,
+      <div class="field"><span>Batches</span><div class="chips">${classChoices().map((x) => html`<label class="chip"><input type="checkbox" name="batch" value="${x.id}" ${b && x.id === b.id ? 'checked' : ''}> ${x.name}</label>`)}</div></div>
+      ${scoped() ? viaAdmin : ''}`,
     onSubmit: async (fd) => {
       const body = formJson(fd); delete body.batch; body.batch_ids = fd.getAll('batch').map(Number);
       const u = await post('/students', body); route(); tempPassword(u.name, u.temporary_password);
+      if (scoped() && body.batch_ids.length) toast('Account created. The admin approves the student joining your class.');
     } }));
   onClick(el, '[data-edit]', (d) => {
     const u = list.find((x) => x.id === Number(d.edit));
     modal({ title: 'Edit student', body: html`${input('name', 'Full name', u.name, { required: true })}
       <div class="form-grid">${input('phone', 'Mobile number', u.phone, { type: 'tel' })}${input('roll_no', 'Roll no.', u.roll_no)}${input('email', 'Email', u.email, { type: 'email' })}${input('guardian_phone', 'Parent phone', u.guardian_phone, { type: 'tel' })}</div>
-      <div class="field"><span>Batches</span><div class="chips">${state.batches.map((x) => html`<label class="chip"><input type="checkbox" name="batch" value="${x.id}" ${u.batch_ids.includes(x.id) ? 'checked' : ''}> ${x.name}</label>`)}</div></div>
+      <div class="field"><span>Batches</span><div class="chips">${classChoices().map((x) => html`<label class="chip"><input type="checkbox" name="batch" value="${x.id}" ${u.batch_ids.includes(x.id) ? 'checked' : ''}> ${x.name}</label>`)}</div></div>
+      ${scoped() ? viaAdmin : ''}
       <label class="check"><input type="checkbox" name="is_active" ${u.is_active ? 'checked' : ''}> Account active</label>`,
       onSubmit: async (fd) => {
         const body = formJson(fd, { drop: false }); delete body.batch; body.is_active = fd.get('is_active') === 'on';
         for (const k of ['phone', 'email', 'guardian_phone', 'roll_no']) if (!body[k]) delete body[k];
         await patch(`/students/${u.id}`, body);
         const want = new Set(fd.getAll('batch').map(Number));
-        for (const x of state.batches) {
-          if (want.has(x.id) && !u.batch_ids.includes(x.id)) await post(`/batches/${x.id}/students`, { student_ids: [u.id] });
-          if (!want.has(x.id) && u.batch_ids.includes(x.id)) await del(`/batches/${x.id}/students/${u.id}`);
+        let asked = 0;
+        for (const x of classChoices()) {
+          if (want.has(x.id) && !u.batch_ids.includes(x.id)) { await post(`/batches/${x.id}/students`, { student_ids: [u.id] }); asked++; }
+          if (!want.has(x.id) && u.batch_ids.includes(x.id)) { await del(`/batches/${x.id}/students/${u.id}`); asked++; }
         }
-        toast('Saved'); route();
+        toast(scoped() && asked ? 'Saved. Class changes were sent to the admin for approval.' : 'Saved'); route();
       } });
   });
   onClick(el, '[data-reset]', async (d) => {
@@ -82,20 +91,22 @@ async function batchDetail({ el, params }) {
       <a class="btn outline sm" href="${A}/attendance" data-link>📅 Attendance</a><a class="btn outline sm" href="${A}/fees" data-link>💳 Fees</a>
       <a class="btn outline sm" href="${A}/content" data-link>📚 Syllabus</a><a class="btn outline sm" href="${A}/insights" data-link>📊 Insights</a></div>
     <div class="sec">Students (${members.length}) <button class="btn tonal sm" id="addst">＋ Add students</button></div>
+    ${scoped() ? html`<div class="small muted" style="margin:-4px 0 8px">Adding or removing a student needs the admin's approval. <a href="${A}/classes?tab=requests" data-link>My requests</a></div>` : ''}
     <div class="card flush">${members.map((m) => html`<div class="li"><div class="bub sm ocean">${m.name.slice(0, 1)}</div><div class="grow"><div class="t">${m.name}</div><div class="s">${[m.roll_no && '#' + m.roll_no, m.phone].filter(Boolean).join(' · ')}</div></div>
-      <button class="btn ghost sm" data-rm="${m.id}" data-name="${m.name}" style="color:var(--error)">Remove</button></div>`)}
+      <button class="btn ghost sm" data-rm="${m.id}" data-name="${m.name}" style="color:var(--error)">${scoped() ? 'Ask to remove' : 'Remove'}</button></div>`)}
       ${members.length ? '' : html`<div class="li s">No students in this batch yet.</div>`}</div>`);
   if (b.id !== state.batchId) { state.batchId = b.id; localStorage.setItem('lfa.batch', String(b.id)); }
   $('#edit').addEventListener('click', () => modal({ title: 'Edit batch', body: html`${batchFields(b)}<label class="check"><input type="checkbox" name="is_archived" ${b.is_archived ? 'checked' : ''}> Archived (finished)</label>`,
     onSubmit: async (fd) => { const body = formJson(fd, { numbers: ['monthly_fee'], drop: false }); body.is_archived = fd.get('is_archived') === 'on'; if (body.monthly_fee === 0 && !fd.get('monthly_fee')) body.monthly_fee = null;
       await patch(`/batches/${b.id}`, body); await loadSession(true); toast('Saved'); route(); } }));
   $('#addst').addEventListener('click', () => {
+    if (scoped()) { pickStudents(b).catch((e) => toast(e.message, true)); return; }
     const others = all.filter((s) => !inIds.has(s.id) && s.is_active);
     modal({ title: 'Add students', body: others.length ? html`<div class="stack" style="gap:6px">${others.map((s) => html`<label class="check"><input type="checkbox" name="sid" value="${s.id}"> ${s.name}${s.roll_no ? ' #' + s.roll_no : ''}</label>`)}</div>`
       : html`<p class="muted">Every student is already in this batch. Create new students on the <a href="${A}/students" data-link>Students</a> page.</p>`,
       submit: others.length ? 'Add' : null, onSubmit: async (fd) => { const ids = fd.getAll('sid').map(Number); if (ids.length) await post(`/batches/${b.id}/students`, { student_ids: ids }); toast('Added'); route(); } });
   });
-  onClick(el, '[data-rm]', async (d) => { if (await confirmBox(`Remove ${d.name} from ${b.name}?`, 'Their account and results stay; they just leave this batch.', 'Remove')) { await del(`/batches/${b.id}/students/${d.rm}`); route(); } });
+  onClick(el, '[data-rm]', async (d) => { if (scoped()) { askRemove(b, { id: Number(d.rm), name: d.name }); return; } if (await confirmBox(`Remove ${d.name} from ${b.name}?`, 'Their account and results stay; they just leave this batch.', 'Remove')) { await del(`/batches/${b.id}/students/${d.rm}`); route(); } });
 }
 
 // ------------------------------------------------------------------ attendance

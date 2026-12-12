@@ -1,0 +1,10 @@
+{
+ "method": "jazzcash",
+ "amount": 2500.0,
+ "txn_ref": "88231004567",
+ "date": "2026-12-12",
+ "sender": null,
+ "receiver": "Learn Fast Academy 0300-0000000",
+ "account": "03000000000",
+ "looks_like_receipt": true
+}

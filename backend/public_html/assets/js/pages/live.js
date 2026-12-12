@@ -1,7 +1,7 @@
 // v1.4 live online classes: teachers schedule or start a class, students join the video room.
-import { html, mount, $, get, post, patch, del, modal, toast, confirmBox, fmtDate, fmtTime, toLocalInput, fromLocalInput } from '../core.js?v=14';
-import { header, state, batch, isTeacher, needBatch, empty, route, nav } from '../app.js?v=14';
-import { input, onClick, toggle, urlTabs } from './_ui.js?v=14';
+import { html, mount, $, get, post, patch, del, modal, toast, confirmBox, fmtDate, fmtTime, toLocalInput, fromLocalInput } from '../core.js?v=15';
+import { header, state, batch, isTeacher, needBatch, empty, route, nav } from '../app.js?v=15';
+import { input, onClick, toggle, urlTabs } from './_ui.js?v=15';
 
 const A = '/app';
 const when = (l) => {
@@ -14,23 +14,64 @@ const badge = (l) => l.status === 'live' ? html`<span class="badge bad live-dot"
   : l.status === 'scheduled' ? html`<span class="badge info">Scheduled</span>`
   : l.status === 'cancelled' ? html`<span class="badge">Cancelled</span>` : html`<span class="badge ok">Ended</span>`;
 
-/** Opens the video room in a new tab. The tab is opened before the request so pop-up blockers allow it. */
+/**
+ * v1.5: with JaaS set up on the server the room opens inside the web app (full screen); otherwise in a new tab.
+ * The tab is opened before the request so pop-up blockers allow it, and closed again when the room is embedded.
+ */
 export async function joinLive(id) {
-  const w = window.open('', '_blank');
+  let w = null;
   try {
     const r = await post(`/live-classes/${id}/join`);
-    if (w) { w.opener = null; w.location.href = r.url; }
-    else location.href = r.url;
+    if (r.embed) { openRoom(r); return r; }
+    w = window.open(r.url, '_blank', 'noopener');
+    if (!w) location.href = r.url;
     toast(r.is_moderator ? 'Class room opened in a new tab. Students can join now.' : 'Joining the class in a new tab…');
     return r;
   } catch (e) {
-    w?.close();
     toast(e.message, true);
     return null;
   }
 }
 
-/** Card used on dashboards: the class that is live now, or the next one. */
+let jitsiLoad = null;
+function loadJitsi(src) {
+  if (window.JitsiMeetExternalAPI) return Promise.resolve();
+  jitsiLoad ??= new Promise((ok, fail) => {
+    const s = document.createElement('script'); s.src = src; s.async = true;
+    s.onload = ok; s.onerror = () => { jitsiLoad = null; fail(new Error('Could not load the class room. Check your internet and try again.')); };
+    document.head.append(s);
+  });
+  return jitsiLoad;
+}
+
+/** Full-screen class room inside the web app (JaaS). */
+async function openRoom(r) {
+  const e = r.embed;
+  const ov = document.createElement('div');
+  ov.className = 'meet-overlay';
+  ov.innerHTML = String(html`<div class="meet-bar"><span class="live-dot" style="color:#f87171">●</span><span class="t">${r.live_class?.title || 'Live class'}</span>
+    <a class="btn ghost sm" style="color:#fff" href="${e.url}" target="_blank" rel="noopener" title="Open in a new tab">↗</a>
+    <button class="btn danger sm" data-leave>Leave</button></div><div class="meet-frame" id="meetFrame"></div>`);
+  document.body.append(ov);
+  document.body.style.overflow = 'hidden';
+  let api = null;
+  const close = () => { try { api?.dispose(); } catch { /* ignore */ } ov.remove(); document.body.style.overflow = ''; route(); };
+  ov.querySelector('[data-leave]').addEventListener('click', () => { if (api) api.executeCommand('hangup'); close(); });
+  try {
+    await loadJitsi(e.script_url);
+    api = new window.JitsiMeetExternalAPI(e.domain, {
+      roomName: e.room, jwt: e.jwt, parentNode: ov.querySelector('#meetFrame'), width: '100%', height: '100%',
+      userInfo: { displayName: e.display_name },
+      configOverwrite: { subject: e.subject, prejoinConfig: { enabled: true }, disableDeepLinking: true, startWithAudioMuted: !e.is_moderator },
+      interfaceConfigOverwrite: { MOBILE_APP_PROMO: false, SHOW_JITSI_WATERMARK: false },
+    });
+    api.addListener('readyToClose', close);
+    toast(e.is_moderator ? 'Your class room is open. Students can join now.' : 'Joining the class…');
+  } catch (err) {
+    close(); toast(err.message, true);
+  }
+}
+
 export function liveCard(l) {
   if (!l) return '';
   const live = l.status === 'live';

@@ -56,6 +56,7 @@ final class Db
     {
         $st = self::pdo()->prepare($sql);
         $st->execute($params);
+        Auth::forgetTeachIds(); // a write may change who teaches what
         return $st->rowCount();
     }
 

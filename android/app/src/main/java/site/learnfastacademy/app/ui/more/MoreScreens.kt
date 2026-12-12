@@ -72,7 +72,11 @@ fun MoreTab(app: AppViewModel, user: User, nav: NavHostController) {
                 if (user.isTeacher || user.settings?.liveClassesEnabled != false) {
                     MoreItem(Icons.Default.Videocam, "Live classes", if (user.isTeacher) "Go live or schedule an online class" else "Join your online classes", LfaGradients.Rose) { nav.navigate(LiveClassesRoute) }
                 }
-                MoreItem(Icons.Default.Groups, if (user.isTeacher) "Classes" else "Join a class", if (user.isTeacher) (if (user.admin) "Every class and its join requests" else "The classes you teach") else "See every class and ask to join", LfaGradients.Ocean) { nav.navigate(ClassesRoute) }
+                MoreItem(Icons.Default.Groups, if (user.isTeacher) "Classes" else "Join a class", if (user.isTeacher) (if (user.admin) "Every class and its join requests" else "Your classes, and ask to teach a subject") else "See every class and ask to join", LfaGradients.Ocean) { nav.navigate(ClassesRoute) }
+                if (user.isTeacher) MoreItem(Icons.Default.Inbox, if (user.admin) "Teacher requests" else "My requests",
+                    if (user.admin) "Approve students to add or remove, and subjects to teach" else "Students to add or remove, subjects to teach", LfaGradients.Grape) {
+                    nav.navigate(site.learnfastacademy.app.ui.navigation.TeacherRequestsRoute)
+                }
                 if (user.isTeacher || user.settings?.coursesEnabled != false) {
                     MoreItem(Icons.Default.School, if (user.isTeacher) "Paid courses" else "Courses", if (user.isTeacher) "Video courses for enrolled students" else "Video courses — enrol and learn at your own pace", LfaGradients.Grape) { nav.navigate(CoursesRoute) }
                 }

@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace LFA\Controllers;
 
-use LFA\{Auth, Db, HttpError, RateLimiter, Request, Settings, V};
+use LFA\{Auth, Db, HttpError, Payments, RateLimiter, Request, Settings, V};
 
 /**
  * v1.4 paid courses.
@@ -16,7 +16,6 @@ use LFA\{Auth, Db, HttpError, RateLimiter, Request, Settings, V};
  */
 final class CourseController
 {
-    private const METHODS = ['jazzcash', 'easypaisa', 'bank', 'cash', 'other'];
     private const COURSE_RULES = [
         'name' => 'required|min:2|max:120', 'grade' => 'max:40', 'description' => 'max:5000', 'price' => 'num',
         'access_days' => 'int', 'is_published' => 'bool', 'is_archived' => 'bool',
@@ -28,18 +27,25 @@ final class CourseController
     {
         self::assertEnabled($r);
         self::expireDue();
-        $teacher = $r->user['role'] === 'teacher';
-        $where = $teacher ? 'b.is_course = 1' : 'b.is_course = 1 AND b.is_published = 1 AND b.is_archived = 0';
+        $staff = !empty($r->user['is_admin']);
+        $where = $staff ? 'b.is_course = 1' : 'b.is_course = 1 AND b.is_published = 1 AND b.is_archived = 0';
         $rows = Db::all(self::SELECT . " WHERE $where ORDER BY b.is_archived, b.is_published DESC, b.name", [$r->user['id']]);
         $out = array_map(static fn ($c) => self::map($c, $r->user), $rows);
-        if (!$teacher) {
-            // A student keeps seeing a course they paid for even if it was unpublished later.
+        if (!$staff) {
+            // v1.5: a teacher sees every published course (and the ones they teach); a student or teacher keeps seeing
+            // a course they paid for even if it was unpublished later.
+            $seen = array_column($out, 'id');
+            if (Auth::isScopedTeacher($r->user) && ($teach = Auth::teachIds($r->user))) {
+                foreach (Db::all(self::SELECT . ' WHERE b.is_course = 1 AND b.id IN (' . implode(',', $teach) . ')', [$r->user['id']]) as $c) {
+                    if (!in_array((int) $c['id'], $seen, true)) { $out[] = self::map($c, $r->user); $seen[] = (int) $c['id']; }
+                }
+            }
             $mine = array_filter(array_map(static fn ($c) => self::map($c, $r->user), Db::all(
                 self::SELECT . " WHERE b.is_course = 1 AND (b.is_published = 0 OR b.is_archived = 1)
                   AND EXISTS (SELECT 1 FROM course_enrollments e WHERE e.batch_id = b.id AND e.student_id = ? AND e.status = 'active')",
                 [$r->user['id'], $r->user['id']],
-            )));
-            $out = array_merge($out, $mine);
+            )), static fn ($c) => !in_array($c['id'], $seen, true));
+            $out = array_merge($out, array_values($mine));
         }
         return $out;
     }
@@ -62,7 +68,7 @@ final class CourseController
             ], $chapters)];
         }, $subjects);
         $out['payment_instructions'] = Settings::text('course_payment_instructions') ?: null;
-        $out['my_request'] = $r->user['role'] === 'student' ? self::mapEnrollment(Db::one(
+        $out['my_request'] = empty($r->user['is_admin']) ? self::mapEnrollment(Db::one(
             "SELECT e.*, NULL AS student_name, NULL AS course_name FROM course_enrollments e
              WHERE e.batch_id = ? AND e.student_id = ? ORDER BY e.id DESC LIMIT 1", [$id, $r->user['id']])) : null;
         return $out;
@@ -103,18 +109,24 @@ final class CourseController
     }
 
     // ------------------------------------------------------------------ student: enrol
-    /** POST /courses/{id}/enroll {method, txn_ref, amount?, note?} */
+    /**
+     * POST /courses/{id}/enroll {method, proof_file_id, ocr_text?, txn_ref?, amount?, note?} — students and (v1.5) teachers.
+     * A payment screenshot is required for a paid course; a teacher may send {free_request: true} to ask for free access.
+     */
     public static function enroll(Request $r): array
     {
         self::assertEnabled($r);
-        if ($r->user['role'] !== 'student') throw HttpError::forbidden('Only students enrol in courses.');
+        if (!empty($r->user['is_admin'])) throw new HttpError(409, 'already_enrolled', 'Admins already have access to every course.');
+        $teacher = $r->user['role'] === 'teacher';
         $c = self::course($r->int('id'), $r->user);
         if (!(int) $c['is_published'] || (int) $c['is_archived']) throw HttpError::forbidden('This course is not open for enrolment.');
-        RateLimiter::hit('enrol:' . $r->user['id'], 10, 3600);
         $id = (int) $c['id'];
+        if ($teacher && in_array($id, Auth::teachIds($r->user), true)) throw new HttpError(409, 'already_enrolled', 'You teach this course.');
+        RateLimiter::hit('enrol:' . $r->user['id'], 10, 3600);
         $sid = (int) $r->user['id'];
-        $until = Db::one('SELECT access_until FROM batch_students WHERE batch_id = ? AND student_id = ?
-                          AND (access_until IS NULL OR access_until > NOW())', [$id, $sid]);
+        $until = Db::one($teacher
+            ? 'SELECT access_until FROM teacher_access WHERE batch_id = ? AND teacher_id = ? AND (access_until IS NULL OR access_until > NOW())'
+            : 'SELECT access_until FROM batch_students WHERE batch_id = ? AND student_id = ? AND (access_until IS NULL OR access_until > NOW())', [$id, $sid]);
         if ($until && ($until['access_until'] === null || strtotime($until['access_until']) > time() + 7 * 86400)) {
             throw new HttpError(409, 'already_enrolled', 'You are already enrolled in this course.');
         }
@@ -124,11 +136,7 @@ final class CourseController
             self::activate($eid, null, null);
             return self::show($r);
         }
-        $d = V::check($r->body(), ['method' => 'required|in:' . implode(',', self::METHODS), 'txn_ref' => 'max:80', 'amount' => 'num', 'note' => 'max:500']);
-        if ($d['method'] !== 'cash' && empty($d['txn_ref'])) {
-            throw HttpError::validation(['txn_ref' => 'Enter the transaction ID / reference from your payment message.']);
-        }
-        $d['amount'] ??= $price;
+        $d = Payments::fromRequest($r->body(), $r->user, $price, $teacher);
         $pending = Db::value("SELECT id FROM course_enrollments WHERE batch_id = ? AND student_id = ? AND status = 'pending'", [$id, $sid]);
         if ($pending) {
             Db::update('course_enrollments', (int) $pending, $d + ['requested_at' => date('Y-m-d H:i:s')]);
@@ -159,6 +167,9 @@ final class CourseController
             $where[] = 'e.status = ?'; $args[] = $status;
         }
         if (($cid = $r->queryInt('course_id')) !== null) { $where[] = 'e.batch_id = ?'; $args[] = $cid; }
+        $who = (string) ($r->query['requester'] ?? '');
+        if ($who === 'teacher') $where[] = "u.role <> 'student'";
+        if ($who === 'student') $where[] = "u.role = 'student'";
         $kind = (string) ($r->query['kind'] ?? '');
         if ($kind === 'class') $where[] = 'b.is_course = 0';
         if ($kind === 'course') $where[] = 'b.is_course = 1';
@@ -168,7 +179,8 @@ final class CourseController
             array_push($args, "%$q%", "%$q%", "%$q%", "%$q%");
         }
         $rows = Db::all(
-            'SELECT e.*, u.name AS student_name, u.roll_no, u.phone AS student_phone, u.whatsapp AS student_whatsapp, b.name AS course_name, b.is_course
+            'SELECT e.*, u.name AS student_name, u.roll_no, u.phone AS student_phone, u.whatsapp AS student_whatsapp, u.role AS requester_role,
+                    b.name AS course_name, b.is_course
              FROM course_enrollments e JOIN users u ON u.id = e.student_id JOIN batches b ON b.id = e.batch_id
              WHERE ' . implode(' AND ', $where) . " ORDER BY (e.status = 'pending') DESC, e.id DESC LIMIT 300", $args);
         return array_map([self::class, 'mapEnrollment'], $rows);
@@ -214,6 +226,7 @@ final class CourseController
             Db::exec("UPDATE course_enrollments SET status = 'cancelled', decided_at = NOW(), decided_by = ?
                       WHERE batch_id = ? AND student_id = ? AND status IN ('active', 'pending')", [$r->user['id'], $e['batch_id'], $e['student_id']]);
             Db::exec('DELETE FROM batch_students WHERE batch_id = ? AND student_id = ?', [$e['batch_id'], $e['student_id']]);
+            Db::exec('DELETE FROM teacher_access WHERE batch_id = ? AND teacher_id = ?', [$e['batch_id'], $e['student_id']]);
         });
         return self::mapEnrollment(self::enrollment((int) $e['id']));
     }
@@ -240,6 +253,7 @@ final class CourseController
         try {
             Db::exec("UPDATE course_enrollments SET status = 'expired' WHERE status = 'active' AND expires_at IS NOT NULL AND expires_at <= NOW()");
             Db::exec('DELETE FROM batch_students WHERE access_until IS NOT NULL AND access_until <= NOW()');
+            Db::exec('DELETE FROM teacher_access WHERE access_until IS NOT NULL AND access_until <= NOW()');
         } catch (\PDOException) {
             // Not migrated yet.
         }
@@ -251,7 +265,11 @@ final class CourseController
         Db::tx(static function () use ($enrollmentId, $days, $by, $note) {
             $e = self::enrollment($enrollmentId);
             $days ??= ($d = Db::value('SELECT access_days FROM batches WHERE id = ?', [$e['batch_id']])) ? (int) $d : null;
-            $current = Db::one('SELECT access_until FROM batch_students WHERE batch_id = ? AND student_id = ?', [$e['batch_id'], $e['student_id']]);
+            // v1.5: a teacher gets view-only access (teacher_access), a student becomes a member of the course.
+            $teacher = ($e['requester_role'] ?? 'student') !== 'student';
+            $current = Db::one($teacher
+                ? 'SELECT access_until FROM teacher_access WHERE batch_id = ? AND teacher_id = ?'
+                : 'SELECT access_until FROM batch_students WHERE batch_id = ? AND student_id = ?', [$e['batch_id'], $e['student_id']]);
             $start = time();
             if ($current && $current['access_until'] !== null && strtotime($current['access_until']) > $start) $start = strtotime($current['access_until']);
             $until = $days ? date('Y-m-d H:i:s', $start + $days * 86400) : null;
@@ -260,8 +278,13 @@ final class CourseController
                 [$e['batch_id'], $e['student_id'], $enrollmentId]);
             Db::update('course_enrollments', $enrollmentId, ['status' => 'active', 'decided_at' => date('Y-m-d H:i:s'), 'decided_by' => $by,
                 'starts_at' => date('Y-m-d H:i:s'), 'expires_at' => $until] + ($note !== null ? ['admin_note' => $note] : []));
-            Db::exec('INSERT INTO batch_students (batch_id, student_id, joined_at, access_until) VALUES (?, ?, CURDATE(), ?)
-                      ON DUPLICATE KEY UPDATE access_until = VALUES(access_until)', [$e['batch_id'], $e['student_id'], $until]);
+            if ($teacher) {
+                Db::exec('INSERT INTO teacher_access (batch_id, teacher_id, access_until) VALUES (?, ?, ?)
+                          ON DUPLICATE KEY UPDATE access_until = VALUES(access_until)', [$e['batch_id'], $e['student_id'], $until]);
+            } else {
+                Db::exec('INSERT INTO batch_students (batch_id, student_id, joined_at, access_until) VALUES (?, ?, CURDATE(), ?)
+                          ON DUPLICATE KEY UPDATE access_until = VALUES(access_until)', [$e['batch_id'], $e['student_id'], $until]);
+            }
         });
     }
 
@@ -296,7 +319,8 @@ final class CourseController
     private static function course(int $id, array $user): array
     {
         $c = Db::one(self::SELECT . ' WHERE b.id = ? AND b.is_course = 1', [$user['id'], $id]) ?? throw HttpError::notFound('Course');
-        if ($user['role'] === 'student' && (!(int) $c['is_published'] || (int) $c['is_archived'])
+        if (empty($user['is_admin']) && (!(int) $c['is_published'] || (int) $c['is_archived'])
+            && !in_array($id, Auth::batchIds($user), true)
             && !Db::value("SELECT 1 FROM course_enrollments WHERE batch_id = ? AND student_id = ? AND status = 'active'", [$id, $user['id']])) {
             throw HttpError::notFound('Course');
         }
@@ -305,17 +329,20 @@ final class CourseController
 
     public static function enrollment(int $id): array
     {
-        return Db::one('SELECT e.*, u.name AS student_name, u.roll_no, u.phone AS student_phone, u.whatsapp AS student_whatsapp, b.name AS course_name, b.is_course
+        return Db::one('SELECT e.*, u.name AS student_name, u.roll_no, u.phone AS student_phone, u.whatsapp AS student_whatsapp, u.role AS requester_role,
+                        b.name AS course_name, b.is_course
                         FROM course_enrollments e JOIN users u ON u.id = e.student_id JOIN batches b ON b.id = e.batch_id WHERE e.id = ?', [$id])
             ?? throw HttpError::notFound('Enrolment');
     }
 
     private static function map(array $c, array $user): array
     {
-        $teacher = $user['role'] === 'teacher';
+        $admin = !empty($user['is_admin']);
+        $teaches = Auth::teaches($user, (int) $c['id']);
         [$eid, $status, $expires] = $c['my_latest'] ? array_pad(explode('|', $c['my_latest'], 3), 3, '') : [null, 'none', ''];
-        $hasAccess = in_array((int) $c['id'], Auth::batchIds($user), true);
-        if (!$teacher && $status === 'active' && !$hasAccess) $status = 'expired';
+        $hasAccess = $admin || in_array((int) $c['id'], Auth::batchIds($user), true);
+        if (!$admin && $status === 'active' && !$hasAccess) $status = 'expired';
+        if ($teaches && !$admin) $status = 'active';
         return [
             'id' => (int) $c['id'], 'name' => $c['name'], 'grade' => $c['grade'], 'description' => $c['description'],
             'price' => $c['price'] !== null ? (float) $c['price'] : 0.0,
@@ -324,11 +351,12 @@ final class CourseController
             'teacher_name' => $c['teacher_name'],
             'video_count' => (int) $c['video_count'], 'material_count' => (int) $c['material_count'],
             'test_count' => (int) $c['test_count'], 'chapter_count' => (int) $c['chapter_count'],
-            'student_count' => $teacher ? (int) $c['student_count'] : null,
-            'pending_count' => !empty($user['is_admin']) ? (int) $c['pending_count'] : null,
-            'my_status' => $teacher ? null : $status,
-            'my_expires_at' => !$teacher && $status === 'active' && $expires !== '' ? $expires : null,
-            'has_access' => $teacher || $hasAccess,
+            'student_count' => $teaches ? (int) $c['student_count'] : null,
+            'pending_count' => $admin ? (int) $c['pending_count'] : null,
+            'my_status' => $admin ? null : $status,
+            'my_expires_at' => !$admin && !$teaches && $status === 'active' && $expires !== '' ? $expires : null,
+            'has_access' => $hasAccess,
+            'can_edit' => $teaches, // v1.5: viewing a course does not let a teacher change it
         ];
     }
 
@@ -343,6 +371,12 @@ final class CourseController
             'status' => $e['status'], 'amount' => $e['amount'] !== null ? (float) $e['amount'] : null, 'method' => $e['method'],
             'txn_ref' => $e['txn_ref'], 'note' => $e['note'], 'admin_note' => $e['admin_note'],
             'requested_at' => $e['requested_at'], 'decided_at' => $e['decided_at'], 'expires_at' => $e['expires_at'],
+            // v1.5
+            'requester_role' => isset($e['requester_role']) ? ($e['requester_role'] === 'student' ? 'student' : 'teacher') : null,
+            'free_request' => !empty($e['free_request']),
+            'proof_file_id' => isset($e['proof_file_id']) && $e['proof_file_id'] !== null ? (int) $e['proof_file_id'] : null,
+            'expected_amount' => isset($e['expected_amount']) && $e['expected_amount'] !== null ? (float) $e['expected_amount'] : null,
+            'checks' => Payments::checks($e),
         ];
     }
 }

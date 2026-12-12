@@ -358,3 +358,25 @@ button.li { width: 100%; background: none; border: 0; font: inherit; color: inhe
 .li-d > summary { list-style: none; cursor: pointer; }
 .li-d > summary::-webkit-details-marker { display: none; }
 .li-d[open] > summary { background: var(--c); }
+
+/* v1.5 payment screenshots */
+.banner.warn { background: color-mix(in srgb, var(--warning) 20%, transparent); color: var(--fg); }
+.req { color: var(--error); }
+.proof-box { display: flex; flex-direction: column; gap: 6px; }
+.proof-pick { display: flex; align-items: center; gap: 12px; border: 1.5px dashed var(--outline); border-radius: 14px; padding: 10px 12px; cursor: pointer; }
+.proof-pick:hover { background: var(--c); }
+.proof-thumb { width: 56px; height: 56px; border-radius: 10px; background: var(--c); display: grid; place-items: center; font-size: 1.5rem; overflow: hidden; flex: none; }
+.proof-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.proof-read { margin-top: 2px; }
+.proof-img { display: block; max-width: 180px; max-height: 240px; border-radius: 10px; border: 1px solid var(--outline-v); cursor: zoom-in; }
+.chip.chip-ok { border-color: color-mix(in srgb, var(--success) 50%, transparent); color: var(--success); }
+.chip.chip-warn { border-color: color-mix(in srgb, var(--warning) 60%, transparent); color: #B45309; }
+.chip.chip-bad { border-color: color-mix(in srgb, var(--error) 50%, transparent); color: var(--error); font-weight: 600; }
+.req-who { font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; padding: 2px 8px; border-radius: 99px; background: var(--secondary-c); }
+
+/* v1.5 live class inside the web app */
+.meet-overlay { position: fixed; inset: 0; z-index: 200; background: #111; display: flex; flex-direction: column; }
+.meet-bar { display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: #1c1c28; color: #fff; }
+.meet-bar .t { flex: 1; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.meet-frame { flex: 1; min-height: 0; }
+.meet-frame iframe { width: 100%; height: 100%; border: 0; }

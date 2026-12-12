@@ -1,0 +1,23 @@
+[
+ {
+  "id": 2,
+  "name": "Matric Physics Crash Course",
+  "grade": "10",
+  "description": "All chapters with video lessons and notes.",
+  "price": 2500.0,
+  "access_days": 30,
+  "is_published": true,
+  "is_archived": false,
+  "teacher_name": "Academy Admin",
+  "video_count": 1,
+  "material_count": 1,
+  "test_count": 0,
+  "chapter_count": 1,
+  "student_count": null,
+  "pending_count": null,
+  "my_status": "rejected",
+  "my_expires_at": null,
+  "has_access": false,
+  "can_edit": false
+ }
+]

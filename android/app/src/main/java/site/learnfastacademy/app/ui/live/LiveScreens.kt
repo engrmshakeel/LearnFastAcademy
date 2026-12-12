@@ -37,6 +37,8 @@ import site.learnfastacademy.app.core.network.Outcome
 import site.learnfastacademy.app.core.util.Dates
 import site.learnfastacademy.app.data.repository.LiveClassRepository
 import site.learnfastacademy.app.domain.model.LiveClass
+import site.learnfastacademy.app.domain.model.LiveJoin
+import site.learnfastacademy.app.ui.navigation.MeetRoute
 import site.learnfastacademy.app.domain.model.User
 import site.learnfastacademy.app.ui.AppViewModel
 import site.learnfastacademy.app.ui.academy.ActionViewModel
@@ -55,8 +57,8 @@ class LiveClassesViewModel @Inject constructor(private val repo: LiveClassReposi
     val upcoming = _upcoming.asStateFlow()
     private val _past = MutableStateFlow(UiState<List<LiveClass>>(loading = true))
     val past = _past.asStateFlow()
-    /** A room URL to open once (after join / go live). */
-    private val _open = MutableStateFlow<String?>(null)
+    /** A room to open once (after join / go live). */
+    private val _open = MutableStateFlow<LiveJoin?>(null)
     val open = _open.asStateFlow()
     fun opened() { _open.value = null }
 
@@ -71,7 +73,7 @@ class LiveClassesViewModel @Inject constructor(private val repo: LiveClassReposi
         is Outcome.Failure -> UiState(loading = false, error = r.error)
     }
 
-    fun join(l: LiveClass) = act(null, { repo.join(l.id) }) { _open.value = it.url; refresh() }
+    fun join(l: LiveClass) = act(null, { repo.join(l.id) }) { _open.value = it; refresh() }
 
     fun create(title: String, description: String, startsAt: String?, duration: Int, startNow: Boolean, postNotice: Boolean, done: (LiveClass) -> Unit) {
         val b = batchId ?: return
@@ -79,7 +81,7 @@ class LiveClassesViewModel @Inject constructor(private val repo: LiveClassReposi
             when (val r = repo.create(b, title, description, startsAt, duration, startNow, postNotice)) {
                 is Outcome.Success -> {
                     refresh(); done(r.value)
-                    if (startNow) (repo.join(r.value.id) as? Outcome.Success)?.let { _open.value = it.value.url; say("You are live! Students can join now.") }
+                    if (startNow) (repo.join(r.value.id) as? Outcome.Success)?.let { _open.value = it.value; say("You are live! Students can join now.") }
                     else say("Class scheduled — students got a notice")
                 }
                 is Outcome.Failure -> say(r.error.message)
@@ -92,17 +94,23 @@ class LiveClassesViewModel @Inject constructor(private val repo: LiveClassReposi
 class LiveClassViewModel @Inject constructor(handle: SavedStateHandle, private val repo: LiveClassRepository) : ActionViewModel() {
     private val id = handle.toRoute<LiveClassRoute>().id
     val item = Loader(viewModelScope) { repo.get(id) }
-    private val _open = MutableStateFlow<String?>(null)
+    private val _open = MutableStateFlow<LiveJoin?>(null)
     val open = _open.asStateFlow()
     fun opened() { _open.value = null }
     private val _deleted = MutableStateFlow(false)
     val deleted = _deleted.asStateFlow()
 
-    fun join() = act(null, { repo.join(id) }) { _open.value = it.url; item.refresh() }
+    fun join() = act(null, { repo.join(id) }) { _open.value = it; item.refresh() }
     fun end(wasLive: Boolean) = act(if (wasLive) "Class ended" else "Class cancelled", { repo.end(id) }) { item.refresh() }
     fun delete() = act("Deleted", { repo.delete(id) }) { _deleted.value = true }
     fun save(title: String, description: String, startsAt: String?, duration: Int) =
         act("Saved", { repo.update(id, title, description, startsAt, duration) }) { item.refresh() }
+}
+
+/** v1.5: inside the app when the server gives a JaaS room; otherwise the Jitsi app or the browser. */
+fun launchRoom(ctx: Context, nav: NavHostController, j: LiveJoin) {
+    val e = j.embed
+    if (e != null) { MeetHolder.join = j; nav.navigate(MeetRoute(j.liveClass?.id ?: 0L)) } else openRoom(ctx, j.url)
 }
 
 /** Opens the Jitsi room: the Jitsi Meet app if installed, otherwise the browser. */
@@ -158,7 +166,7 @@ fun LiveClassesScreen(app: AppViewModel, user: User, nav: NavHostController, vm:
     val ctx = LocalContext.current
     MessageEffect(msg, snack, vm::clearMessage)
     LaunchedEffect(batch?.id) { vm.load(batch?.id) }
-    LaunchedEffect(open) { open?.let { openRoom(ctx, it); vm.opened() } }
+    LaunchedEffect(open) { open?.let { launchRoom(ctx, nav, it); vm.opened() } }
     var editor by remember { mutableStateOf<Boolean?>(null) } // true = go live now, false = schedule
     val featureOff = user.isTeacher && user.settings?.liveClassesEnabled == false
 
@@ -275,7 +283,7 @@ fun LiveClassScreen(nav: NavHostController, vm: LiveClassViewModel = hiltViewMod
     val snack = remember { SnackbarHostState() }
     val ctx = LocalContext.current
     MessageEffect(msg, snack, vm::clearMessage)
-    LaunchedEffect(open) { open?.let { openRoom(ctx, it); vm.opened() } }
+    LaunchedEffect(open) { open?.let { launchRoom(ctx, nav, it); vm.opened() } }
     LaunchedEffect(deleted) { if (deleted) nav.popBackStack() }
     var confirm by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
     var edit by remember { mutableStateOf(false) }

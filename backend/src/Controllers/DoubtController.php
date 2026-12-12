@@ -75,7 +75,7 @@ final class DoubtController
     public static function resolve(Request $r): array
     {
         $d = self::find($r);
-        if ($r->user['role'] !== 'teacher' && (int) $d['author_id'] !== (int) $r->user['id']) throw HttpError::forbidden();
+        if (!Auth::teaches($r->user, self::chapterBatch((int) $d['chapter_id'])) && (int) $d['author_id'] !== (int) $r->user['id']) throw HttpError::forbidden();
         Db::update('doubts', (int) $d['id'], ['is_resolved' => $r->input('is_resolved', true) ? 1 : 0]);
         return self::show($r);
     }
@@ -83,7 +83,7 @@ final class DoubtController
     public static function delete(Request $r): ?array
     {
         $d = self::find($r);
-        if ($r->user['role'] !== 'teacher' && (int) $d['author_id'] !== (int) $r->user['id']) throw HttpError::forbidden();
+        if (!Auth::teaches($r->user, self::chapterBatch((int) $d['chapter_id'])) && (int) $d['author_id'] !== (int) $r->user['id']) throw HttpError::forbidden();
         Db::exec('DELETE FROM doubts WHERE id = ?', [$d['id']]);
         return null;
     }

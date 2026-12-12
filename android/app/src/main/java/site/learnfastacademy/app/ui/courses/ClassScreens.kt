@@ -40,13 +40,16 @@ import site.learnfastacademy.app.ui.navigation.MainRoute
 import site.learnfastacademy.app.ui.theme.LfaColors
 import site.learnfastacademy.app.ui.theme.LfaGradients
 import javax.inject.Inject
+import site.learnfastacademy.app.data.repository.PaymentInput
+import site.learnfastacademy.app.ui.navigation.TeacherRequestsRoute
+import site.learnfastacademy.app.ui.payment.PaymentFields
+import site.learnfastacademy.app.ui.payment.rememberPaymentForm
 
 /*
  * v1.4 open sign-up: a new student goes straight to their panel, sees every class and asks to join (optionally with
  * the fee payment details). The admin approves on the Requests screen and picks the teacher of each subject.
  */
 
-private val CLASS_METHODS = listOf("later" to "Pay later", "jazzcash" to "JazzCash", "easypaisa" to "Easypaisa", "bank" to "Bank", "cash" to "Cash", "other" to "Other")
 
 private fun classStatus(s: String?): Pair<String, Color>? = when (s) {
     "pending" -> "Request sent" to LfaColors.Warning
@@ -69,8 +72,8 @@ class ClassViewModel @Inject constructor(handle: SavedStateHandle, private val r
     val klass = Loader(viewModelScope) { repo.get(id) }
     val requests = Loader(viewModelScope) { courses.enrollments(null, id) }
 
-    fun join(method: String?, ref: String?, amount: Double?, note: String?) =
-        act("Request sent — the academy will approve it soon", { repo.join(id, method, ref, amount, note) }) { klass.set(it) }
+    fun join(p: PaymentInput) =
+        act("Request sent — the academy will approve it soon", { repo.join(id, p) }) { klass.set(it) }
     fun cancel() = act("Request cancelled", { repo.cancel(id) }) { klass.set(it) }
     fun approve(e: Enrollment, teachers: Map<Long, Long?>) = act("${e.studentName} added to the class", { courses.approve(e.id, null, teachers) }) { requests.refresh(); klass.refresh() }
     fun reject(e: Enrollment, note: String?) = act("Request rejected", { courses.reject(e.id, note) }) { requests.refresh(); klass.refresh() }
@@ -91,23 +94,34 @@ class StudentTeachersViewModel @Inject constructor(private val repo: ClassReposi
 fun ClassesScreen(user: User, nav: NavHostController, vm: ClassesViewModel = hiltViewModel()) {
     val s by vm.classes.state.collectAsStateWithLifecycle()
     var mine by remember { mutableStateOf(false) }
+    val scoped = user.isTeacher && !user.admin
     Scaffold(topBar = {
         AppTopBar(if (user.isTeacher) "Classes" else "Join a class",
-            if (user.isTeacher) (if (user.admin) "Every class and its join requests" else "The classes you teach") else "The academy approves your request", onBack = { nav.popBackStack() })
+            if (user.isTeacher) (if (user.admin) "Every class and its join requests" else "Ask the admin to teach a subject") else "The academy approves your request", onBack = { nav.popBackStack() }) {
+            if (scoped) IconButton({ nav.navigate(TeacherRequestsRoute) }) { Icon(Icons.Default.Inbox, "My requests", tint = Color.White) }
+        }
     }) { pad ->
         Column(Modifier.padding(pad).fillMaxSize()) {
+            if (scoped) {
+                Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(!mine, { mine = false }, label = { Text("All classes") })
+                    FilterChip(mine, { mine = true }, label = { Text("I teach") })
+                }
+            }
             if (!user.isTeacher) {
                 Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(!mine, { mine = false }, label = { Text("All classes") })
                     FilterChip(mine, { mine = true }, label = { Text("My requests") })
                 }
             }
-            StateContent(s, vm.classes::refresh, Modifier.weight(1f), isEmpty = { l -> l.none { !mine || it.myStatus in listOf("pending", "active", "rejected") } },
+            val keep: (ClassInfo) -> Boolean = { !mine || (if (scoped) it.iTeach else it.myStatus in listOf("pending", "active", "rejected")) }
+            StateContent(s, vm.classes::refresh, Modifier.weight(1f), isEmpty = { l -> l.none(keep) },
                 emptyIcon = Icons.Default.Groups, emptyTitle = if (mine) "No requests yet" else "No classes yet",
                 emptyMessage = when {
+                    mine && scoped -> "Open a class from All classes and tap Ask to teach on a subject."
                     mine -> "Open a class from All classes and tap Request to join."
                     user.admin -> "Create a batch for each class and add its subjects with their teachers."
-                    user.isTeacher -> "The admin has not given you a class yet."
+                    user.isTeacher -> "No classes are open yet."
                     else -> "New classes will appear here."
                 }) { list ->
                 LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
@@ -115,7 +129,7 @@ fun ClassesScreen(user: User, nav: NavHostController, vm: ClassesViewModel = hil
                         Text("Pick a class and tap Request to join. You can add your fee payment now or later. The academy approves your request and assigns your subject teachers.",
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
                     }
-                    itemsIndexed(list.filter { !mine || it.myStatus in listOf("pending", "active", "rejected") }, key = { _, c -> c.id }) { i, c ->
+                    itemsIndexed(list.filter(keep), key = { _, c -> c.id }) { i, c ->
                         ClassCard(c, i, user) { nav.navigate(ClassRoute(c.id)) }
                     }
                 }
@@ -138,7 +152,8 @@ private fun ClassCard(c: ClassInfo, index: Int, user: User, onClick: () -> Unit)
                         Text(listOfNotNull(c.grade?.let { "Class $it" }, c.timing.ifBlank { null }, feeText(c)).joinToString(" · "),
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    if (user.isTeacher) c.pendingCount?.takeIf { it > 0 }?.let { StatusChip("$it waiting", LfaColors.Warning) }
+                    if (user.isTeacher && !user.admin && c.iTeach) StatusChip("I teach", LfaColors.Success)
+                    else if (user.isTeacher) c.pendingCount?.takeIf { it > 0 }?.let { StatusChip("$it waiting", LfaColors.Warning) }
                     else classStatus(c.myStatus)?.let { (l, col) -> StatusChip(l, col) }
                 }
                 if (c.subjects.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 4.dp)) {
@@ -166,6 +181,11 @@ fun ClassScreen(app: AppViewModel, user: User, nav: NavHostController, vm: Class
     MessageEffect(msg, snack, vm::clearMessage)
     var joining by remember { mutableStateOf(false) }
     var confirmCancel by remember { mutableStateOf(false) }
+    var asking by remember { mutableStateOf<ClassSubject?>(null) }
+    val requests: site.learnfastacademy.app.ui.teacher.TeacherRequestsViewModel = hiltViewModel()
+    val reqMsg by requests.message.collectAsStateWithLifecycle()
+    MessageEffect(reqMsg, snack, requests::clearMessage)
+    val scoped = user.isTeacher && !user.admin
 
     Scaffold(topBar = { AppTopBar(s.data?.name ?: "Class", s.data?.let { c -> listOfNotNull(c.grade?.let { "Class $it" }, c.timing.ifBlank { null }).joinToString(" · ") }, onBack = { nav.popBackStack() }) },
         snackbarHost = { SnackbarHost(snack) }) { pad ->
@@ -177,6 +197,11 @@ fun ClassScreen(app: AppViewModel, user: User, nav: NavHostController, vm: Class
                         Text(c.timing.ifBlank { "Timing will be announced" }, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         c.locationNote?.let { Text("📍 $it") }
                         if (user.isTeacher) Text("${c.studentCount ?: 0} students", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (scoped && c.iTeach) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                            FilledTonalButton({ nav.navigate(site.learnfastacademy.app.ui.navigation.BatchDetailRoute(c.id)) }) {
+                                Icon(Icons.Default.Groups, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Students")
+                            }
+                        }
                         if (!user.isTeacher) Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
                             when {
                                 c.hasAccess -> Button({
@@ -207,6 +232,13 @@ fun ClassScreen(app: AppViewModel, user: User, nav: NavHostController, vm: Class
                     c.subjects.forEach { sub ->
                         ListItem(headlineContent = { Text(sub.name, fontWeight = FontWeight.SemiBold) },
                             supportingContent = { Text(sub.teacherName?.let { "Teacher: $it" } ?: "Teacher to be assigned") },
+                            trailingContent = if (!scoped) null else ({
+                                when {
+                                    sub.iTeach -> StatusChip("You teach", LfaColors.Success)
+                                    sub.myTeachRequest == "pending" -> StatusChip("Requested", LfaColors.Warning)
+                                    else -> TextButton({ asking = sub }) { Text("Ask to teach") }
+                                }
+                            }),
                             leadingContent = { IconBubble(Icons.AutoMirrored.Filled.MenuBook, LfaGradients.Royal, size = 34.dp, iconSize = 18.dp) },
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent))
                     }
@@ -226,7 +258,17 @@ fun ClassScreen(app: AppViewModel, user: User, nav: NavHostController, vm: Class
             }
         }
     }
-    s.data?.let { c -> if (joining) JoinClassDialog(c, onDismiss = { joining = false }) { m, ref, amt, note -> joining = false; vm.join(m, ref, amt, note) } }
+    s.data?.let { c -> if (joining) JoinClassDialog(c, onDismiss = { joining = false }) { p -> joining = false; vm.join(p) } }
+    asking?.let { sub ->
+        var note by remember { mutableStateOf("") }
+        AlertDialog(onDismissRequest = { asking = null }, title = { Text("Teach ${sub.name}?") },
+            text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(sub.teacherName?.let { "$it teaches it now. " }.orEmpty() + "The admin decides who teaches each subject. You can teach more than one subject.")
+                OutlinedTextField(note, { note = it.take(500) }, label = { Text("Message to the admin (optional)") }, minLines = 2)
+            } },
+            confirmButton = { Button({ val id = sub.id; asking = null; requests.askToTeach(s.data!!.id, id, note) { vm.klass.refresh() } }) { Text("Send request") } },
+            dismissButton = { TextButton({ asking = null }) { Text("Cancel") } })
+    }
     if (confirmCancel) ConfirmDialog("Cancel your request?", "You can ask to join again any time.", "Cancel request",
         onConfirm = { confirmCancel = false; vm.cancel() }, onDismiss = { confirmCancel = false })
 }
@@ -240,35 +282,20 @@ private fun Banner(text: String, error: Boolean = false) {
 }
 
 @Composable
-private fun JoinClassDialog(c: ClassInfo, onDismiss: () -> Unit, onSend: (String?, String?, Double?, String?) -> Unit) {
-    val r = c.myRequest?.takeIf { c.myStatus == "pending" }
-    var method by remember { mutableStateOf(r?.method ?: "later") }
-    var ref by remember { mutableStateOf(r?.txnRef.orEmpty()) }
-    var amount by remember { mutableStateOf((r?.amount ?: c.monthlyFee)?.toLong()?.toString().orEmpty()) }
-    var note by remember { mutableStateOf(r?.note.orEmpty()) }
-    val paid = method !in listOf("later", "cash")
-    val ok = !paid || ref.isNotBlank()
+private fun JoinClassDialog(c: ClassInfo, onDismiss: () -> Unit, onSend: (PaymentInput) -> Unit) {
+    val fee = c.monthlyFee?.takeIf { it > 0 }
+    val form = rememberPaymentForm(c.myRequest?.takeIf { c.myStatus == "pending" }, fee)
     AlertDialog(onDismissRequest = onDismiss, title = { Text("Join ${c.name}") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Monthly fee: ${c.monthlyFee?.takeIf { it > 0 }?.let { rupees(it) } ?: "ask the academy"}", fontWeight = FontWeight.SemiBold)
-                c.paymentInstructions?.let { Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = MaterialTheme.shapes.small) { Text(it, Modifier.padding(10.dp), style = MaterialTheme.typography.bodySmall) } }
-                Text("Fee payment", style = MaterialTheme.typography.labelLarge)
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    items(CLASS_METHODS) { (k, l) -> FilterChip(method == k, { method = k }, label = { Text(l) }) }
-                }
-                if (paid) {
-                    OutlinedTextField(amount, { amount = it.filter(Char::isDigit).take(8) }, label = { Text("Amount paid (Rs)") }, singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(ref, { ref = it.take(80) }, label = { Text("Transaction ID / reference *") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                }
-                OutlinedTextField(note, { note = it.take(500) }, label = { Text("Message (optional)") }, minLines = 2, modifier = Modifier.fillMaxWidth())
+                Text("Monthly fee: ${fee?.let { rupees(it) } ?: "no fee"}", fontWeight = FontWeight.SemiBold)
+                if (fee != null) PaymentFields(form, c.paymentInstructions)
+                OutlinedTextField(form.note, { form.note = it.take(500) }, label = { Text("Message (optional)") }, minLines = 2, modifier = Modifier.fillMaxWidth())
                 Text("The admin approves your request and assigns your subject teachers.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         },
-        confirmButton = { Button({
-            if (method == "later") onSend(null, null, null, note) else onSend(method, if (paid) ref else null, if (method == "cash") null else amount.toDoubleOrNull(), note)
-        }, enabled = ok) { Text("Send request") } },
+        confirmButton = { Button({ onSend(if (fee != null) form.input() else PaymentInput(note = form.note)) }, enabled = fee == null || form.ready) {
+            Text(if (fee != null && form.proof == null) "Add the screenshot first" else "Send request") } },
         dismissButton = { TextButton(onDismiss) { Text("Cancel") } })
 }
 
@@ -293,6 +320,7 @@ fun ApproveClassDialog(e: Enrollment, load: suspend (Long) -> Outcome<ClassInfo>
                     c == null -> CircularProgressIndicator()
                     else -> {
                         Text("${e.studentName} joins ${c.name}." + (e.amount?.let { " Check that ${rupees(it)}${e.txnRef?.let { r -> " (ref $r)" } ?: ""} reached your account." } ?: " No payment was sent with this request."))
+                        if (e.proofFileId != null) site.learnfastacademy.app.ui.payment.ProofReview(e)
                         Text("Teacher for each subject", fontWeight = FontWeight.SemiBold)
                         if (c.subjects.isEmpty()) Text("This class has no subjects yet.", style = MaterialTheme.typography.bodySmall)
                         c.subjects.forEach { sub ->
@@ -311,14 +339,14 @@ fun ApproveClassDialog(e: Enrollment, load: suspend (Long) -> Outcome<ClassInfo>
 /** Drop-down to choose a teacher (or none) for one subject. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TeacherPicker(label: String, options: List<TeacherOption>, selected: Long?, usual: Long? = null, onPick: (Long?) -> Unit) {
+fun TeacherPicker(label: String, options: List<TeacherOption>, selected: Long?, usual: Long? = null, allowNone: Boolean = true, onPick: (Long?) -> Unit) {
     var open by remember { mutableStateOf(false) }
-    val name = options.firstOrNull { it.id == selected }?.name ?: "No teacher yet"
+    val name = options.firstOrNull { it.id == selected }?.name ?: if (allowNone) "No teacher yet" else "Choose a teacher"
     ExposedDropdownMenuBox(open, { open = it }) {
         OutlinedTextField(name, {}, readOnly = true, label = { Text(label) }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(open) },
             modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable).fillMaxWidth())
         ExposedDropdownMenu(open, { open = false }) {
-            DropdownMenuItem(text = { Text("No teacher yet") }, onClick = { onPick(null); open = false })
+            if (allowNone) DropdownMenuItem(text = { Text("No teacher yet") }, onClick = { onPick(null); open = false })
             options.forEach { o ->
                 DropdownMenuItem(text = { Text(o.name + (if (o.isAdmin) " (admin)" else "") + (if (o.id == usual) " · usual teacher" else "")) }, onClick = { onPick(o.id); open = false })
             }

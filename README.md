@@ -83,7 +83,25 @@ Admin → Access on the website; nothing is sent to TikTok until it is set. Lead
 Paid courses: set your JazzCash / Easypaisa / bank details in Admin → Access rules → Paid courses, create a course in
 Paid courses, add its lessons, publish it, and approve payments in Admin → Enrolments.
 
-## Web app
+### Upgrading an existing server to 1.5
+Upload the changed files under `backend/src`, `backend/cron/migrate_v15.php` and the web files (`public_html/index.html`,
+`app/index.html`, `find-tutor/`, `become-tutor/`, `assets/`), then run once: `php _app/cron/migrate_v15.php` (CLI only,
+safe to repeat). It adds the `payment` file type, the screenshot columns on `course_enrollments`, the `teacher_access`
+and `teacher_requests` tables, and gives every subject without a teacher its class creator.
+
+**Live classes inside the app (JaaS):** create a free account at jaas.8x8.vc, add an API key (RS256) and download its
+private key. On the server create `_app/config/jaas.php` next to `config.php` (never in git):
+
+```php
+<?php return [
+  'jaas_app_id' => 'vpaas-magic-cookie-…',
+  'jaas_key_id' => 'vpaas-magic-cookie-…/abc123',
+  'jaas_private_key' => file_get_contents(__DIR__ . '/jaas-private.pem'),
+];
+```
+
+and upload the private key as `_app/config/jaas-private.pem`. Without these keys live classes open in the browser as in 1.4.
+
 
 `backend/public_html` also holds the website:
 

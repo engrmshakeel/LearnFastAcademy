@@ -1,0 +1,37 @@
+{
+ "embed": {
+  "provider": "jaas",
+  "domain": "8x8.vc",
+  "room": "vpaas-magic-cookie-test/LearnFastAcademy-130c93ef28999629328a",
+  "jwt": "eyJhbGciOiJSUzI1NiJ9.test.sig",
+  "script_url": "https://8x8.vc/vpaas-magic-cookie-test/external_api.js",
+  "display_name": "Teacher T (Teacher)",
+  "subject": "Fixture class",
+  "is_moderator": true,
+  "url": "https://8x8.vc/vpaas-magic-cookie-test/LearnFastAcademy-130c93ef28999629328a?jwt=eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6InZwYWFzLW1hZ2ljLWNvb2tpZS10ZXN0XC9rMSJ9.eyJhdWQiOiJqaXRzaSIsImlzcyI6ImNoYXQiLCJzdWIiOiJ2cGFhcy1tYWdpYy1jb29raWUtdGVzdCIsInJvb20iOiJMZWFybkZhc3RBY2FkZW15LTEzMGM5M2VmMjg5OTk2MjkzMjhhIiwiaWF0IjoxNzk3MDY2NTYwLCJuYmYiOjE3OTcwNjY1NTAsImV4cCI6MTc5NzA4MDk2MCwiY29udGV4dCI6eyJ1c2VyIjp7ImlkIjoibGZhLTIiLCJuYW1lIjoiVGVhY2hlciBUIChUZWFjaGVyKSIsImVtYWlsIjoiIiwiYXZhdGFyIjoiIiwibW9kZXJhdG9yIjoidHJ1ZSJ9LCJmZWF0dXJlcyI6eyJsaXZlc3RyZWFtaW5nIjoiZmFsc2UiLCJyZWNvcmRpbmciOiJmYWxzZSIsInRyYW5zY3JpcHRpb24iOiJmYWxzZSIsIm91dGJvdW5kLWNhbGwiOiJmYWxzZSJ9fX0.JxSGtu65X8znGEiqfT-xFLwO7fmqRT7JIfDXZLDQM5KEycBktq3rdKH5gNCQ83ITOffUMq9ChIFCq-qh59nJqy2czZBeYEc7T8Rj4NSh7CrSx6TdWF3Ry0bNgu2Z6dLVmNKvINlJHohfMmMgT7YW0rZ7f71uPr6J2QY1iF2wJLk6S9zxySowg4FKjUzC7cTIerEy4FvwB93oJnNaQFTfMMSLsyPDIatevWn8OLDPZxmXdMx9yPaHpZL32tXag899hViA490L6xA79LpZKnmW3zv0mpojikkIyi9CrO4vV2tavdQ7Nu3mTujbE8zUCZkb1LlbJHzo4EEQx7iYoeJjEQ"
+ },
+ "url": "https://8x8.vc/vpaas-magic-cookie-test/LearnFastAcademy-130c93ef28999629328a?jwt=eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6InZwYWFzLW1hZ2ljLWNvb2tpZS10ZXN0XC9rMSJ9.eyJhdWQiOiJqaXRzaSIsImlzcyI6ImNoYXQiLCJzdWIiOiJ2cGFhcy1tYWdpYy1jb29raWUtdGVzdCIsInJvb20iOiJMZWFybkZhc3RBY2FkZW15LTEzMGM5M2VmMjg5OTk2MjkzMjhhIiwiaWF0IjoxNzk3MDY2NTYwLCJuYmYiOjE3OTcwNjY1NTAsImV4cCI6MTc5NzA4MDk2MCwiY29udGV4dCI6eyJ1c2VyIjp7ImlkIjoibGZhLTIiLCJuYW1lIjoiVGVhY2hlciBUIChUZWFjaGVyKSIsImVtYWlsIjoiIiwiYXZhdGFyIjoiIiwibW9kZXJhdG9yIjoidHJ1ZSJ9LCJmZWF0dXJlcyI6eyJsaXZlc3RyZWFtaW5nIjoiZmFsc2UiLCJyZWNvcmRpbmciOiJmYWxzZSIsInRyYW5zY3JpcHRpb24iOiJmYWxzZSIsIm91dGJvdW5kLWNhbGwiOiJmYWxzZSJ9fX0.JxSGtu65X8znGEiqfT-xFLwO7fmqRT7JIfDXZLDQM5KEycBktq3rdKH5gNCQ83ITOffUMq9ChIFCq-qh59nJqy2czZBeYEc7T8Rj4NSh7CrSx6TdWF3Ry0bNgu2Z6dLVmNKvINlJHohfMmMgT7YW0rZ7f71uPr6J2QY1iF2wJLk6S9zxySowg4FKjUzC7cTIerEy4FvwB93oJnNaQFTfMMSLsyPDIatevWn8OLDPZxmXdMx9yPaHpZL32tXag899hViA490L6xA79LpZKnmW3zv0mpojikkIyi9CrO4vV2tavdQ7Nu3mTujbE8zUCZkb1LlbJHzo4EEQx7iYoeJjEQ",
+ "app_url": "https://8x8.vc/vpaas-magic-cookie-test/LearnFastAcademy-130c93ef28999629328a?jwt=eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6InZwYWFzLW1hZ2ljLWNvb2tpZS10ZXN0XC9rMSJ9.eyJhdWQiOiJqaXRzaSIsImlzcyI6ImNoYXQiLCJzdWIiOiJ2cGFhcy1tYWdpYy1jb29raWUtdGVzdCIsInJvb20iOiJMZWFybkZhc3RBY2FkZW15LTEzMGM5M2VmMjg5OTk2MjkzMjhhIiwiaWF0IjoxNzk3MDY2NTYwLCJuYmYiOjE3OTcwNjY1NTAsImV4cCI6MTc5NzA4MDk2MCwiY29udGV4dCI6eyJ1c2VyIjp7ImlkIjoibGZhLTIiLCJuYW1lIjoiVGVhY2hlciBUIChUZWFjaGVyKSIsImVtYWlsIjoiIiwiYXZhdGFyIjoiIiwibW9kZXJhdG9yIjoidHJ1ZSJ9LCJmZWF0dXJlcyI6eyJsaXZlc3RyZWFtaW5nIjoiZmFsc2UiLCJyZWNvcmRpbmciOiJmYWxzZSIsInRyYW5zY3JpcHRpb24iOiJmYWxzZSIsIm91dGJvdW5kLWNhbGwiOiJmYWxzZSJ9fX0.JxSGtu65X8znGEiqfT-xFLwO7fmqRT7JIfDXZLDQM5KEycBktq3rdKH5gNCQ83ITOffUMq9ChIFCq-qh59nJqy2czZBeYEc7T8Rj4NSh7CrSx6TdWF3Ry0bNgu2Z6dLVmNKvINlJHohfMmMgT7YW0rZ7f71uPr6J2QY1iF2wJLk6S9zxySowg4FKjUzC7cTIerEy4FvwB93oJnNaQFTfMMSLsyPDIatevWn8OLDPZxmXdMx9yPaHpZL32tXag899hViA490L6xA79LpZKnmW3zv0mpojikkIyi9CrO4vV2tavdQ7Nu3mTujbE8zUCZkb1LlbJHzo4EEQx7iYoeJjEQ",
+ "room": "LearnFastAcademy-130c93ef28999629328a",
+ "server": "https://meet.jit.si",
+ "display_name": "Teacher T (Teacher)",
+ "is_moderator": true,
+ "live_class": {
+  "id": 4,
+  "batch_id": 4,
+  "batch_name": "Class 10 Morning",
+  "title": "Fixture class",
+  "description": null,
+  "starts_at": "2026-12-12 14:09:20",
+  "ends_at": "2026-12-12 14:39:20",
+  "duration_min": 30,
+  "status": "live",
+  "started_at": "2026-12-12 14:09:20",
+  "ended_at": null,
+  "teacher_name": "Teacher T",
+  "joined_count": 1,
+  "i_joined": true,
+  "can_join": true,
+  "can_manage": true
+ }
+}

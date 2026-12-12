@@ -1,5 +1,29 @@
 # Changelog
 
+## Version 1.5 (versionCode 5)
+
+### New
+- **Payment screenshot required** (app and web): joining a class with a fee or enrolling in a paid course needs a
+  screenshot of the JazzCash / Easypaisa / bank payment, picked from the gallery or taken with the camera. The text
+  is read on the device for free (ML Kit on Android, Tesseract.js in the browser) and the server picks out the amount,
+  transaction ID, date and account (`POST /payments/read`), so the form fills itself in. Screenshots are private: only
+  the person who sent them and admins can open them.
+- **Automatic checks for the admin**: each request shows the screenshot with checks: amount matches the fee, our
+  account number is on the receipt, the transaction ID is on the receipt, and warnings when a transaction ID or the
+  same image was used before.
+- **Every subject has a teacher**: a subject cannot be left without a teacher. A teacher can teach several subjects.
+- **Teacher requests**: a teacher (without admin access) asks to teach a subject, to add students from the academy
+  list to a class they teach, or to remove a student. Nothing changes until the admin approves on the new
+  **Teacher requests** screen (Admin panel on web; More → Teacher requests in the app).
+- **Teachers see every class and paid course**. To open a paid course they pay (with a screenshot) or ask the admin
+  for free access; they can then view the course but only its own teachers can change it.
+- **Live classes inside the app and the website**: with a JaaS (8x8) account the class room opens inside the app
+  and the web app, with signed room tokens (the teacher is the moderator). Without JaaS keys it falls back to the
+  browser as before.
+
+### Removed
+- "Cash" and "Pay later" when joining a paid class or course.
+
 ## Version 1.4 (versionCode 4)
 
 ### New

@@ -160,4 +160,23 @@ class ApiContractTest {
         assertTrue(st.classes.first().subjects.first { it.name == "Chemistry" }.let { it.myTeacherName == "Teacher T" && it.teacherName == "Teacher Two" })
         assertTrue(decode("v14_subjects", list(Subject.serializer())).all { it.teacherId != null })
     }
+
+    @Test fun v15PaymentsAndTeacherRequests() {
+        val en = decode("v15_enrollments", list(Enrollment.serializer()))
+        assertTrue(en.any { it.byTeacher && it.freeRequest && it.methodLabel == "Asks for free access" })
+        assertTrue(en.any { it.proofFileId != null && it.checks?.receipt != null })
+        val rq = decode("v15_teacher_requests", list(TeacherRequest.serializer()))
+        assertTrue(rq.map { it.kind }.toSet().containsAll(listOf("add_student", "remove_student", "teach_subject")))
+        assertTrue(rq.first { it.kind == "add_student" }.what.startsWith("Add "))
+        val cl = decode("v15_class_teacher2", ClassInfo.serializer())
+        assertTrue(cl.iTeach && cl.subjects.any { it.iTeach } && cl.subjects.any { !it.iTeach })
+        assertTrue(decode("v15_classes_teacher2", list(ClassInfo.serializer())).isNotEmpty())
+        assertTrue(decode("v15_courses_teacher2", list(Course.serializer())).all { !it.canEdit })
+        assertTrue(decode("v15_directory", list(DirectoryStudent.serializer())).isNotEmpty())
+        val r = decode("v15_receipt", ReceiptFields.serializer())
+        assertTrue(r.looksLikeReceipt && r.amount == 2500.0 && r.txnRef == "88231004567")
+        assertTrue(decode("v15_summary", AdminSummary.serializer()).teacherRequestsPending >= 0)
+        val j = decode("v15_live_join", LiveJoin.serializer())
+        assertTrue(j.embed!!.domain == "8x8.vc" && j.embed!!.scriptUrl.startsWith("https://8x8.vc/") && j.embed!!.isModerator)
+    }
 }

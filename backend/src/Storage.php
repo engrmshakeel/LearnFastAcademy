@@ -19,6 +19,7 @@ final class Storage
         'submission' => ['application/pdf', 'image/jpeg', 'image/png', 'image/webp', 'image/heic'],
         'avatar' => ['image/jpeg', 'image/png', 'image/webp'],
         'import' => ['text/csv', 'application/json', 'text/plain'],
+        'payment' => ['image/jpeg', 'image/png', 'image/webp', 'image/heic'], // v1.5 payment screenshots
     ];
 
     public const MAX_BYTES = [
@@ -29,6 +30,7 @@ final class Storage
         'submission' => 25 * 1024 * 1024,
         'avatar' => 5 * 1024 * 1024,
         'import' => 10 * 1024 * 1024,
+        'payment' => 10 * 1024 * 1024,
     ];
 
     public static function dir(): string

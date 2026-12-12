@@ -142,7 +142,8 @@ final class FileController
         $user = Auth::authenticate($r);
         if (!$user && isset($r->query['st'])) {
             $uid = Auth::verifyStreamToken($r->int('id'), (string) $r->query['st']);
-            $user = $uid ? Db::one('SELECT * FROM users WHERE id = ? AND is_active = 1', [$uid]) : null;
+            $row = $uid ? Db::one("SELECT * FROM users WHERE id = ? AND is_active = 1 AND approval_status = 'approved'", [$uid]) : null;
+            $user = $row ? Auth::effective($row) : null;
         }
         if (!$user) throw new HttpError(401, 'unauthenticated', 'This link has expired. Please reopen the lesson.');
         $f = self::accessible($user, $r->int('id'));
@@ -155,7 +156,13 @@ final class FileController
     public static function accessible(array $user, int $fileId): array
     {
         $f = Db::one('SELECT * FROM files WHERE id = ?', [$fileId]) ?? throw HttpError::notFound('File');
-        if ($user['role'] === 'teacher' || (int) $f['owner_id'] === (int) $user['id']) return $f;
+        if ((int) $f['owner_id'] === (int) $user['id']) return $f;
+        // v1.5: payment screenshots are private to the payer and the academy admins.
+        if ($f['purpose'] === 'payment') {
+            if (!empty($user['is_admin'])) return $f;
+            throw HttpError::forbidden('You do not have access to this file.');
+        }
+        if ($user['role'] === 'teacher') return $f;
         $batches = Auth::batchIds($user) ?: [0];
         $in = implode(',', $batches);
         $ok = Db::value(
@@ -171,9 +178,9 @@ final class FileController
 
     private static function assertPurposeAllowed(array $user, string $purpose): void
     {
-        $studentAllowed = ['submission', 'avatar'];
+        $studentAllowed = ['submission', 'avatar', 'payment'];
         if ($user['role'] === 'student' && !in_array($purpose, $studentAllowed, true)) {
-            throw HttpError::forbidden('Students can only upload assignment submissions.');
+            throw HttpError::forbidden('Students can only upload assignment submissions and payment screenshots.');
         }
         if (!isset(Storage::ALLOWED[$purpose])) throw HttpError::validation(['purpose' => 'Unknown upload purpose.']);
     }

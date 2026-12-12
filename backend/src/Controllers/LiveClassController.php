@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace LFA\Controllers;
 
-use LFA\{Auth, Config, Db, HttpError, Request, Settings, V};
+use LFA\{Auth, Config, Db, HttpError, Jaas, Request, Settings, V};
 
 /**
  * v1.4 live online classes. Each class gets a private, hard-to-guess video room on a Jitsi Meet server
@@ -45,7 +45,7 @@ final class LiveClassController
         self::autoEnd();
         $l = self::find($r);
         $out = self::map($l, $r->user);
-        if ($r->user['role'] === 'teacher') {
+        if (Auth::teaches($r->user, (int) $l['batch_id'])) {
             $out['attendees'] = array_map(static fn ($a) => [
                 'user_id' => (int) $a['user_id'], 'name' => $a['name'], 'roll_no' => $a['roll_no'], 'role' => $a['role'],
                 'first_joined_at' => $a['first_joined_at'], 'last_joined_at' => $a['last_joined_at'], 'joins' => (int) $a['joins'],
@@ -135,7 +135,7 @@ final class LiveClassController
         self::assertEnabled($r->user);
         self::autoEnd();
         $l = self::find($r);
-        $teacher = $r->user['role'] === 'teacher';
+        $teacher = Auth::teaches($r->user, (int) $l['batch_id']);
         if (in_array($l['status'], ['ended', 'cancelled'], true)) throw new HttpError(409, 'class_over', 'This class has ended.');
         if ($l['status'] === 'scheduled') {
             if (!$teacher) {
@@ -158,9 +158,12 @@ final class LiveClassController
         $hash = 'userInfo.displayName=' . rawurlencode(json_encode($name, JSON_UNESCAPED_UNICODE))
             . '&config.subject=' . rawurlencode(json_encode($l['title'], JSON_UNESCAPED_UNICODE))
             . '&config.disableDeepLinking=false';
+        // v1.5: with JaaS keys on the server the room opens inside the app / web app (embed); otherwise in the browser.
+        $embed = Jaas::enabled() ? Jaas::embed((string) $l['room'], $r->user, $name, $teacher, (string) $l['title']) : null;
         return [
-            'url' => "$server/{$l['room']}#$hash",
-            'app_url' => "$server/{$l['room']}",
+            'embed' => $embed,
+            'url' => $embed['url'] ?? "$server/{$l['room']}#$hash",
+            'app_url' => $embed['url'] ?? "$server/{$l['room']}",
             'room' => $l['room'],
             'server' => $server,
             'display_name' => $name,
@@ -220,7 +223,7 @@ final class LiveClassController
     private static function map(array $l, array $me): array
     {
         $start = strtotime($l['starts_at']);
-        $teacher = $me['role'] === 'teacher';
+        $teacher = Auth::teaches($me, (int) $l['batch_id']);
         $live = $l['status'] === 'live';
         return [
             'id' => (int) $l['id'],

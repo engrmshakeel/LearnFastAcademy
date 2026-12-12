@@ -73,8 +73,15 @@ final class BatchController
     public static function addStudents(Request $r): array
     {
         $batchId = $r->int('id');
-        Auth::assertCanManageBatch($r->user, $batchId);
         $d = V::check($r->body(), ['student_ids' => 'required|array']);
+        if (Auth::isScopedTeacher($r->user)) {
+            // v1.5: a teacher's additions wait for the admin (teacher_requests).
+            foreach ($d['student_ids'] as $sid) {
+                TeacherRequestController::open($r->user, ['kind' => 'add_student', 'batch_id' => $batchId, 'student_id' => (int) $sid]);
+            }
+            return self::students($r);
+        }
+        Auth::assertCanManageBatch($r->user, $batchId);
         foreach ($d['student_ids'] as $sid) {
             Db::exec(
                 "INSERT IGNORE INTO batch_students (batch_id, student_id, joined_at)
@@ -87,6 +94,11 @@ final class BatchController
 
     public static function removeStudent(Request $r): ?array
     {
+        if (Auth::isScopedTeacher($r->user)) {
+            // v1.5: removing a student waits for the admin.
+            $id = TeacherRequestController::open($r->user, ['kind' => 'remove_student', 'batch_id' => $r->int('id'), 'student_id' => $r->int('studentId')]);
+            return ['request_id' => $id, 'status' => 'pending', 'message' => 'Request sent. The admin will remove the student after approval.'];
+        }
         Auth::assertCanManageBatch($r->user, $r->int('id'));
         Db::exec('DELETE FROM batch_students WHERE batch_id = ? AND student_id = ?', [$r->int('id'), $r->int('studentId')]);
         return null;
@@ -111,6 +123,7 @@ final class BatchController
         $batchId = $r->int('id');
         Auth::assertCanManageBatch($r->user, $batchId);
         $d = self::validSubject($r, V::check($r->body(), ['name' => 'required|max:120'] + self::SUBJECT_RULES));
+        $d['teacher_id'] ??= (int) $r->user['id']; // v1.5: every subject has a teacher
         $id = Db::insert('subjects', $d + ['batch_id' => $batchId]);
         return self::subject($id);
     }
@@ -138,7 +151,7 @@ final class BatchController
     private static function validSubject(Request $r, array $d): array
     {
         if (array_key_exists('teacher_id', $d)) {
-            if ($d['teacher_id'] === 0) $d['teacher_id'] = null;
+            if (!$d['teacher_id']) throw HttpError::validation(['teacher_id' => 'Every subject needs a teacher. Choose one.']);
             if (empty($r->user['is_admin']) && $d['teacher_id'] !== null && (int) $d['teacher_id'] !== (int) $r->user['id']) {
                 throw HttpError::forbidden('Only the academy admin can choose another teacher for a subject.');
             }

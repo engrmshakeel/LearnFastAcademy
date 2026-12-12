@@ -1,0 +1,27 @@
+{
+ "students": 3,
+ "teachers": 2,
+ "pending": 0,
+ "inactive": 0,
+ "batches": 4,
+ "messages_today": 1,
+ "co_admins": 0,
+ "leads_new": 1,
+ "live_now": 1,
+ "enrollments_pending": 0,
+ "courses": 1,
+ "teacher_requests_pending": 1,
+ "settings": {
+  "student_signup_enabled": false,
+  "teacher_signup_enabled": true,
+  "student_approval_required": true,
+  "teacher_approval_required": true,
+  "students_access_enabled": true,
+  "discussion_enabled": true,
+  "discussion_students_can_post": true,
+  "teacher_contact_visible": true,
+  "live_classes_enabled": true,
+  "lead_forms_enabled": true,
+  "courses_enabled": true
+ }
+}

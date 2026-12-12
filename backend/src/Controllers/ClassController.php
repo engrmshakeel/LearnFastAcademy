@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace LFA\Controllers;
 
-use LFA\{Auth, Db, HttpError, RateLimiter, Request, Settings, V};
+use LFA\{Auth, Db, HttpError, Payments, RateLimiter, Request, Settings, V};
 
 /**
  * v1.4 open sign-up: a new student lands in their panel at once and sees every class (tuition batch), but opens one
@@ -14,8 +14,6 @@ use LFA\{Auth, Db, HttpError, RateLimiter, Request, Settings, V};
  */
 final class ClassController
 {
-    private const METHODS = ['jazzcash', 'easypaisa', 'bank', 'cash', 'other'];
-
     private const SELECT = "SELECT b.*,
           (SELECT COUNT(*) FROM batch_students bs WHERE bs.batch_id = b.id AND (bs.access_until IS NULL OR bs.access_until > NOW())) AS student_count,
           (SELECT COUNT(*) FROM course_enrollments pe WHERE pe.batch_id = b.id AND pe.status = 'pending') AS pending_count,
@@ -23,12 +21,19 @@ final class ClassController
             WHERE e.batch_id = b.id AND e.student_id = ? ORDER BY e.id DESC LIMIT 1) AS my_latest
         FROM batches b";
 
-    /** GET /classes — students: every open class with their status; teachers: their classes; admins: all. */
+    /**
+     * GET /classes — students: every open class with their status; teachers (v1.5): every open class too, marked with
+     * the ones they teach and their requests to teach a subject; admins: all.
+     */
     public static function index(Request $r): array
     {
         $u = $r->user;
         if ($u['role'] === 'student') {
             $rows = Db::all(self::SELECT . ' WHERE b.is_course = 0 AND b.is_archived = 0 ORDER BY b.grade, b.name', [$u['id']]);
+        } elseif (Auth::isScopedTeacher($u)) {
+            $ids = Auth::teachIds($u) ?: [0];
+            $rows = Db::all(self::SELECT . ' WHERE b.is_course = 0 AND (b.is_archived = 0 OR b.id IN (' . implode(',', $ids) . '))
+                ORDER BY b.is_archived, b.grade, b.name', [$u['id']]);
         } else {
             $ids = Auth::batchIds($u) ?: [0];
             $rows = Db::all(self::SELECT . ' WHERE b.is_course = 0 AND b.id IN (' . implode(',', $ids) . ') ORDER BY b.is_archived, b.grade, b.name', [$u['id']]);
@@ -51,7 +56,11 @@ final class ClassController
         return $out;
     }
 
-    /** POST /classes/{id}/join {method?, txn_ref?, amount?, note?} — the fee details are optional. */
+    /**
+     * POST /classes/{id}/join {method, proof_file_id, ocr_text?, txn_ref?, amount?, note?}.
+     * v1.5: when the class has a fee, a payment screenshot is required ("pay later" and cash are gone);
+     * a class without a fee needs only the request.
+     */
     public static function join(Request $r): array
     {
         $b = self::find($r->int('id'), $r->user);
@@ -60,13 +69,12 @@ final class ClassController
         $sid = (int) $r->user['id'];
         if (in_array($id, Auth::batchIds($r->user), true)) throw new HttpError(409, 'already_member', 'You are already in this class.');
         RateLimiter::hit('join:' . $sid, 10, 3600);
-        $d = V::check($r->body(), ['method' => 'in:' . implode(',', self::METHODS), 'txn_ref' => 'max:80', 'amount' => 'num', 'note' => 'max:500']);
-        if (!empty($d['method']) && !in_array($d['method'], ['cash'], true) && empty($d['txn_ref'])) {
-            throw HttpError::validation(['txn_ref' => 'Enter the transaction ID / reference from your payment message, or choose "Pay later".']);
+        $fee = $b['monthly_fee'] !== null ? (float) $b['monthly_fee'] : 0.0;
+        if ($fee > 0) {
+            $d = Payments::fromRequest($r->body(), $r->user, $fee);
+        } else {
+            $d = V::check($r->body(), ['note' => 'max:500']) + ['method' => null, 'txn_ref' => null, 'amount' => null, 'proof_file_id' => null, 'ocr_json' => null];
         }
-        if (empty($d['method'])) { $d['method'] = null; $d['txn_ref'] = null; $d['amount'] = null; }
-        elseif (!isset($d['amount'])) $d['amount'] = $b['monthly_fee'] !== null ? (float) $b['monthly_fee'] : null;
-        if (isset($d['amount']) && ($d['amount'] < 0 || $d['amount'] > 10000000)) throw HttpError::validation(['amount' => 'Enter a valid amount.']);
         $pending = Db::value("SELECT id FROM course_enrollments WHERE batch_id = ? AND student_id = ? AND status = 'pending'", [$id, $sid]);
         if ($pending) Db::update('course_enrollments', (int) $pending, $d + ['requested_at' => date('Y-m-d H:i:s')]);
         else Db::insert('course_enrollments', $d + ['batch_id' => $id, 'student_id' => $sid]);
@@ -79,6 +87,14 @@ final class ClassController
         Db::exec("UPDATE course_enrollments SET status = 'cancelled', decided_at = NOW() WHERE batch_id = ? AND student_id = ? AND status = 'pending'",
             [$r->int('id'), $r->user['id']]);
         return self::show($r);
+    }
+
+    /** POST /payments/read {text} — v1.5: fields found in the text read from a payment screenshot, to fill the form. */
+    public static function readReceipt(Request $r): array
+    {
+        $d = V::check($r->body(), ['text' => 'required|max:6000']);
+        RateLimiter::hit('ocr:' . $r->user['id'], 60, 3600);
+        return Payments::parse($d['text']);
     }
 
     // ------------------------------------------------------------------ teachers per student
@@ -190,14 +206,15 @@ final class ClassController
     private static function find(int $id, array $user): array
     {
         $b = Db::one(self::SELECT . ' WHERE b.id = ? AND b.is_course = 0', [$user['id'], $id]) ?? throw HttpError::notFound('Class');
-        if ($user['role'] === 'teacher') Auth::assertBatchAccess($user, $id);
-        elseif ((int) $b['is_archived'] && !in_array($id, Auth::batchIds($user), true)) throw HttpError::notFound('Class');
+        $mine = $user['role'] === 'teacher' ? Auth::teaches($user, $id) : in_array($id, Auth::batchIds($user), true);
+        if ((int) $b['is_archived'] && !$mine) throw HttpError::notFound('Class');
         return $b;
     }
 
     private static function map(array $b, array $user, array $subjects): array
     {
         $student = $user['role'] === 'student';
+        $teaches = Auth::teaches($user, (int) $b['id']);
         [$eid, $status] = $b['my_latest'] ? array_pad(explode('|', $b['my_latest'], 2), 2, '') : [null, 'none'];
         $member = $student && in_array((int) $b['id'], Auth::batchIds($user), true);
         if ($student) {
@@ -211,16 +228,28 @@ final class ClassController
             foreach ($subjects as &$s) unset($s['my_teacher_id'], $s['my_teacher_name']);
             unset($s);
         }
+        // v1.5: a teacher sees which subjects they teach and their requests to teach one.
+        if (!$student && Auth::isScopedTeacher($user) && $subjects) {
+            $req = [];
+            foreach (Db::all("SELECT subject_id, status FROM teacher_requests WHERE kind = 'teach_subject' AND teacher_id = ? AND batch_id = ?
+                              ORDER BY id", [$user['id'], $b['id']]) as $q) $req[(int) $q['subject_id']] = $q['status'];
+            foreach ($subjects as &$s) {
+                $s['i_teach'] = $s['teacher_id'] === (int) $user['id'];
+                $s['my_teach_request'] = $req[$s['id']] ?? null;
+            }
+            unset($s);
+        }
         return [
             'id' => (int) $b['id'], 'name' => $b['name'], 'grade' => $b['grade'], 'time_slot' => $b['time_slot'], 'days' => $b['days'],
-            'location_note' => !$student || $member ? $b['location_note'] : null,
+            'location_note' => $teaches || $member ? $b['location_note'] : null,
             'monthly_fee' => $b['monthly_fee'] !== null ? (float) $b['monthly_fee'] : null,
             'is_archived' => (bool) $b['is_archived'],
             'subjects' => $subjects,
-            'student_count' => $student ? null : (int) $b['student_count'],
+            'student_count' => $teaches ? (int) $b['student_count'] : null,
             'pending_count' => !empty($user['is_admin']) ? (int) $b['pending_count'] : null,
             'my_status' => $student ? $status : null,
-            'has_access' => !$student || $member,
+            'has_access' => $student ? $member : $teaches,
+            'i_teach' => $teaches && !$student,
         ];
     }
 }

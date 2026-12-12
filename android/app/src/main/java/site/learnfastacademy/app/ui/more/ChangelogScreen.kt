@@ -36,6 +36,14 @@ data class Release(val version: String, val code: Int, val title: String, val ch
 /** In-app change log, newest first. Keep in step with CHANGELOG.md in the repository. */
 object Changelog {
     val releases = listOf(
+        Release("1.5", 5, "Payment screenshots, teacher requests & live classes inside the app", listOf(
+            ChangeKind.NEW to "A payment screenshot is now required to join a paid class or course. Pick it from the gallery or take a photo: the app reads the amount, transaction ID and date for you.",
+            ChangeKind.NEW to "The admin sees the screenshot with automatic checks: amount, our account number, transaction ID on the receipt, and repeated IDs or screenshots.",
+            ChangeKind.NEW to "Every subject has a teacher. Teachers can ask to teach more subjects, and ask to add students from the academy list or remove them; the admin approves each request.",
+            ChangeKind.NEW to "Teachers can see every class and paid course, and get access by paying or by asking the admin for free access.",
+            ChangeKind.NEW to "Live classes open inside the app, without going to the browser or the Jitsi app.",
+            ChangeKind.REMOVED to "Cash and Pay later are no longer offered when joining a paid class or course.",
+        )),
         Release("1.4", 4, "Open sign-up, class requests, subject teachers, live classes & courses", listOf(
             ChangeKind.NEW to "New students go straight to their panel after sign-up. They see every class and course and tap Request to join (fee payment details optional); the admin approves on the Requests screen.",
             ChangeKind.NEW to "Subject teachers: each subject has a usual teacher, and the admin picks the teacher of every subject for each student when approving. Teachers see only their own classes and students.",

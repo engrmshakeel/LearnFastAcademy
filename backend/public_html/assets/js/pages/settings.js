@@ -1,6 +1,6 @@
-import { html, mount, $, post, patch, toast, session, signOut, applyTheme, showFormError, clearFormErrors, logo, VERSION } from '../core.js?v=14';
-import { header, state, isTeacher, roleLabel } from '../app.js?v=14';
-import { input } from './_ui.js?v=14';
+import { html, mount, $, post, patch, toast, session, signOut, applyTheme, showFormError, clearFormErrors, logo, VERSION } from '../core.js?v=15';
+import { header, state, isTeacher, roleLabel } from '../app.js?v=15';
+import { input } from './_ui.js?v=15';
 
 const CREDITS = { by: 'Muhammad Shakeel', phone: '0318-4097608', phoneDial: '+923184097608', whatsapp: '0300-4097608', whatsappIntl: '923004097608', email: 'engrshakeel78@gmail.com' };
 
@@ -73,6 +73,14 @@ export async function settings({ el }) {
 }
 
 const LOG = [
+  ['Version 1.5', 'versionCode 5 · app and website', [
+    'A screenshot of the payment is required to join a paid class or course; the app reads the amount and transaction ID from it',
+    'The admin sees the screenshot with checks: amount, academy account, duplicate transaction ID or picture',
+    'Teachers pick students from the academy list to add to their class, or ask to remove one — the admin approves',
+    'Teachers see every class and ask to teach a subject; one teacher can teach many subjects',
+    'Teachers can open paid courses after approval: pay with a screenshot or ask for free access',
+    'Live classes open inside the app and web app (when the academy has set up in-app classes)',
+  ]],
   ['Version 1.4', 'versionCode 4 · app and website', [
     'New students go straight to their panel after sign-up. They see every class and course, and ask to join; the admin approves (with optional fee payment details) on one Requests screen.',
     'Subject teachers: each subject has a usual teacher, and the admin picks the teacher of every subject for each student when approving. Teachers see only their own classes and students.',

@@ -102,17 +102,11 @@ class CourseRepository @Inject constructor(private val api: LfaApi) {
     }
     suspend fun setPublished(id: Long, on: Boolean): Outcome<Course> = safeCall { api.updateCourse(id, buildJsonObject { put("is_published", on) }) }
     suspend fun delete(id: Long): Outcome<Unit> = safeCall { api.deleteCourse(id) }
-    suspend fun enroll(id: Long, method: String?, txnRef: String?, amount: Double?, note: String?): Outcome<Course> = safeCall {
-        api.enroll(id, buildJsonObject {
-            method?.let { put("method", it) }
-            txnRef?.trim()?.ifBlank { null }?.let { put("txn_ref", it) }
-            amount?.let { put("amount", it) }
-            note?.trim()?.ifBlank { null }?.let { put("note", it) }
-        })
-    }
+    /** v1.5: a paid course needs a payment screenshot; a teacher may ask for free access instead. */
+    suspend fun enroll(id: Long, p: PaymentInput): Outcome<Course> = safeCall { api.enroll(id, p.json()) }
     suspend fun cancelRequest(id: Long): Outcome<Course> = safeCall { api.cancelEnrollRequest(id) }
-    suspend fun enrollments(status: String?, courseId: Long? = null, q: String? = null, kind: String? = null): Outcome<List<Enrollment>> =
-        safeCall { api.enrollments(status, courseId, q?.trim()?.ifBlank { null }, kind) }
+    suspend fun enrollments(status: String?, courseId: Long? = null, q: String? = null, kind: String? = null, requester: String? = null): Outcome<List<Enrollment>> =
+        safeCall { api.enrollments(status, courseId, q?.trim()?.ifBlank { null }, kind, requester) }
     /** teachers: subject id → teacher id (null = no teacher), only for class join requests. */
     suspend fun approve(id: Long, days: Int?, teachers: Map<Long, Long?>? = null): Outcome<Enrollment> = safeCall {
         api.approveEnrollment(id, buildJsonObject {
@@ -134,15 +128,8 @@ internal fun teacherArray(t: Map<Long, Long?>) = buildJsonArray {
 class ClassRepository @Inject constructor(private val api: LfaApi) {
     suspend fun list(): Outcome<List<ClassInfo>> = safeCall { api.classes() }
     suspend fun get(id: Long): Outcome<ClassInfo> = safeCall { api.classInfo(id) }
-    /** method null = pay later. */
-    suspend fun join(id: Long, method: String?, txnRef: String?, amount: Double?, note: String?): Outcome<ClassInfo> = safeCall {
-        api.joinClass(id, buildJsonObject {
-            method?.let { put("method", it) }
-            txnRef?.trim()?.ifBlank { null }?.let { put("txn_ref", it) }
-            amount?.let { put("amount", it) }
-            note?.trim()?.ifBlank { null }?.let { put("note", it) }
-        })
-    }
+    /** v1.5: a class with a fee needs the payment screenshot; a free class only a note. */
+    suspend fun join(id: Long, p: PaymentInput): Outcome<ClassInfo> = safeCall { api.joinClass(id, p.json()) }
     suspend fun cancel(id: Long): Outcome<ClassInfo> = safeCall { api.cancelJoin(id) }
     suspend fun teacherOptions(): Outcome<List<TeacherOption>> = safeCall { api.teacherOptions() }
     suspend fun studentTeachers(studentId: Long): Outcome<StudentTeachers> = safeCall { api.studentTeachers(studentId) }

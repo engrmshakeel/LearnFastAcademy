@@ -139,21 +139,41 @@ final class Auth
     }
 
     /**
-     * Batches a user can see: admin / co-admin → all; teacher → classes they created, teach a subject in
-     * (the subject's default teacher) or were assigned to for a student; student → approved memberships.
+     * v1.5: set by the router for teacher-only writes (POST / PUT / PATCH / DELETE on 'teacher' routes). While it is
+     * on, a teacher's paid-course access (teacher_access) does not count: they may view such a course, not change it.
+     */
+    public static bool $teachWrite = false;
+
+    /** Classes a scoped teacher teaches: created them, is a subject's default teacher or a student's subject teacher. */
+    public static function teachIds(array $user): array
+    {
+        if ($user['role'] !== 'teacher') return [];
+        if (!self::isScopedTeacher($user)) return array_map('intval', array_column(Db::all('SELECT id FROM batches'), 'id'));
+        $t = (int) $user['id'];
+        return self::$teachMemo[$t] ??= array_map('intval', array_column(Db::all(
+            "SELECT id FROM batches WHERE created_by = $t
+             UNION SELECT batch_id FROM subjects WHERE teacher_id = $t
+             UNION SELECT batch_id FROM student_subject_teachers WHERE teacher_id = $t",
+        ), 'id'));
+    }
+
+    /** @var array<int, list<int>> per-request cache of teachIds() */
+    private static array $teachMemo = [];
+
+    public static function forgetTeachIds(): void { self::$teachMemo = []; }
+
+    /**
+     * Batches a user can see: admin / co-admin → all; teacher → classes they teach (teachIds) plus paid courses the
+     * admin opened for them (v1.5, read only); student → approved memberships.
      */
     public static function batchIds(array $user): array
     {
         if ($user['role'] === 'teacher') {
-            if (!self::isScopedTeacher($user)) {
-                return array_map('intval', array_column(Db::all('SELECT id FROM batches'), 'id'));
+            $ids = self::teachIds($user);
+            if (self::isScopedTeacher($user) && !self::$teachWrite) {
+                $ids = array_values(array_unique(array_merge($ids, self::learnIds((int) $user['id']))));
             }
-            $t = (int) $user['id'];
-            return array_map('intval', array_column(Db::all(
-                "SELECT id FROM batches WHERE created_by = $t
-                 UNION SELECT batch_id FROM subjects WHERE teacher_id = $t
-                 UNION SELECT batch_id FROM student_subject_teachers WHERE teacher_id = $t",
-            ), 'id'));
+            return $ids;
         }
         return array_map('intval', array_column(
             Db::all('SELECT batch_id FROM batch_students WHERE student_id = ? AND (access_until IS NULL OR access_until > NOW())', [$user['id']]),
@@ -161,12 +181,32 @@ final class Auth
         ));
     }
 
+    /** True when the user is staff for this class: an admin, or a teacher who teaches it (not one who only views it). */
+    public static function teaches(array $user, int $batchId): bool
+    {
+        if ($user['role'] !== 'teacher') return false;
+        return !self::isScopedTeacher($user) || in_array($batchId, self::teachIds($user), true);
+    }
+
+    /** Paid courses a teacher may view (v1.5). */
+    public static function learnIds(int $teacherId): array
+    {
+        try {
+            return array_map('intval', array_column(Db::all(
+                'SELECT batch_id FROM teacher_access WHERE teacher_id = ? AND (access_until IS NULL OR access_until > NOW())', [$teacherId]), 'batch_id'));
+        } catch (\PDOException) {
+            return []; // not migrated yet
+        }
+    }
+
     public static function assertBatchAccess(array $user, int $batchId): void
     {
         if ($user['role'] === 'teacher') {
             if (!Db::value('SELECT 1 FROM batches WHERE id = ?', [$batchId])) throw HttpError::notFound('Batch');
             if (self::isScopedTeacher($user) && !in_array($batchId, self::batchIds($user), true)) {
-                throw HttpError::forbidden('This class is not assigned to you. Ask the academy admin.');
+                throw HttpError::forbidden(self::$teachWrite && in_array($batchId, self::learnIds((int) $user['id']), true)
+                    ? 'You can view this course, but only its teachers can change it.'
+                    : 'This class is not assigned to you. Ask the academy admin.');
             }
             return;
         }

@@ -18,8 +18,8 @@ android {
         applicationId = "site.learnfastacademy.app"
         minSdk = 24
         targetSdk = 35
-        versionCode = 4
-        versionName = "1.4"
+        versionCode = 5
+        versionName = "1.5"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         // Single switch for the backend on the learnfastacademy.site hosting account
@@ -117,6 +117,7 @@ dependencies {
     implementation(libs.work.runtime)
     implementation(libs.datastore.preferences)
     implementation(libs.coil.compose)
+    implementation(libs.mlkit.text) // v1.5: reads payment screenshots on the phone
     implementation(libs.pdfbox.android)
     implementation(libs.exifinterface)
 

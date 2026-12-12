@@ -1,13 +1,17 @@
 // v1.4 paid courses: catalog, course page with enrolment (manual payment approval), admin course editor.
-import { html, mount, $, get, post, patch, del, modal, toast, confirmBox, fmtDate, ago } from '../core.js?v=14';
-import { header, state, isTeacher, isAdmin, empty, route, nav, loadSession } from '../app.js?v=14';
-import { input, onClick, toggle, urlTabs } from './_ui.js?v=14';
-import { approveClass } from './classes.js?v=14';
+import { html, mount, $, get, post, patch, del, modal, toast, confirmBox, fmtDate, ago, fileUrl } from '../core.js?v=15';
+import { header, state, isTeacher, isAdmin, empty, route, nav, loadSession } from '../app.js?v=15';
+import { input, onClick, toggle, urlTabs } from './_ui.js?v=15';
+import { approveClass } from './classes.js?v=15';
+import { paymentFields, wirePayment, paymentBody, checkChips } from './payment.js?v=15';
 
 const A = '/app';
 export const rs = (n) => !n ? 'Free' : 'Rs ' + Number(n).toLocaleString('en-PK', { maximumFractionDigits: 0 });
 const accessText = (c) => c.access_days ? `${c.access_days} days access` : 'Lifetime access';
-const METHODS = [['jazzcash', 'JazzCash'], ['easypaisa', 'Easypaisa'], ['bank', 'Bank transfer'], ['cash', 'Cash (paid in person)'], ['other', 'Other']];
+const METHODS = [['jazzcash', 'JazzCash'], ['easypaisa', 'Easypaisa'], ['bank', 'Bank transfer'], ['cash', 'Cash (paid in person)'], ['other', 'Other'],
+  ['free_request', 'Asks for free access'], ['teacher', 'Added by a teacher'], ['admin', 'Enrolled by admin'], ['free', 'Free course']];
+// v1.5: a teacher who does not teach a course sees it like a student: asks for access (paid, or free) and only views it.
+const viewer = (c) => !isAdmin() && !c.can_edit;
 const ESTATUS = { pending: ['Waiting for approval', 'warn'], active: ['Enrolled', 'ok'], rejected: ['Not approved', 'bad'], expired: ['Access ended', ''], cancelled: ['Cancelled', ''] };
 const wa = (n) => 'https://wa.me/' + String(n || '').replace(/\D/g, '').replace(/^0/, '92');
 const pl = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
@@ -15,7 +19,8 @@ const RANK = { pending: 0, active: 1 };
 const GRAD = ['royal', 'ocean', 'grape', 'sunset', 'mint', 'rose'];
 
 function myBadge(c) {
-  if (isTeacher()) return !c.is_published ? html`<span class="badge">Draft</span>` : c.is_archived ? html`<span class="badge">Archived</span>` : html`<span class="badge ok">Published</span>`;
+  if (isTeacher() && !isAdmin() && c.can_edit) return html`<span class="badge ok">You teach</span>`;
+  if (isAdmin()) return !c.is_published ? html`<span class="badge">Draft</span>` : c.is_archived ? html`<span class="badge">Archived</span>` : html`<span class="badge ok">Published</span>`;
   const s = c.my_status === 'cancelled' ? null : ESTATUS[c.my_status];
   return s ? html`<span class="badge ${s[1]}">${s[0]}</span>` : '';
 }
@@ -25,7 +30,7 @@ const courseCard = (c) => html`<a class="card course-card" href="${A}/courses/${
   <div class="course-body"><div class="spread" style="align-items:flex-start;gap:8px"><div class="t">${c.name}</div>${myBadge(c)}</div>
     <div class="small muted">${[c.grade && 'Class ' + c.grade, c.teacher_name, accessText(c)].filter(Boolean).join(' · ')}</div>
     <div class="chips" style="margin-top:8px"><span class="chip">🎬 ${pl(c.video_count, 'video')}</span><span class="chip">📄 ${pl(c.material_count, 'book or note', 'books & notes')}</span>${c.test_count ? html`<span class="chip">📝 ${pl(c.test_count, 'test')}</span>` : ''}</div>
-    ${isTeacher() ? html`<div class="small muted" style="margin-top:6px">👥 ${pl(c.student_count, 'student')} enrolled${c.pending_count ? html` · <b style="color:var(--warn,#b45309)">${c.pending_count} waiting</b>` : ''}</div>`
+    ${c.student_count != null ? html`<div class="small muted" style="margin-top:6px">👥 ${pl(c.student_count, 'student')} enrolled${c.pending_count ? html` · <b style="color:var(--warn,#b45309)">${c.pending_count} waiting</b>` : ''}</div>`
       : c.my_status === 'active' && c.my_expires_at ? html`<div class="small muted" style="margin-top:6px">Access until ${fmtDate(c.my_expires_at)}</div>` : ''}
   </div></a>`;
 
@@ -36,15 +41,16 @@ export async function courses({ el, query }) {
   $('#new')?.addEventListener('click', () => editor());
   let list;
   try { list = await get('/courses'); } catch (e) { mount(el, empty('🔒', e.message)); return; }
-  const tab = !isTeacher() && query.tab === 'mine' ? 'mine' : 'all';
+  const tab = !isAdmin() && query.tab === 'mine' ? 'mine' : 'all';
   const shown = tab === 'mine' ? list.filter((c) => ['active', 'pending', 'expired'].includes(c.my_status)) : list;
   const off = isTeacher() && state.user?.settings?.courses_enabled === false;
   mount(el, html`${off ? html`<div class="banner error" style="margin-bottom:12px">⚠️ <span>Courses are turned off for students in the access rules. Students cannot see the catalog.</span></div>` : ''}
-    ${!isTeacher() ? urlTabs([['all', 'All courses'], ['mine', 'My courses']], tab) : ''}
+    ${!isAdmin() ? urlTabs([['all', 'All courses'], ['mine', 'My courses']], tab) : ''}
+    ${isTeacher() && !isAdmin() && tab === 'all' ? html`<div class="banner info" style="margin-bottom:12px">🎓 <span>You can open a course after the admin approves: pay the fee with a screenshot, or ask for free access.</span></div>` : ''}
     ${shown.length ? html`<div class="course-grid">${shown.map(courseCard)}</div>`
       : empty('🎓', tab === 'mine' ? 'You have not enrolled yet' : 'No courses yet',
         isAdmin() ? 'Create a course, add its videos and notes, then publish it. Students pay and you approve their enrolment.'
-        : isTeacher() ? 'The admin creates paid courses. You can add videos and notes to them like any batch.'
+        : isTeacher() && tab === 'all' ? 'The admin creates paid courses. They appear here when published.'
         : tab === 'mine' ? 'Open a course from All courses and press Enrol.' : 'New courses will appear here.')}
     ${isAdmin() ? howTo() : ''}`);
 }
@@ -74,29 +80,29 @@ export async function course({ el, params }) {
         ${c.description ? html`<p style="white-space:pre-line;margin:12px 0 0">${c.description}</p>` : ''}
         <div class="row wrap" style="justify-content:flex-end;margin-top:14px" id="cta">${cta(c)}</div>
       </div></div>
-    ${!isTeacher() && st === 'pending' ? html`<div class="banner info" style="margin-top:12px">⏳ <span>We received your payment details${req?.txn_ref ? ` (ref ${req.txn_ref})` : ''} ${req ? ago(req.requested_at) : ''}. The course unlocks as soon as the admin confirms your payment.</span></div>` : ''}
-    ${!isTeacher() && st === 'rejected' ? html`<div class="banner error" style="margin-top:12px">⚠️ <span>Your enrolment was not approved${req?.admin_note ? ': ' + req.admin_note : '.'} You can send your payment details again.</span></div>` : ''}
-    ${!isTeacher() && st === 'expired' ? html`<div class="banner error" style="margin-top:12px">⌛ <span>Your access to this course has ended. Renew to open the lessons again.</span></div>` : ''}
-    ${!isTeacher() && st === 'active' && c.my_expires_at ? html`<div class="banner info" style="margin-top:12px">✅ <span>You are enrolled. Access until ${fmtDate(c.my_expires_at, true)}.</span></div>` : ''}
+    ${viewer(c) && st === 'pending' ? html`<div class="banner info" style="margin-top:12px">⏳ <span>${req?.free_request ? 'You asked for free access' : `We received your payment${req?.proof_file_id ? ' screenshot' : ' details'}${req?.txn_ref ? ` (ref ${req.txn_ref})` : ''}`} ${req ? ago(req.requested_at) : ''}. The course unlocks as soon as the admin approves.</span></div>` : ''}
+    ${viewer(c) && st === 'rejected' ? html`<div class="banner error" style="margin-top:12px">⚠️ <span>Your enrolment was not approved${req?.admin_note ? ': ' + req.admin_note : '.'} You can send your payment details again.</span></div>` : ''}
+    ${viewer(c) && st === 'expired' ? html`<div class="banner error" style="margin-top:12px">⌛ <span>Your access to this course has ended. Renew to open the lessons again.</span></div>` : ''}
+    ${viewer(c) && st === 'active' && c.my_expires_at ? html`<div class="banner info" style="margin-top:12px">✅ <span>You are enrolled. Access until ${fmtDate(c.my_expires_at, true)}.</span></div>` : ''}
     <div class="sec">What you will learn</div>
     ${c.outline.length ? html`<div class="stack">${c.outline.map((s) => html`<div class="card flush"><div class="li"><span class="bub sm royal">📘</span><span class="grow t">${s.name}</span><span class="small muted">${pl(s.chapters.length, 'chapter')}</span></div>
       ${s.chapters.map((ch, i) => html`<details class="li-d"><summary class="li"><span class="small muted" style="width:22px">${i + 1}</span><span class="grow">${ch.title}</span>
         <span class="small muted">${ch.videos.length ? '🎬 ' + ch.videos.length : ''} ${ch.materials.length ? '📄 ' + ch.materials.length : ''}</span>${c.has_access ? '' : html`<span title="Locked">🔒</span>`}</summary>
         <div class="small" style="padding:0 16px 12px 52px;line-height:1.7">${ch.videos.map((v) => html`<div>🎬 ${v}</div>`)}${ch.materials.map((m) => html`<div>📄 ${m}</div>`)}${!ch.videos.length && !ch.materials.length ? html`<span class="muted">Lessons coming soon</span>` : ''}</div></details>`)}</div>`)}</div>`
-      : html`<div class="card small muted">${isTeacher() ? 'No lessons yet. Press Add lessons to create subjects and chapters, then upload videos and notes.' : 'Lessons are being added. Check back soon.'}</div>`}
+      : html`<div class="card small muted">${!viewer(c) ? 'No lessons yet. Press Add lessons to create subjects and chapters, then upload videos and notes.' : 'Lessons are being added. Check back soon.'}</div>`}
     ${isAdmin() ? html`<div class="sec spread"><span>Students</span><button class="btn tonal sm" id="addStu">＋ Enrol a student</button></div><div id="enrol"></div>` : ''}`);
   wire(el, c);
   if (isAdmin()) enrolList($('#enrol', el), { course_id: c.id }, true);
 }
 
 function cta(c) {
-  if (isTeacher()) {
+  if (!viewer(c)) {
     return html`${isAdmin() ? html`<button class="btn ghost sm" id="pub">${c.is_published ? 'Unpublish' : '🚀 Publish'}</button>` : ''}
       <button class="btn sm" id="open">✏️ Add lessons</button>`;
   }
   if (c.has_access) return html`${c.my_expires_at ? html`<button class="btn ghost sm" id="enrol">Renew</button>` : ''}<button class="btn" id="open">▶ Open course</button>`;
-  if (c.my_status === 'pending') return html`<button class="btn ghost sm" id="cancelReq">Cancel request</button><button class="btn tonal sm" id="enrol">Update payment details</button>`;
-  return html`<button class="btn" id="enrol">${c.price ? `Enrol · ${rs(c.price)}` : 'Enrol for free'}</button>`;
+  if (c.my_status === 'pending') return html`<button class="btn ghost sm" id="cancelReq">Cancel request</button><button class="btn tonal sm" id="enrol">Update request</button>`;
+  return html`<button class="btn" id="enrol">${isTeacher() ? (c.price ? `Get access · ${rs(c.price)}` : 'Open for free') : c.price ? `Enrol · ${rs(c.price)}` : 'Enrol for free'}</button>`;
 }
 
 function wire(el, c) {
@@ -108,7 +114,7 @@ function wire(el, c) {
   $('#open', el)?.addEventListener('click', async () => {
     await loadSession(true);
     state.batchId = c.id; localStorage.setItem('lfa.batch', String(c.id));
-    nav(isTeacher() ? '/content' : c.video_count ? '/library?tab=videos' : '/library');
+    nav(!viewer(c) ? '/content' : c.video_count ? '/library?tab=videos' : '/library');
   });
   $('#enrol', el)?.addEventListener('click', () => c.price ? enrolForm(c) : post(`/courses/${c.id}/enroll`, {}).then(async () => { toast('Enrolled — enjoy the course!'); await loadSession(true); route(); }).catch((e) => toast(e.message, true)));
   $('#cancelReq', el)?.addEventListener('click', async () => {
@@ -120,18 +126,36 @@ function wire(el, c) {
 
 function enrolForm(c) {
   const r = c.my_status === 'pending' ? c.my_request : null;
-  modal({ title: `Enrol in ${c.name}`, submit: 'Send for approval',
+  const teacher = isTeacher();
+  modal({ title: `${teacher ? 'Get access to' : 'Enrol in'} ${c.name}`, submit: 'Send for approval',
     body: html`<div class="card tonal-card"><div class="spread"><span class="t">Course fee</span><span class="t">${rs(c.price)}</span></div><div class="small muted">${accessText(c)}</div></div>
-      <div><div class="t" style="margin-bottom:4px">1. Pay the fee</div>
-        ${c.payment_instructions ? html`<div class="pay-box">${c.payment_instructions}</div>` : html`<div class="small muted">Ask the academy for payment details on WhatsApp 0300-4097608.</div>`}</div>
-      <div class="t">2. Tell us how you paid</div>
-      <div class="form-grid">${input('method', 'Paid with', r?.method || 'jazzcash', { options: METHODS })}${input('amount', 'Amount paid (Rs)', String(r?.amount ?? c.price), { type: 'number', min: 0 })}</div>
-      ${input('txn_ref', 'Transaction ID / reference', r?.txn_ref || '', { ph: 'From the payment SMS or receipt', hint: 'Not needed for cash paid in person.' })}
+      ${teacher ? html`<div class="seg" role="tablist" id="how"><button type="button" data-how="pay" class="on">Pay the fee</button><button type="button" data-how="free">Ask for free access</button></div>
+        <input type="hidden" name="free_request" value="${r?.free_request ? '1' : ''}">` : ''}
+      <div id="paypart" class="stack">
+        <div><div class="t" style="margin-bottom:4px">1. Pay the fee</div>
+          ${c.payment_instructions ? html`<div class="pay-box">${c.payment_instructions}</div>` : html`<div class="small muted">Ask the academy for payment details on WhatsApp 0300-4097608.</div>`}</div>
+        <div class="t">2. Add your payment screenshot</div>
+        ${paymentFields(Number(c.price), r)}
+      </div>
+      <div id="freepart" class="small muted hidden">The admin decides whether to give you this course for free. Tell them why you need it.</div>
       ${input('note', 'Message (optional)', r?.note || '', { textarea: true, rows: 2 })}
-      <div class="small muted">The admin checks the payment and unlocks the course, usually within a few hours.</div>`,
+      <div class="small muted">The admin checks the request and unlocks the course, usually within a few hours.</div>`,
+    onOpen: (f) => {
+      wirePayment(f, Number(c.price));
+      const seg = $('#how', f);
+      if (!seg) return;
+      const set = (free) => {
+        f.free_request.value = free ? '1' : '';
+        $('#paypart', f).classList.toggle('hidden', free); $('#freepart', f).classList.toggle('hidden', !free);
+        seg.querySelectorAll('button').forEach((b) => b.classList.toggle('on', (b.dataset.how === 'free') === free));
+      };
+      seg.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => set(b.dataset.how === 'free')));
+      set(!!r?.free_request);
+    },
     onSubmit: async (fd) => {
-      await post(`/courses/${c.id}/enroll`, { method: fd.get('method'), amount: fd.get('amount') || null, txn_ref: fd.get('txn_ref') || null, note: fd.get('note') || null });
-      toast('Thanks! Your enrolment is waiting for approval.'); route();
+      const body = fd.get('free_request') ? { free_request: true, note: fd.get('note') || null } : paymentBody(fd);
+      await post(`/courses/${c.id}/enroll`, body);
+      toast(body.free_request ? 'Request sent to the admin' : 'Thanks! Your request is waiting for approval.'); route();
     } });
 }
 
@@ -195,22 +219,30 @@ export async function enrolList(box, filters = {}, compact = false) {
   }
   mount(box, html`<div class="stack">${list.map((e) => html`<div class="card">
     <div class="row" style="align-items:flex-start"><div class="bub ${e.status === 'pending' ? 'sunset' : e.status === 'active' ? 'mint' : 'royal'}">${e.kind === 'class' ? '🏫' : '🎓'}</div>
-      <div class="grow"><div class="spread"><div class="t">${e.student_name}${e.roll_no ? html` <span class="small muted">${e.roll_no}</span>` : ''}</div><span class="badge ${ESTATUS[e.status][1]}">${e.kind === 'class' && e.status === 'active' ? 'In class' : ESTATUS[e.status][0]}</span></div>
+      <div class="grow"><div class="spread"><div class="t">${e.student_name}${e.roll_no ? html` <span class="small muted">${e.roll_no}</span>` : ''}${e.requester_role === 'teacher' ? html` <span class="req-who">Teacher</span>` : ''}</div><span class="badge ${ESTATUS[e.status][1]}">${e.kind === 'class' && e.status === 'active' ? 'In class' : ESTATUS[e.status][0]}</span></div>
         <div class="small muted">${compact ? '' : (e.kind === 'class' ? 'Class: ' : 'Course: ') + e.course_name + ' · '}asked ${ago(e.requested_at)}</div>
-        <dl class="kv">${[['Paid', e.amount != null ? rs(e.amount) : ''], ['Method', e.method == null ? (e.kind === 'class' ? 'Will pay later' : '') : (METHODS.find(([k]) => k === e.method) || [, { admin: 'Enrolled by admin', free: 'Free course' }[e.method] || e.method])[1]],
+        <dl class="kv">${[['Paid', e.amount != null ? rs(e.amount) : ''], ['Method', e.method == null ? (e.kind === 'class' ? (e.amount == null ? 'No fee' : 'Will pay later') : '') : (METHODS.find(([k]) => k === e.method) || [, e.method])[1]],
           ['Reference', e.txn_ref], ['Message', e.note], ['Phone', e.student_phone], ['Access until', e.status === 'active' ? (e.expires_at ? fmtDate(e.expires_at, true) : 'Lifetime') : ''], ['Note', e.admin_note]]
           .filter(([, v]) => v).map(([k, v]) => html`<dt>${k}</dt><dd>${v}</dd>`)}</dl>
+        ${e.proof_file_id ? html`<div style="margin-top:8px"><img class="proof-img" data-proof-img="${e.proof_file_id}" alt="Payment screenshot" title="Open full size"></div>` : ''}
+        ${e.status === 'pending' ? checkChips(e) : ''}
         <div class="row wrap" style="justify-content:flex-end;margin-top:10px">
           ${e.student_whatsapp || e.student_phone ? html`<a class="btn ghost sm" href="${wa(e.student_whatsapp || e.student_phone)}" target="_blank" rel="noopener">💬 WhatsApp</a>` : ''}
           ${e.status === 'pending' ? html`<button class="btn ghost sm" data-erej="${e.id}" style="color:var(--error)">Reject</button>` : ''}
           ${e.status === 'active' ? html`<button class="btn ghost sm" data-erev="${e.id}" style="color:var(--error)">Remove access</button>` : ''}
-          ${e.status !== 'active' ? html`<button class="btn sm" data-eok="${e.id}">✓ ${e.status !== 'pending' ? 'Give access' : e.kind === 'class' ? (e.amount != null ? 'Fee received — approve' : 'Approve') : 'Payment received — approve'}</button>` : ''}</div></div></div></div>`)}</div>`);
+          ${e.status !== 'active' ? html`<button class="btn sm" data-eok="${e.id}">✓ ${e.status !== 'pending' ? 'Give access' : e.free_request ? 'Give free access' : e.kind === 'class' ? (e.amount != null ? 'Fee received — approve' : 'Approve') : 'Payment received — approve'}</button>` : ''}</div></div></div></div>`)}</div>`);
   const find = (id) => list.find((x) => String(x.id) === String(id));
+  // payment screenshots are private: load them through a short-lived signed link
+  box.querySelectorAll('[data-proof-img]').forEach(async (img) => {
+    try { const u = await fileUrl(img.dataset.proofImg); img.src = u; img.addEventListener('click', () => window.open(u, '_blank', 'noopener')); }
+    catch { img.replaceWith(Object.assign(document.createElement('span'), { className: 'small muted', textContent: 'Screenshot unavailable' })); }
+  });
   onClick(box, '[data-eok]', (d) => {
     const e = find(d.eok);
     if (e.kind === 'class') { approveClass(e, route).catch((err) => toast(err.message, true)); return; }
     modal({ title: `Approve ${e.student_name}`, submit: 'Approve & unlock',
-      body: html`<p class="muted" style="margin:0">Check that ${e.amount != null ? rs(e.amount) : 'the payment'}${e.txn_ref ? ` (ref ${e.txn_ref})` : ''} reached your account. ${e.course_name} unlocks for the student at once.</p>
+      body: html`<p class="muted" style="margin:0">${e.free_request ? `${e.student_name} (teacher) asks for free access to ${e.course_name}.` : html`Check that ${e.amount != null ? rs(e.amount) : 'the payment'}${e.txn_ref ? ` (ref ${e.txn_ref})` : ''} reached your account. ${e.course_name} unlocks for ${e.requester_role === 'teacher' ? 'the teacher (view only)' : 'the student'} at once.`}</p>
+        ${checkChips(e)}
         ${input('days', 'Access days (optional)', '', { type: 'number', min: 1, hint: 'Leave empty to use the course setting. Renewals add to remaining time.' })}`,
       onSubmit: async (fd) => { await post(`/admin/enrollments/${e.id}/approve`, fd.get('days') ? { days: Number(fd.get('days')) } : {}); toast(`${e.student_name} enrolled`); route(); } });
   });
@@ -231,9 +263,11 @@ export async function enrolList(box, filters = {}, compact = false) {
 export async function enrolmentsTab(el, query) {
   const status = ESTATUS[query.status] || query.status === 'all' ? query.status : 'pending';
   const kind = ['class', 'course'].includes(query.kind) ? query.kind : '';
+  const who = ['student', 'teacher'].includes(query.requester) ? query.requester : '';
   mount(el, html`<form class="row wrap" id="ef" style="margin-bottom:12px">
       <input class="input grow" type="search" name="q" value="${query.q || ''}" placeholder="Search student, phone or transaction ID…" aria-label="Search requests">
       <select class="input" name="kind" aria-label="Type" style="max-width:170px">${[['', 'Classes & courses'], ['class', 'Class requests'], ['course', 'Paid courses']].map(([v, l]) => html`<option value="${v}" ${v === kind ? 'selected' : ''}>${l}</option>`)}</select>
+      <select class="input" name="requester" aria-label="Who" style="max-width:150px">${[['', 'Everyone'], ['student', 'Students'], ['teacher', 'Teachers']].map(([v, l]) => html`<option value="${v}" ${v === who ? 'selected' : ''}>${l}</option>`)}</select>
       <select class="input" name="status" aria-label="Status" style="max-width:200px">${[['pending', 'Waiting for approval'], ['active', 'Enrolled'], ['expired', 'Access ended'], ['rejected', 'Rejected'], ['all', 'All']].map(([v, l]) => html`<option value="${v}" ${v === status ? 'selected' : ''}>${l}</option>`)}</select>
       <button class="btn tonal">Filter</button><a class="btn ghost" href="${A}/classes" data-link>🏫 Classes</a><a class="btn ghost" href="${A}/courses" data-link>🎓 Courses</a></form><div id="el"></div>`);
   $('#ef', el).addEventListener('submit', (e) => {
@@ -241,5 +275,5 @@ export async function enrolmentsTab(el, query) {
     for (const [k, v] of new FormData(e.target)) if (v) p.set(k, v);
     nav('/admin?' + p);
   });
-  await enrolList($('#el', el), { status: status === 'all' ? '' : status, q: query.q || '', kind });
+  await enrolList($('#el', el), { status: status === 'all' ? '' : status, q: query.q || '', kind, requester: who });
 }

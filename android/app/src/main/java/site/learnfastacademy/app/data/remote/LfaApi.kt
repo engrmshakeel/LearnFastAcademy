@@ -53,7 +53,15 @@ interface LfaApi {
     @DELETE("courses/{id}") suspend fun deleteCourse(@Path("id") id: Long)
     @POST("courses/{id}/enroll") suspend fun enroll(@Path("id") id: Long, @Body body: JsonObject): Course
     @DELETE("courses/{id}/enroll") suspend fun cancelEnrollRequest(@Path("id") id: Long): Course
-    @GET("admin/enrollments") suspend fun enrollments(@Query("status") status: String? = null, @Query("course_id") courseId: Long? = null, @Query("q") q: String? = null, @Query("kind") kind: String? = null): List<Enrollment>
+    @GET("admin/enrollments") suspend fun enrollments(@Query("status") status: String? = null, @Query("course_id") courseId: Long? = null, @Query("q") q: String? = null, @Query("kind") kind: String? = null, @Query("requester") requester: String? = null): List<Enrollment>
+    // v1.5 payment screenshots and teacher requests
+    @POST("payments/read") suspend fun readReceipt(@Body body: JsonObject): ReceiptFields
+    @GET("teacher-requests") suspend fun teacherRequests(@Query("status") status: String? = null, @Query("kind") kind: String? = null): List<TeacherRequest>
+    @POST("teacher-requests") suspend fun createTeacherRequest(@Body body: JsonObject): TeacherRequest
+    @DELETE("teacher-requests/{id}") suspend fun cancelTeacherRequest(@Path("id") id: Long): TeacherRequest
+    @GET("teacher/student-directory") suspend fun studentDirectory(@Query("batch_id") batchId: Long, @Query("q") q: String? = null): List<DirectoryStudent>
+    @POST("admin/teacher-requests/{id}/approve") suspend fun approveTeacherRequest(@Path("id") id: Long, @Body body: JsonObject = JsonObject(emptyMap())): TeacherRequest
+    @POST("admin/teacher-requests/{id}/reject") suspend fun rejectTeacherRequest(@Path("id") id: Long, @Body body: JsonObject = JsonObject(emptyMap())): TeacherRequest
     // v1.4 open sign-up: classes catalog, join requests and subject teachers
     @GET("classes") suspend fun classes(): List<ClassInfo>
     @GET("classes/{id}") suspend fun classInfo(@Path("id") id: Long): ClassInfo

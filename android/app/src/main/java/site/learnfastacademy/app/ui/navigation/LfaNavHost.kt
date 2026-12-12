@@ -124,7 +124,7 @@ private fun SessionGraph(app: AppViewModel, session: SessionState) {
                 composable<DownloadsRoute> { DownloadsScreen(nav) }
                 composable<UploadsRoute> { UploadsScreen(onBack = { nav.popBackStack() }) }
 
-                composable<BatchDetailRoute> { BatchDetailScreen(nav) }
+                composable<BatchDetailRoute> { BatchDetailScreen(nav, user) }
                 composable<ChapterRoute> { ChapterScreen(nav, user) }
                 composable<SessionsRoute> { SessionsScreen(nav) }
                 composable<AttendanceRoute> { AttendanceScreen(onBack = { nav.popBackStack() }) }
@@ -169,6 +169,8 @@ private fun SessionGraph(app: AppViewModel, session: SessionState) {
                 composable<EnrollmentsRoute> { EnrollmentsScreen(onBack = { nav.popBackStack() }) }
                 composable<ClassesRoute> { ClassesScreen(user, nav) }
                 composable<ClassRoute> { ClassScreen(app, user, nav) }
+                composable<TeacherRequestsRoute> { site.learnfastacademy.app.ui.teacher.TeacherRequestsScreen(user, onBack = { nav.popBackStack() }) }
+                composable<MeetRoute> { site.learnfastacademy.app.ui.live.MeetScreen(onLeave = { nav.popBackStack() }) }
             }
         }
     }

@@ -301,3 +301,40 @@ the batch with `batch_students.access_until`; every batch access check ignores m
 Settings: boolean `courses_enabled`; text `course_payment_instructions` (GET/PUT /admin/site-settings).
 `cron/cleanup.php` also marks finished enrolments expired.
 
+## v1.5 additions
+
+### Payment screenshots
+
+| Method | Path | Who | Notes |
+|---|---|---|---|
+| POST | /files | any | `purpose=payment` (jpeg/png/webp/heic, 10 MB). Only the owner and admins can open it |
+| POST | /payments/read | any | `{text}` (text read on the device) → `{method, amount, txn_ref, date, sender, receiver, account, looks_like_receipt}`; 60 per hour |
+| POST | /courses/{id}/enroll | student, teacher | `{method: jazzcash/easypaisa/bank/other, proof_file_id*, txn_ref?, amount?, ocr_text?, note?}`; teachers may send `{free_request: true, note?}` instead |
+| POST | /classes/{id}/join | student | same fields when the class has a fee; only `note` for a free class |
+
+Enrolments also return `requester_role`, `free_request`, `proof_file_id`, `expected_amount` and `checks`
+(`amount_seen`, `amount_matches`, `account_matches`, `ref_on_receipt`, `duplicate_ref`, `duplicate_image`, `receipt`).
+`GET /admin/enrollments` accepts `requester=student|teacher`. Approving a teacher's request gives view-only access
+(`teacher_access`); writing to that course returns 403.
+
+### Teacher requests
+
+| Method | Path | Who | Notes |
+|---|---|---|---|
+| GET | /teacher-requests?status=&kind= | teacher | own requests; admins see everyone's |
+| POST | /teacher-requests | teacher | `{kind: add_student/remove_student/teach_subject, batch_id, subject_id?, student_id?, note?}` |
+| DELETE | /teacher-requests/{id} | teacher | cancel a waiting request |
+| GET | /teacher/student-directory?batch_id=&q= | teacher | students not yet in a class the teacher teaches, with `request_pending` |
+| POST | /admin/teacher-requests/{id}/approve, /reject | admin | `{admin_note?}` |
+
+For teachers without admin access, `POST /batches/{id}/students` and `DELETE /batches/{id}/students/{sid}` create
+requests instead of changing the class. `POST /subjects` needs a teacher (defaults to the creator).
+Classes and subjects return `i_teach` and `my_teach_request`; courses return `can_edit`.
+`GET /admin/summary` adds `teacher_requests_pending`.
+
+### Live classes (JaaS)
+
+`POST /live-classes/{id}/join` also returns `embed` when JaaS keys are set:
+`{provider: "jaas", domain: "8x8.vc", room, jwt, script_url, display_name, subject, is_moderator, url}`.
+Open it with Jitsi's `JitsiMeetExternalAPI(domain, {roomName: room, jwt})`. `embed` is null without keys.
+

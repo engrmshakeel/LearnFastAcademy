@@ -122,10 +122,10 @@ private fun SyllabusPane(app: AppViewModel, nav: NavHostController, vm: Structur
         var pick by remember(s.id) { mutableStateOf(s.teacherId) }
         AlertDialog(onDismissRequest = { teacherFor = null }, title = { Text("${s.name} teacher") },
             text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                site.learnfastacademy.app.ui.courses.TeacherPicker("Usual teacher", teachers, pick, usual = s.teacherId) { pick = it }
-                Text("New students get this teacher. Students who already joined keep their own teacher; change those on the student's page.", style = MaterialTheme.typography.bodySmall)
+                site.learnfastacademy.app.ui.courses.TeacherPicker("Teacher *", teachers, pick, usual = s.teacherId, allowNone = false) { pick = it }
+                Text("Every subject has a teacher. A teacher can teach more than one subject. New students get this teacher. Students who already joined keep their own teacher; change those on the student's page.", style = MaterialTheme.typography.bodySmall)
             } },
-            confirmButton = { Button({ vm.setTeacher(s.id, pick); teacherFor = null }) { Text("Save") } },
+            confirmButton = { Button({ vm.setTeacher(s.id, pick); teacherFor = null }, enabled = pick != null) { Text("Save") } },
             dismissButton = { TextButton({ teacherFor = null }) { Text("Cancel") } })
     }
     if (newSubject) TextInputDialog("New subject", "Subject name (e.g. Physics)", onDismiss = { newSubject = false }) { vm.addSubject(it, null); newSubject = false }
@@ -178,15 +178,19 @@ private fun NewBatchDialog(onDismiss: () -> Unit, onCreate: (String, String?, St
 
 // ============================================================ Batch members
 @Composable
-fun BatchDetailScreen(nav: NavHostController, vm: BatchDetailViewModel = hiltViewModel()) {
+fun BatchDetailScreen(nav: NavHostController, user: User, vm: BatchDetailViewModel = hiltViewModel(),
+                      requests: site.learnfastacademy.app.ui.teacher.TeacherRequestsViewModel = hiltViewModel()) {
+    val reqMsg by requests.message.collectAsStateWithLifecycle()
+    var removing by remember { mutableStateOf<User?>(null) }
     val members by vm.members.state.collectAsStateWithLifecycle()
     val all by vm.allStudents.state.collectAsStateWithLifecycle()
     val msg by vm.message.collectAsStateWithLifecycle()
     val snack = remember { SnackbarHostState() }
     MessageEffect(msg, snack, vm::clearMessage)
+    MessageEffect(reqMsg, snack, requests::clearMessage)
     var picking by remember { mutableStateOf(false) }
     Scaffold(
-        topBar = { AppTopBar("Batch members", onBack = { nav.popBackStack() }) {
+        topBar = { AppTopBar("Batch members", if (user.admin) null else "Adding or removing a student needs the admin's approval", onBack = { nav.popBackStack() }) {
             IconButton({ nav.navigate(FeesRoute(vm.batchId)) }) { Icon(Icons.Default.Payments, "Fees") }
             IconButton({ nav.navigate(SessionsRoute(vm.batchId)) }) { Icon(Icons.Default.HowToReg, "Attendance") }
         } },
@@ -199,14 +203,16 @@ fun BatchDetailScreen(nav: NavHostController, vm: BatchDetailViewModel = hiltVie
                     ListItem(
                         headlineContent = { Text(u.name) },
                         supportingContent = { Text(listOfNotNull(u.rollNo?.let { "Roll $it" }, u.phone).joinToString(" · ")) },
-                        trailingContent = { IconButton({ vm.remove(u.id) }) { Icon(Icons.Default.PersonRemove, "Remove") } },
+                        trailingContent = { IconButton({ if (user.admin) vm.remove(u.id) else removing = u }) { Icon(Icons.Default.PersonRemove, if (user.admin) "Remove" else "Ask to remove") } },
                         modifier = Modifier.clickable { nav.navigate(ScoreboardRoute(u.id, u.name)) },
                     )
                 }
             }
         }
     }
-    if (picking) {
+    removing?.let { u -> site.learnfastacademy.app.ui.teacher.AskRemoveDialog(u.name, onDismiss = { removing = null }) { note -> removing = null; requests.askToRemove(vm.batchId, u.id, note) } }
+    if (picking && !user.admin) site.learnfastacademy.app.ui.teacher.StudentPickerDialog(vm.batchId, onDismiss = { picking = false }, vm = requests)
+    else if (picking) {
         val existing = members.data.orEmpty().map { it.id }.toSet()
         val candidates = all.data.orEmpty().filter { it.id !in existing && it.isActive }
         val chosen = remember { mutableStateListOf<Long>() }

@@ -44,9 +44,15 @@ final class UserController
             'password' => 'min:8|max:72',
             'batch_ids' => 'array',
         ]);
-        foreach ($d['batch_ids'] ?? [] as $b) Auth::assertCanManageBatch($r->user, (int) $b);
+        // v1.5: a teacher's new student joins classes only after the admin approves (teacher_requests).
+        $scoped = Auth::isScopedTeacher($r->user);
+        foreach ($d['batch_ids'] ?? [] as $b) {
+            if ($scoped && !Auth::teaches($r->user, (int) $b)) throw HttpError::forbidden('You can only add students to a class you teach.');
+            if (!$scoped) Auth::assertCanManageBatch($r->user, (int) $b);
+        }
+        $teacher = $r->user;
         $temp = $d['password'] ?? substr(str_replace(['+', '/', '='], '', base64_encode(random_bytes(9))), 0, 10);
-        return Db::tx(static function () use ($d, $temp) {
+        return Db::tx(static function () use ($d, $temp, $scoped, $teacher) {
             $id = Db::insert('users', [
                 'role' => 'student',
                 'name' => $d['name'],
@@ -57,7 +63,8 @@ final class UserController
                 'password_hash' => password_hash($temp, PASSWORD_DEFAULT),
             ]);
             foreach ($d['batch_ids'] ?? [] as $b) {
-                Db::exec('INSERT IGNORE INTO batch_students (batch_id, student_id, joined_at) VALUES (?, ?, CURDATE())', [(int) $b, $id]);
+                if ($scoped) TeacherRequestController::open($teacher, ['kind' => 'add_student', 'batch_id' => (int) $b, 'student_id' => $id]);
+                else Db::exec('INSERT IGNORE INTO batch_students (batch_id, student_id, joined_at) VALUES (?, ?, CURDATE())', [(int) $b, $id]);
             }
             $u = Auth::publicUser(Db::one('SELECT * FROM users WHERE id = ?', [$id]));
             $u['temporary_password'] = $temp; // shown once to the teacher

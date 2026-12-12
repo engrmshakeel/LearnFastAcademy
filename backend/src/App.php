@@ -50,8 +50,8 @@ final class App
         $r->get('/courses/{id}', [C\CourseController::class, 'show']);
         $r->patch('/courses/{id}', [C\CourseController::class, 'update'], 'admin');
         $r->delete('/courses/{id}', [C\CourseController::class, 'delete'], 'admin');
-        $r->post('/courses/{id}/enroll', [C\CourseController::class, 'enroll'], 'student');
-        $r->delete('/courses/{id}/enroll', [C\CourseController::class, 'cancelRequest'], 'student');
+        $r->post('/courses/{id}/enroll', [C\CourseController::class, 'enroll']);          // v1.5: students and teachers
+        $r->delete('/courses/{id}/enroll', [C\CourseController::class, 'cancelRequest']);
         $r->post('/courses/{id}/students', [C\CourseController::class, 'addStudent'], 'admin');
         // v1.4 open sign-up: class catalog and join requests (approved on the same screen as courses)
         $r->get('/classes', [C\ClassController::class, 'index']);
@@ -65,6 +65,15 @@ final class App
         $r->post('/admin/enrollments/{id}/approve', [C\CourseController::class, 'approve'], 'admin');
         $r->post('/admin/enrollments/{id}/reject', [C\CourseController::class, 'reject'], 'admin');
         $r->post('/admin/enrollments/{id}/revoke', [C\CourseController::class, 'revoke'], 'admin');
+        // v1.5 payment screenshots: fields read from the receipt text the app / browser extracted
+        $r->post('/payments/read', [C\ClassController::class, 'readReceipt']);
+        // v1.5 teacher requests: add / remove a student, teach a subject (approved by the admin)
+        $r->get('/teacher-requests', [C\TeacherRequestController::class, 'index'], 'teacher');
+        $r->post('/teacher-requests', [C\TeacherRequestController::class, 'create'], 'teacher');
+        $r->delete('/teacher-requests/{id}', [C\TeacherRequestController::class, 'cancel'], 'teacher');
+        $r->get('/teacher/student-directory', [C\TeacherRequestController::class, 'directory'], 'teacher');
+        $r->post('/admin/teacher-requests/{id}/approve', [C\TeacherRequestController::class, 'approve'], 'admin');
+        $r->post('/admin/teacher-requests/{id}/reject', [C\TeacherRequestController::class, 'reject'], 'admin');
 
         // ---- admin panel & approvals (v1.3) -------------------------------
         $r->get('/admin/summary', [C\AdminController::class, 'summary'], 'admin');

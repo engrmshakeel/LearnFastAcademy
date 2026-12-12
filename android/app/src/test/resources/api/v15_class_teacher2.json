@@ -1,0 +1,46 @@
+{
+ "id": 4,
+ "name": "Class 10 Morning",
+ "grade": "10",
+ "time_slot": "9-11 AM",
+ "days": null,
+ "location_note": "House 5",
+ "monthly_fee": 4000.0,
+ "is_archived": false,
+ "subjects": [
+  {
+   "id": 4,
+   "name": "Chemistry",
+   "color_hex": null,
+   "teacher_id": 6,
+   "teacher_name": "Teacher Two",
+   "i_teach": true,
+   "my_teach_request": null
+  },
+  {
+   "id": 5,
+   "name": "English",
+   "color_hex": null,
+   "teacher_id": 1,
+   "teacher_name": "Academy Admin",
+   "i_teach": false,
+   "my_teach_request": null
+  },
+  {
+   "id": 3,
+   "name": "Maths",
+   "color_hex": null,
+   "teacher_id": 2,
+   "teacher_name": "Teacher T",
+   "i_teach": false,
+   "my_teach_request": "cancelled"
+  }
+ ],
+ "student_count": 0,
+ "pending_count": null,
+ "my_status": null,
+ "has_access": true,
+ "i_teach": true,
+ "payment_instructions": "JazzCash 0300-0000000 (Learn Fast Academy). Send the transaction ID.",
+ "my_request": null
+}

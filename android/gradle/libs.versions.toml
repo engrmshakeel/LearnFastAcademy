@@ -18,12 +18,14 @@ camerax = "1.4.2"
 work = "2.10.1"
 datastore = "1.1.4"
 coil = "2.7.0"
+mlkitText = "19.0.1"
 pdfbox = "2.0.27.0"
 coroutines = "1.10.2"
 junit = "4.13.2"
 exif = "1.4.0"
 
 [libraries]
+mlkit-text = { module = "com.google.android.gms:play-services-mlkit-text-recognition", version.ref = "mlkitText" }
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "coreKtx" }
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activityCompose" }
 androidx-lifecycle-runtime-compose = { module = "androidx.lifecycle:lifecycle-runtime-compose", version.ref = "lifecycle" }

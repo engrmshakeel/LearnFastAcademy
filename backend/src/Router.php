@@ -33,6 +33,7 @@ final class Router
                 $req->user = Auth::authenticate($req);
                 Auth::require($req, $auth === 'any' ? null : $auth);
             }
+            Auth::$teachWrite = $auth === 'teacher' && $method !== 'GET';
             $result = $handler($req);
             if ($result !== null) Response::json($result, $method === 'POST' ? 201 : 200);
             elseif (!Response::$sent && !headers_sent()) http_response_code(204);

@@ -1,6 +1,6 @@
-import { html, mount, $, get, post, patch, del, modal, toast, confirmBox, ago, fmtDate } from '../core.js?v=14';
-import { header, batch, isTeacher, isAdmin, needBatch, empty, route, state } from '../app.js?v=14';
-import { onClick, input } from './_ui.js?v=14';
+import { html, mount, $, get, post, patch, del, modal, toast, confirmBox, ago, fmtDate } from '../core.js?v=15';
+import { header, batch, isTeacher, isAdmin, needBatch, empty, route, state } from '../app.js?v=15';
+import { onClick, input } from './_ui.js?v=15';
 
 const A = '/app';
 const COLORS = ['ocean', 'grape', 'sunset', 'mint', 'rose', 'royal'];
@@ -17,7 +17,7 @@ export async function content({ el }) {
       <a class="btn outline sm" href="${A}/library" data-link>📚 Books & videos</a><a class="btn outline sm" href="${A}/batches/${b.id}" data-link>🗂️ Batch details</a></div>` : ''}
     ${subjects.length ? subjects.map((s, i) => html`<div class="card" style="margin-top:12px">
       <div class="spread"><div class="row"><div class="bub ${COLORS[i % COLORS.length]}">${s.name.slice(0, 1)}</div>
-        <div><div class="t">${s.name}</div><div class="small muted">${chapters[i].length} chapter(s)${s.teacher_name ? ' · 🧑‍🏫 ' + s.teacher_name : isTeacher() ? ' · no teacher yet' : ''}</div></div></div>
+        <div><div class="t">${s.name}</div><div class="small muted">${chapters[i].length} chapter(s)${s.teacher_name ? ' · 🧑‍🏫 ' + s.teacher_name : ''}</div></div></div>
         ${isTeacher() ? html`<div class="row">${isAdmin() ? html`<button class="btn ghost sm" data-tch="${s.id}">🧑‍🏫 Teacher</button>` : ''}<button class="btn ghost sm" data-addch="${s.id}">＋ Chapter</button>
           <button class="btn ghost sm" data-delsub="${s.id}" data-name="${s.name}" style="color:var(--error)">Delete</button></div>` : ''}</div>
       <div style="margin-top:8px">${chapters[i].map((c, j) => html`<a class="li" href="${A}/chapters/${c.id}" data-link style="padding-left:4px">
@@ -28,19 +28,20 @@ export async function content({ el }) {
 
   // v1.4: each subject has a usual teacher; the admin confirms or changes it per student when approving join requests.
   const teachers = isAdmin() ? await get('/admin/teachers').catch(() => []) : [];
-  const teacherSel = (cur) => html`<label class="field"><span>Usual teacher</span><select class="input" name="teacher_id">
-    <option value="">— No teacher yet —</option>${teachers.map((t) => html`<option value="${t.id}" ${t.id === cur ? 'selected' : ''}>${t.name}${t.is_admin ? ' (admin)' : ''}</option>`)}</select>
+  // v1.5: every subject has a teacher (the person who adds it, unless the admin picks someone else).
+  const teacherSel = (cur) => html`<label class="field"><span>Teacher</span><select class="input" name="teacher_id" required>
+    ${teachers.map((t) => html`<option value="${t.id}" ${t.id === (cur ?? state.user?.id) ? 'selected' : ''}>${t.name}${t.is_admin ? ' (admin)' : ''}</option>`)}</select>
     <div class="hint">New students in this class get this teacher. You can choose another teacher per student when you approve them.</div></label>`;
   $('#addSubject')?.addEventListener('click', () => modal({ title: 'New subject', body: html`${input('name', 'Subject name', '', { required: true, ph: 'e.g. Physics' })}${isAdmin() ? teacherSel(null) : ''}`,
     onSubmit: async (fd) => {
       const body = { name: fd.get('name') };
-      if (isAdmin()) body.teacher_id = fd.get('teacher_id') ? Number(fd.get('teacher_id')) : null;
+      if (isAdmin() && fd.get('teacher_id')) body.teacher_id = Number(fd.get('teacher_id'));
       await post(`/batches/${b.id}/subjects`, body); toast('Subject added'); route();
     } }));
   onClick(el, '[data-tch]', (d) => {
     const s = subjects.find((x) => String(x.id) === d.tch);
     modal({ title: `${s.name} teacher`, body: html`${teacherSel(s.teacher_id)}<div class="small muted">Students who already joined keep their own teacher; change those on each student's page in Admin.</div>`,
-      onSubmit: async (fd) => { await patch(`/subjects/${s.id}`, { teacher_id: fd.get('teacher_id') ? Number(fd.get('teacher_id')) : 0 }); toast('Teacher saved'); route(); } });
+      onSubmit: async (fd) => { await patch(`/subjects/${s.id}`, { teacher_id: Number(fd.get('teacher_id')) }); toast('Teacher saved'); route(); } });
   });
   onClick(el, '[data-addch]', (d) => modal({ title: 'New chapter', body: html`${input('title', 'Chapter title', '', { required: true })}
       ${input('tags', 'Topics (comma separated, optional)', '', { ph: 'units, vectors' })}`,
