@@ -1,0 +1,14 @@
+[
+ {
+  "id": 1,
+  "subject_id": 1,
+  "title": "Forces",
+  "seq": 1,
+  "tags": [
+   "newton",
+   "units"
+  ],
+  "material_count": 1,
+  "video_count": 1
+ }
+]

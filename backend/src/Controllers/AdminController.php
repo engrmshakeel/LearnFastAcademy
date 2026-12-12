@@ -1,0 +1,185 @@
+<?php
+declare(strict_types=1);
+
+namespace LFA\Controllers;
+
+use LFA\{Auth, Db, HttpError, Request, Scope, Settings, V};
+
+/**
+ * Admin panel (v1.3): approvals, every user account, and the access rules.
+ * Teachers may also approve or reject *student* sign-ups (see approvals / decide).
+ */
+final class AdminController
+{
+    /** Counts on v1.4 tables: 0 until the migration has run. */
+    private static function safeCount(string $sql): int
+    {
+        try { return (int) Db::value($sql); } catch (\PDOException) { return 0; }
+    }
+
+    public static function summary(Request $r): array
+    {
+        $count = static fn (string $sql) => (int) Db::value($sql);
+        return [
+            'students' => $count("SELECT COUNT(*) FROM users WHERE role = 'student' AND approval_status = 'approved' AND is_active = 1"),
+            'teachers' => $count("SELECT COUNT(*) FROM users WHERE role = 'teacher' AND approval_status = 'approved' AND is_active = 1"),
+            'pending' => $count("SELECT COUNT(*) FROM users WHERE approval_status = 'pending'"),
+            'inactive' => $count('SELECT COUNT(*) FROM users WHERE is_active = 0'),
+            'batches' => $count('SELECT COUNT(*) FROM batches'),
+            'messages_today' => $count('SELECT COUNT(*) FROM discussion_messages WHERE created_at >= CURDATE() AND is_deleted = 0'),
+            'co_admins' => self::safeCount("SELECT COUNT(*) FROM users WHERE role = 'teacher' AND extended_access = 1 AND is_active = 1"),
+            'leads_new' => self::safeCount("SELECT COUNT(*) FROM leads WHERE status = 'new'"),
+            'live_now' => self::safeCount("SELECT COUNT(*) FROM live_classes WHERE status = 'live'"),
+            'enrollments_pending' => self::safeCount("SELECT COUNT(*) FROM course_enrollments WHERE status = 'pending'"),
+            'courses' => self::safeCount('SELECT COUNT(*) FROM batches WHERE is_course = 1 AND is_archived = 0'),
+            'settings' => Settings::all(),
+        ];
+    }
+
+    /** GET /admin/users?role=&status=&q= */
+    public static function users(Request $r): array
+    {
+        [$limit, $offset] = Scope::page($r);
+        $where = ['1 = 1'];
+        $args = [];
+        $role = $r->query['role'] ?? '';
+        if (in_array($role, ['admin', 'teacher', 'student'], true)) { $where[] = 'u.role = ?'; $args[] = $role; }
+        $status = $r->query['status'] ?? '';
+        if (in_array($status, ['approved', 'pending', 'rejected'], true)) { $where[] = 'u.approval_status = ?'; $args[] = $status; }
+        if ($status === 'inactive') $where[] = 'u.is_active = 0';
+        if (($q = trim((string) ($r->query['q'] ?? ''))) !== '') {
+            $where[] = '(u.name LIKE ? OR u.phone LIKE ? OR u.email LIKE ? OR u.roll_no LIKE ?)';
+            array_push($args, "%$q%", "%$q%", "%$q%", "%$q%");
+        }
+        $rows = Db::all(
+            'SELECT u.* FROM users u WHERE ' . implode(' AND ', $where) .
+            " ORDER BY (u.approval_status = 'pending') DESC, u.created_at DESC LIMIT $limit OFFSET $offset",
+            $args,
+        );
+        return array_map([self::class, 'row'], $rows);
+    }
+
+    public static function user(Request $r): array
+    {
+        return self::row(self::find($r->int('id')));
+    }
+
+    /** POST /admin/users/{id}/approve | reject — admin: any account; teacher: students only. */
+    public static function approve(Request $r): array { return self::decide($r, 'approved'); }
+    public static function reject(Request $r): array { return self::decide($r, 'rejected'); }
+
+    /** GET /approvals — pending sign-ups the caller may decide (admin: all, teacher: students). */
+    public static function approvals(Request $r): array
+    {
+        $sql = "SELECT * FROM users WHERE approval_status = 'pending'" . (empty($r->user['is_admin']) ? " AND role = 'student'" : '') . ' ORDER BY created_at';
+        return array_map([self::class, 'row'], Db::all($sql));
+    }
+
+    /** PATCH /admin/users/{id}: is_active, role (teacher|student), name, roll_no, extended_access (main admin only). */
+    public static function update(Request $r): array
+    {
+        $u = self::find($r->int('id'));
+        $d = V::check($r->body(), ['is_active' => 'bool', 'role' => 'in:teacher,student', 'name' => 'min:2|max:120', 'roll_no' => 'max:30',
+            'extended_access' => 'bool']);
+        if ($u['role'] === 'admin' && (isset($d['role']) || (isset($d['is_active']) && !$d['is_active']) || isset($d['extended_access']))) {
+            throw HttpError::forbidden('The admin account cannot be demoted or deactivated.');
+        }
+        self::assertCanManage($r, $u);
+        if (array_key_exists('extended_access', $d)) {
+            if (empty($r->user['is_main_admin'])) throw HttpError::forbidden('Only the main admin can give or remove admin access.');
+            if ($d['extended_access'] && ($d['role'] ?? $u['role']) !== 'teacher') {
+                throw HttpError::validation(['extended_access' => 'Only teachers can get admin access.']);
+            }
+            $d['extended_access'] = $d['extended_access'] ? 1 : 0;
+        }
+        if (($d['role'] ?? null) === 'student') $d['extended_access'] = 0; // a student is never a co-admin
+        Db::update('users', (int) $u['id'], $d);
+        if (isset($d['is_active']) && !$d['is_active']) Db::exec('UPDATE refresh_tokens SET revoked = 1 WHERE user_id = ?', [$u['id']]);
+        return self::row(self::find((int) $u['id']));
+    }
+
+    public static function resetPassword(Request $r): array
+    {
+        $u = self::find($r->int('id'));
+        if ($u['role'] === 'admin') throw HttpError::forbidden('Change the admin password from Settings → Change password.');
+        self::assertCanManage($r, $u);
+        $temp = substr(str_replace(['+', '/', '='], '', base64_encode(random_bytes(9))), 0, 10);
+        Db::update('users', (int) $u['id'], ['password_hash' => password_hash($temp, PASSWORD_DEFAULT)]);
+        Db::exec('UPDATE refresh_tokens SET revoked = 1 WHERE user_id = ?', [$u['id']]);
+        return ['temporary_password' => $temp];
+    }
+
+    public static function settings(Request $r): array { return Settings::all(); }
+
+    /** PUT /admin/settings {key: bool, …} */
+    public static function saveSettings(Request $r): array
+    {
+        $values = [];
+        foreach ($r->body() as $k => $v) $values[(string) $k] = filter_var($v, FILTER_VALIDATE_BOOLEAN);
+        return Settings::set($values);
+    }
+
+    private static function decide(Request $r, string $status): array
+    {
+        $u = self::find($r->int('id'));
+        if (empty($r->user['is_admin']) && $u['role'] !== 'student') {
+            throw HttpError::forbidden('Only the academy admin can approve teachers.');
+        }
+        if ($u['role'] === 'admin') throw HttpError::forbidden('The admin account is always approved.');
+        self::assertCanManage($r, $u);
+        Db::update('users', (int) $u['id'], ['approval_status' => $status]);
+        if ($status === 'rejected') Db::exec('UPDATE refresh_tokens SET revoked = 1 WHERE user_id = ?', [$u['id']]);
+        return self::row(self::find((int) $u['id']));
+    }
+
+    /** Co-admins (v1.4) may manage everyone except the main admin and other co-admins. */
+    private static function assertCanManage(Request $r, array $u): void
+    {
+        if ($u['role'] === 'admin' && empty($r->user['is_main_admin'])) {
+            throw HttpError::forbidden('Only the main admin can change the admin account.');
+        }
+        if (empty($r->user['is_main_admin']) && !empty($u['extended_access']) && (int) $u['id'] !== (int) $r->user['id']) {
+            throw HttpError::forbidden('Only the main admin can change another co-admin.');
+        }
+        if (empty($r->user['is_main_admin']) && (int) $u['id'] === (int) $r->user['id']) {
+            throw HttpError::forbidden('Ask the main admin to change your own account.');
+        }
+    }
+
+    // ---- site / marketing settings (v1.4) ------------------------------------
+    /** GET /admin/site-settings → {tiktok_pixel_id} */
+    public static function siteSettings(Request $r): array { return Settings::texts(); }
+
+    /** PUT /admin/site-settings {tiktok_pixel_id} */
+    public static function saveSiteSettings(Request $r): array
+    {
+        $body = array_map(static fn ($v) => is_scalar($v) || $v === null ? (string) $v : '', $r->body());
+        return Settings::setText($body);
+    }
+
+    /** GET /site/config — public, for the website's ad landing pages. */
+    public static function siteConfig(Request $r): array
+    {
+        return [
+            'tiktok_pixel_id' => Settings::text('tiktok_pixel_id') ?: null,
+            'lead_forms_enabled' => Settings::on('lead_forms_enabled'),
+            'student_signup_enabled' => Settings::on('student_signup_enabled'),
+            'teacher_signup_enabled' => Settings::on('teacher_signup_enabled'),
+        ];
+    }
+
+    private static function find(int $id): array
+    {
+        return Db::one('SELECT * FROM users WHERE id = ?', [$id]) ?? throw HttpError::notFound('User');
+    }
+
+    private static function row(array $u): array
+    {
+        $p = Auth::publicUser($u);
+        $p['is_active'] = (bool) $u['is_active'];
+        $p['guardian_phone'] = $u['guardian_phone'];
+        $p['created_at'] = $u['created_at'];
+        $p['profile'] = Auth::profile((int) $u['id']);
+        return $p;
+    }
+}

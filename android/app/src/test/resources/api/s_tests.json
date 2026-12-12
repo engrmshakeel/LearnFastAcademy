@@ -1,0 +1,28 @@
+[
+ {
+  "id": 1,
+  "batch_id": 1,
+  "subject_id": 1,
+  "subject_name": "Physics",
+  "chapter_id": 1,
+  "chapter_title": "Forces",
+  "title": "Forces quiz",
+  "instructions": null,
+  "duration_min": 10,
+  "negative_marking": true,
+  "negative_marks": 0.25,
+  "pass_percent": 40.0,
+  "available_from": null,
+  "available_until": null,
+  "shuffle_questions": false,
+  "is_published": true,
+  "show_answers_after": true,
+  "question_count": 3,
+  "total_marks": 4.0,
+  "attempt_count": 2,
+  "state": "open",
+  "my_attempt_id": 1,
+  "my_status": "submitted",
+  "my_percent": 100.0
+ }
+]

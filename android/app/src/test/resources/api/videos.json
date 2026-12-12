@@ -1,0 +1,29 @@
+[
+ {
+  "id": 1,
+  "batch_id": 1,
+  "subject_id": 1,
+  "subject_name": "Physics",
+  "chapter_id": 1,
+  "chapter_title": "Forces",
+  "title": "Newton's 2nd law",
+  "description": null,
+  "file_id": 2,
+  "mime": "video/mp4",
+  "size_bytes": 9437196,
+  "thumbnail_file_id": null,
+  "duration_sec": 600,
+  "allow_download": true,
+  "seq": 0,
+  "markers": [
+   {
+    "title": "F = ma",
+    "position_sec": 60
+   }
+  ],
+  "citations": [],
+  "my_position_sec": 0,
+  "my_completed": false,
+  "created_at": "2026-12-11 20:04:11"
+ }
+]

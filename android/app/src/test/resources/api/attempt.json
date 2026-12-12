@@ -1,0 +1,130 @@
+{
+ "attempt_id": 1,
+ "test_id": 1,
+ "student_id": 2,
+ "started_at": "2026-12-11 20:04:11",
+ "submitted_at": "2026-12-11 20:04:11",
+ "time_taken_sec": 0,
+ "score": 4.0,
+ "max_score": 4.0,
+ "percent": 100.0,
+ "passed": true,
+ "xp": 130,
+ "correct": 3,
+ "wrong": 0,
+ "skipped": 0,
+ "rank_in_test": 1,
+ "auto_submitted": false,
+ "test": {
+  "id": 1,
+  "batch_id": 1,
+  "subject_id": 1,
+  "subject_name": "Physics",
+  "chapter_id": 1,
+  "chapter_title": "Forces",
+  "title": "Forces quiz",
+  "instructions": null,
+  "duration_min": 10,
+  "negative_marking": true,
+  "negative_marks": 0.25,
+  "pass_percent": 40.0,
+  "available_from": null,
+  "available_until": null,
+  "shuffle_questions": false,
+  "is_published": true,
+  "show_answers_after": true,
+  "question_count": 3,
+  "total_marks": 4.0,
+  "attempt_count": 2,
+  "state": "open",
+  "my_attempt_id": 1,
+  "my_status": "submitted",
+  "my_percent": 100.0
+ },
+ "participants": 2,
+ "answers_revealed": true,
+ "questions": [
+  {
+   "id": 1,
+   "qtype": "mcq",
+   "body": "Unit of force?",
+   "options": [
+    "Joule",
+    "Newton",
+    "Watt"
+   ],
+   "marks": 1.0,
+   "topic_tag": "units",
+   "selected_index": 1,
+   "answer_text": null,
+   "is_correct": true,
+   "marks_awarded": 1.0,
+   "correct_index": 1,
+   "correct_text": null,
+   "explanation": "N = kg\u00b7m/s\u00b2",
+   "citations": [
+    {
+     "id": 2,
+     "material_id": 1,
+     "book_title": "Physics 9",
+     "author": null,
+     "publisher": null,
+     "chapter_label": null,
+     "page": 45,
+     "video_id": null,
+     "timestamp_sec": null,
+     "note": null
+    }
+   ]
+  },
+  {
+   "id": 2,
+   "qtype": "mcq",
+   "body": "F = ?",
+   "options": [
+    "ma",
+    "mv",
+    "m/a"
+   ],
+   "marks": 2.0,
+   "topic_tag": "newton",
+   "selected_index": 0,
+   "answer_text": null,
+   "is_correct": true,
+   "marks_awarded": 2.0,
+   "correct_index": 0,
+   "correct_text": null,
+   "explanation": "Newton 2nd law",
+   "citations": [
+    {
+     "id": 3,
+     "material_id": null,
+     "book_title": "Physics 9",
+     "author": null,
+     "publisher": null,
+     "chapter_label": null,
+     "page": 46,
+     "video_id": null,
+     "timestamp_sec": null,
+     "note": null
+    }
+   ]
+  },
+  {
+   "id": 3,
+   "qtype": "short",
+   "body": "Symbol of force?",
+   "options": [],
+   "marks": 1.0,
+   "topic_tag": "units",
+   "selected_index": null,
+   "answer_text": "f",
+   "is_correct": true,
+   "marks_awarded": 1.0,
+   "correct_index": null,
+   "correct_text": "F|f",
+   "explanation": null,
+   "citations": []
+  }
+ ]
+}

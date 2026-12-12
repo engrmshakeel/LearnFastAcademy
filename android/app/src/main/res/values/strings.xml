@@ -1,0 +1,6 @@
+<resources>
+    <string name="app_name">Learn Fast Academy</string>
+    <string name="app_version_label">Version 1.0</string>
+    <string name="channel_transfers">Downloads &amp; uploads</string>
+    <string name="channel_notices">Tuition notices</string>
+</resources>

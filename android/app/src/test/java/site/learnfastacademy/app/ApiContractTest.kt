@@ -1,0 +1,163 @@
+package site.learnfastacademy.app
+
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.builtins.ListSerializer
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import site.learnfastacademy.app.di.NetworkModule
+import site.learnfastacademy.app.domain.model.*
+
+/**
+ * Contract test: every JSON file under test/resources/api was captured from the real
+ * PHP backend (see docs/TESTING.md). Each must decode into the model the app uses,
+ * with the exact Json configuration used by Retrofit.
+ */
+class ApiContractTest {
+    private val json = NetworkModule.json()
+
+    private fun <T> decode(name: String, s: KSerializer<T>): T {
+        val text = javaClass.classLoader!!.getResource("api/$name.json")!!.readText()
+        return try { json.decodeFromString(s, text) } catch (e: Exception) { throw AssertionError("$name.json: ${e.message}", e) }
+    }
+    private fun <T> list(s: KSerializer<T>) = ListSerializer(s)
+
+    @Test fun authAndProfile() {
+        val t = decode("login", AuthTokens.serializer())
+        assertEquals(Role.teacher, t.user.role)
+        decode("me", User.serializer())
+        decode("students", list(User.serializer()))
+        decode("version", AppVersionInfo.serializer()).also { assertEquals("1.0", it.latestVersionName) }
+    }
+
+    @Test fun academy() {
+        decode("batches", list(Batch.serializer()))
+        decode("subjects", list(Subject.serializer()))
+        decode("chapters", list(Chapter.serializer()))
+        decode("sessions", list(ClassSession.serializer()))
+        decode("roster", list(AttendanceRow.serializer()))
+        decode("my_attendance", MyAttendance.serializer())
+        decode("content", ChapterContent.serializer())
+    }
+
+    @Test fun filesAndLibrary() {
+        decode("file", RemoteFile.serializer())
+        decode("file_url", SignedUrl.serializer())
+        decode("upload", UploadSession.serializer())
+        val m = decode("materials", list(Material.serializer()))
+        assertTrue(m.first().citations.isNotEmpty())
+        decode("s_material", Material.serializer())
+        decode("videos", list(VideoLesson.serializer()))
+        assertTrue(decode("video", VideoLesson.serializer()).markers.isNotEmpty())
+    }
+
+    @Test fun assignments() {
+        decode("assignments", list(Assignment.serializer()))
+        decode("s_assignments", list(Assignment.serializer()))
+        decode("s_assignment", Assignment.serializer())
+        decode("submissions", list(SubmissionStatusRow.serializer()))
+        decode("submission", Submission.serializer())
+    }
+
+    @Test fun tests() {
+        decode("tests", list(TestInfo.serializer()))
+        decode("s_tests", list(TestInfo.serializer()))
+        decode("test", TestInfo.serializer())
+        assertEquals(3, decode("questions", list(Question.serializer())).size)
+        decode("results", TestResults.serializer())
+        val session = decode("attempt_session", AttemptSession.serializer())
+        assertTrue("answer key must not reach students", session.questions.all { it.correctIndex == null && it.correctText == null })
+        val review = decode("attempt", AttemptResult.serializer())
+        assertTrue(review.questions.isNotEmpty())
+        val imp = decode("import", ImportReport.serializer())
+        assertEquals(1, imp.errorCount)
+    }
+
+    @Test fun stats() {
+        decode("scoreboard", Scoreboard.serializer())
+        decode("history", list(AttemptResult.serializer()))
+        assertTrue(decode("improvement", Improvement.serializer()).weakTopics.isNotEmpty())
+        assertTrue(decode("lb", Leaderboard.serializer()).entries.any { !it.isMe })
+        assertTrue(decode("s_lb", Leaderboard.serializer()).entries.any { it.isMe })
+        decode("insights", BatchInsights.serializer())
+    }
+
+    @Test fun noticesFeesDoubts() {
+        decode("notices", list(Notice.serializer()))
+        decode("fees_batch", list(FeeRecord.serializer()))
+        decode("my_fees", list(FeeRecord.serializer()))
+        decode("doubts", list(Doubt.serializer()))
+        assertTrue(decode("doubt", Doubt.serializer()).replies.isNotEmpty())
+    }
+
+    @Test fun v13AdminApprovalsDiscussion() {
+        val a = decode("v13_admin_login", AuthTokens.serializer())
+        assertEquals(Role.admin, a.user.role)
+        assertTrue(a.user.admin && a.user.isTeacher)
+        val me = decode("v13_admin_me", User.serializer())
+        assertTrue(me.isAdmin)
+        assertTrue(me.settings != null)
+        val pending = decode("v13_register_pending", RegisterResult.serializer())
+        assertTrue(pending.pending && pending.accessToken == null && !pending.message.isNullOrBlank())
+        val signed = decode("v13_register_signed_in", RegisterResult.serializer())
+        assertTrue(!signed.pending && signed.accessToken != null && signed.user?.role == Role.student)
+        val ap = decode("v13_approvals", list(User.serializer()))
+        val kid = ap.first { it.name == "Contract Kid" }
+        assertEquals("pending", kid.approvalStatus)
+        assertEquals("10", kid.profile?.classLevel)
+        assertEquals("Evening", kid.profile?.preferredTiming)
+        assertTrue(kid.guardianPhone != null && kid.whatsapp != null)
+        decode("v13_admin_summary", AdminSummary.serializer())
+        decode("v13_admin_users", list(User.serializer()))
+        assertTrue(decode("v13_admin_settings", AccessSettings.serializer()).studentApprovalRequired)
+        val d = decode("v13_discussions", DiscussionPage.serializer())
+        assertTrue(d.canPost)
+    }
+
+    @Test fun v14LiveCoAdminLeads() {
+        val me = decode("v14_coadmin_me", User.serializer())
+        assertTrue(me.admin && me.extendedAccess && !me.mainAdmin)
+        assertEquals("Teacher · Co-admin", me.roleLabel)
+        val sum = decode("v14_admin_summary", AdminSummary.serializer())
+        assertEquals(1, sum.coAdmins)
+        assertTrue(sum.settings.liveClassesEnabled && sum.settings.teacherContactVisible && sum.settings.leadFormsEnabled)
+        decode("v14_admin_settings", AccessSettings.serializer())
+        val past = decode("v14_live_classes", list(LiveClass.serializer()))
+        assertTrue(past.first().canManage && !past.first().isOpen)
+        decode("v14_live_class", LiveClass.serializer())
+        val live = decode("v14_s_live_classes", list(LiveClass.serializer())).first()
+        assertTrue(live.isLive && live.canJoin && !live.canManage)
+        val j = decode("v14_join", LiveJoin.serializer())
+        assertTrue(j.url.startsWith(j.appUrl) && !j.isModerator && j.liveClass?.id == live.id)
+        val t = decode("v14_my_teachers", MyTeachers.serializer())
+        assertTrue(t.contactVisible && t.teachers.first().whatsapp != null)
+        val leads = decode("v14_leads", list(Lead.serializer()))
+        assertTrue(leads.isNotEmpty() && leads.all { it.kind == "find_tutor" || it.kind == "become_tutor" })
+    }
+
+    @Test fun v14PaidCourses() {
+        val cat = decode("v14_courses", list(Course.serializer()))
+        val c = cat.first()
+        assertTrue(c.hasAccess && c.myStatus == "active" && c.accessDays == 30 && c.price == 2500.0 && c.myExpiresAt != null)
+        val d = decode("v14_course", Course.serializer())
+        assertTrue(d.outline!!.first().chapters.first().videos.isNotEmpty() && d.paymentInstructions != null && d.myRequest?.status == "active")
+        assertEquals(1, d.lessonCount)
+        val admin = decode("v14_admin_courses", list(Course.serializer()))
+        assertTrue(admin.all { it.myStatus == null && it.studentCount != null })
+        val en = decode("v14_enrollments", list(Enrollment.serializer()))
+        assertTrue(en.any { it.status == "active" && it.methodLabel == "JazzCash" })
+        assertTrue(decode("v14_s_batches", list(Batch.serializer())).any { it.isCourse })
+    }
+
+    @Test fun v14OpenSignupClasses() {
+        val mine = decode("v14_classes", list(ClassInfo.serializer())).first { it.name == "Class 10 Morning" }
+        assertTrue(mine.hasAccess && mine.myStatus == "active" && mine.monthlyFee == 4000.0 && mine.subjects.all { it.teacherName == "Teacher T" })
+        val admin = decode("v14_class_admin", ClassInfo.serializer())
+        assertTrue(admin.teacherOptions!!.size >= 2 && admin.subjects.any { it.teacherName == "Teacher Two" } && admin.myStatus == null)
+        val en = decode("v14_class_enrollments", list(Enrollment.serializer()))
+        assertTrue(en.all { it.isClass } && en.first().txnRef == "JC-5550001")
+        val st = decode("v14_student_teachers", StudentTeachers.serializer())
+        assertTrue(st.classes.first().subjects.first { it.name == "Chemistry" }.let { it.myTeacherName == "Teacher T" && it.teacherName == "Teacher Two" })
+        assertTrue(decode("v14_subjects", list(Subject.serializer())).all { it.teacherId != null })
+    }
+}

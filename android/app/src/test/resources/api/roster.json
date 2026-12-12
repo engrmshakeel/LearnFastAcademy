@@ -1,0 +1,16 @@
+[
+ {
+  "student_id": 2,
+  "name": "Ali Khan",
+  "roll_no": "9-01",
+  "status": "present",
+  "remark": null
+ },
+ {
+  "student_id": 3,
+  "name": "Sara Ahmed",
+  "roll_no": "9-02",
+  "status": "late",
+  "remark": null
+ }
+]

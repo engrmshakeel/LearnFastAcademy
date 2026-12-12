@@ -1,0 +1,24 @@
+{
+ "valid_count": 1,
+ "error_count": 1,
+ "errors": [
+  {
+   "row": 3,
+   "message": "An MCQ needs at least 2 options."
+  }
+ ],
+ "preview": [
+  {
+   "qtype": "mcq",
+   "body": "Q",
+   "options": [
+    "a",
+    "b"
+   ],
+   "correct_index": 1,
+   "correct_text": null,
+   "marks": 1.0
+  }
+ ],
+ "imported": 0
+}

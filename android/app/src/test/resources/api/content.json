@@ -1,0 +1,37 @@
+{
+ "chapter": {
+  "id": 1,
+  "subject_id": 1,
+  "title": "Forces",
+  "seq": 1
+ },
+ "materials": [
+  {
+   "id": 1,
+   "kind": "book",
+   "title": "Physics 9",
+   "author": "PTB",
+   "page_count": null,
+   "file_id": 1
+  }
+ ],
+ "videos": [
+  {
+   "id": 1,
+   "title": "Newton's 2nd law",
+   "duration_sec": 600,
+   "file_id": 2,
+   "thumbnail_file_id": null
+  }
+ ],
+ "assignments": [],
+ "tests": [
+  {
+   "id": 1,
+   "title": "Forces quiz",
+   "duration_min": 10,
+   "available_from": null,
+   "available_until": null
+  }
+ ]
+}

@@ -1,0 +1,204 @@
+<?php
+declare(strict_types=1);
+
+namespace LFA\Controllers;
+
+use LFA\{Auth, Config, Db, HttpError, RateLimiter, Request, Settings, V};
+
+final class AuthController
+{
+    /**
+     * Self-registration (v1.3). Students give class, subjects, timing and parent contact; teachers give
+     * qualification, subjects, experience and availability. Students are signed in at once (v1.4) and ask to join
+     * classes from their panel; teachers may wait for the admin's approval ({pending: true}).
+     */
+    public static function register(Request $r): array
+    {
+        RateLimiter::hit('register:' . $r->ip(), 10, 3600);
+        $role = ($r->body()['role'] ?? 'student') === 'teacher' ? 'teacher' : 'student';
+        if (!Settings::on($role . '_signup_enabled')) {
+            throw HttpError::forbidden($role === 'teacher'
+                ? 'Teacher sign-up is closed right now. Please contact the academy.'
+                : 'Student sign-up is closed right now. Your teacher can create your account.');
+        }
+        $common = [
+            'name' => 'required|min:2|max:120',
+            'email' => 'email|max:190',
+            'phone' => 'required|phone',
+            'whatsapp' => 'phone',
+            'password' => 'required|min:8|max:72',
+            'subjects' => 'required|max:500',
+            'preferred_timing' => 'required|max:200',
+            'area' => 'max:160',
+            'teacher_code' => 'max:100',
+        ];
+        $extra = $role === 'student'
+            ? ['class_level' => 'required|max:60', 'guardian_phone' => 'required|phone', 'parent_name' => 'max:120']
+            : ['qualification' => 'required|max:160', 'experience_years' => 'int', 'bio' => 'max:600'];
+        $d = V::check($r->body(), $common + $extra);
+        if (isset($d['experience_years']) && ($d['experience_years'] < 0 || $d['experience_years'] > 60)) {
+            throw HttpError::validation(['experience_years' => 'Enter years between 0 and 60.']);
+        }
+        $phone = V::normalizePhone($d['phone']);
+        $email = isset($d['email']) ? strtolower($d['email']) : null;
+        if (Db::value('SELECT 1 FROM users WHERE phone = ?', [$phone])) {
+            throw HttpError::validation(['phone' => 'An account with this mobile number already exists. Sign in instead.']);
+        }
+        if ($email && Db::value('SELECT 1 FROM users WHERE email = ?', [$email])) {
+            throw HttpError::validation(['email' => 'An account with this email already exists. Sign in instead.']);
+        }
+
+        // v1.4: students always go straight to their panel; each class or course they want needs approval instead.
+        $needsApproval = $role === 'teacher' && Settings::on('teacher_approval_required');
+        if ($role === 'teacher' && !$needsApproval
+            && !hash_equals((string) Config::get('teacher_signup_code'), (string) ($d['teacher_code'] ?? ''))) {
+            // Without admin approval, the academy code is what stops anyone from becoming a teacher.
+            throw HttpError::validation(['teacher_code' => 'Enter the academy teacher code.']);
+        }
+
+        $id = Db::tx(static function () use ($d, $role, $phone, $email, $needsApproval) {
+            $id = Db::insert('users', [
+                'role' => $role,
+                'name' => $d['name'],
+                'email' => $email,
+                'phone' => $phone,
+                'whatsapp' => isset($d['whatsapp']) ? V::normalizePhone($d['whatsapp']) : null,
+                'guardian_phone' => isset($d['guardian_phone']) ? V::normalizePhone($d['guardian_phone']) : null,
+                'password_hash' => password_hash($d['password'], PASSWORD_DEFAULT),
+                'approval_status' => $needsApproval ? 'pending' : 'approved',
+            ]);
+            Auth::saveProfile($id, $d);
+            return $id;
+        });
+        if ($needsApproval) {
+            return [
+                'pending' => true,
+                'message' => 'Thank you! Your teacher account request was sent to the academy admin. You can sign in once it is approved.',
+            ];
+        }
+        $user = Db::one('SELECT * FROM users WHERE id = ?', [$id]);
+        return Auth::issueTokens($user, $r->header('user-agent'));
+    }
+
+    public static function login(Request $r): array
+    {
+        RateLimiter::hit('login:' . $r->ip(), 20, 300);
+        $d = V::check($r->body(), ['identifier' => 'required|max:190', 'password' => 'required|max:72']);
+        $id = $d['identifier'];
+        $user = str_contains($id, '@')
+            ? Db::one('SELECT * FROM users WHERE email = ?', [strtolower($id)])
+            : Db::one('SELECT * FROM users WHERE phone = ? OR roll_no = ?', [V::normalizePhone($id), $id]);
+        if (!$user || !$user['password_hash'] || !password_verify($d['password'], $user['password_hash'])) {
+            throw new HttpError(401, 'invalid_credentials', 'Incorrect email/phone or password.');
+        }
+        Auth::assertCanSignIn($user);
+        return Auth::issueTokens($user, $r->header('user-agent'));
+    }
+
+    /** Rotating refresh tokens: the old token is revoked on every refresh. */
+    public static function refresh(Request $r): array
+    {
+        $d = V::check($r->body(), ['refresh_token' => 'required|max:128']);
+        $row = Db::one(
+            'SELECT * FROM refresh_tokens WHERE token_hash = ? AND revoked = 0 AND expires_at > NOW()',
+            [hash('sha256', $d['refresh_token'])],
+        ) ?? throw new HttpError(401, 'session_expired', 'Your session has expired. Please sign in again.');
+        Db::exec('UPDATE refresh_tokens SET revoked = 1 WHERE id = ?', [$row['id']]);
+        $user = Db::one('SELECT * FROM users WHERE id = ?', [$row['user_id']]);
+        if (!$user || !$user['is_active'] || $user['approval_status'] !== 'approved') {
+            throw new HttpError(401, 'session_expired', 'Your session has expired. Please sign in again.');
+        }
+        Auth::assertCanSignIn($user); // e.g. student access paused → 403 with the reason
+        return Auth::issueTokens($user, $row['device']);
+    }
+
+    public static function logout(Request $r): ?array
+    {
+        $token = (string) $r->input('refresh_token', '');
+        if ($token !== '') {
+            Db::exec('UPDATE refresh_tokens SET revoked = 1 WHERE token_hash = ?', [hash('sha256', $token)]);
+        }
+        return null;
+    }
+
+    public static function me(Request $r): array
+    {
+        $u = Auth::publicUser($r->user);
+        $u['batch_ids'] = Auth::batchIds($r->user);
+        $u['profile'] = Auth::profile((int) $r->user['id']);
+        $u['settings'] = Settings::all(); // so the app can hide closed features (e.g. discussion room)
+        return $u;
+    }
+
+    public static function updateMe(Request $r): array
+    {
+        $d = V::check($r->body(), [
+            'name' => 'min:2|max:120',
+            'handle' => 'max:40',
+            'show_full_name' => 'bool',
+            'avatar_file_id' => 'int',
+            'whatsapp' => 'phone',
+            'class_level' => 'max:60', 'subjects' => 'max:500', 'preferred_timing' => 'max:200', 'parent_name' => 'max:120',
+            'area' => 'max:160', 'qualification' => 'max:160', 'experience_years' => 'int', 'bio' => 'max:600',
+        ]);
+        if (isset($d['whatsapp'])) $d['whatsapp'] = V::normalizePhone($d['whatsapp']);
+        Auth::saveProfile((int) $r->user['id'], $d);
+        $d = array_diff_key($d, array_flip(Auth::PROFILE_FIELDS));
+        if ($d) Db::update('users', (int) $r->user['id'], $d);
+        return Auth::publicUser(Db::one('SELECT * FROM users WHERE id = ?', [$r->user['id']]));
+    }
+
+    /**
+     * GET /me/teachers (v1.4) — a student's teachers. Phone, WhatsApp and email are included only while the
+     * admin's "Show teachers' contact details to students" rule is on.
+     */
+    public static function myTeachers(Request $r): array
+    {
+        $visible = Settings::on('teacher_contact_visible');
+        $ids = Auth::batchIds($r->user) ?: [0];
+        $in = implode(',', array_map('intval', $ids));
+        $sid = (int) $r->user['id'];
+        // v1.4: the teacher of each subject for this student (the admin's choice, else the subject's default teacher);
+        // classes without subject teachers fall back to the teacher who runs the class.
+        $rows = Db::all(
+            "SELECT u.id, u.name, u.role, u.phone, u.whatsapp, u.email, p.qualification, p.subjects, p.experience_years,
+                    GROUP_CONCAT(DISTINCT x.label ORDER BY x.label SEPARATOR ', ') AS batch_names
+             FROM (
+                SELECT COALESCE(st.teacher_id, s.teacher_id) AS teacher_id, CONCAT(s.name, ' · ', b.name) AS label
+                FROM subjects s JOIN batches b ON b.id = s.batch_id
+                LEFT JOIN student_subject_teachers st ON st.subject_id = s.id AND st.student_id = $sid
+                WHERE b.id IN ($in) AND COALESCE(st.teacher_id, s.teacher_id) IS NOT NULL
+                UNION ALL
+                SELECT b.created_by, b.name FROM batches b
+                WHERE b.id IN ($in) AND NOT EXISTS (SELECT 1 FROM subjects s2 WHERE s2.batch_id = b.id AND s2.teacher_id IS NOT NULL)
+             ) x JOIN users u ON u.id = x.teacher_id LEFT JOIN user_profiles p ON p.user_id = u.id
+             WHERE u.is_active = 1 GROUP BY u.id ORDER BY u.name",
+        );
+        return [
+            'contact_visible' => $visible,
+            'teachers' => array_map(static fn ($t) => [
+                'id' => (int) $t['id'],
+                'name' => $t['name'],
+                'is_admin' => $t['role'] === 'admin',
+                'batches' => $t['batch_names'],
+                'qualification' => $t['qualification'],
+                'subjects' => $t['subjects'],
+                'experience_years' => $t['experience_years'] !== null ? (int) $t['experience_years'] : null,
+                'phone' => $visible ? $t['phone'] : null,
+                'whatsapp' => $visible ? ($t['whatsapp'] ?: $t['phone']) : null,
+                'email' => $visible ? $t['email'] : null,
+            ], $rows),
+        ];
+    }
+
+    public static function changePassword(Request $r): ?array
+    {
+        $d = V::check($r->body(), ['current_password' => 'required', 'new_password' => 'required|min:8|max:72']);
+        if (!password_verify($d['current_password'], (string) $r->user['password_hash'])) {
+            throw HttpError::validation(['current_password' => 'Current password is incorrect.']);
+        }
+        Db::update('users', (int) $r->user['id'], ['password_hash' => password_hash($d['new_password'], PASSWORD_DEFAULT)]);
+        Db::exec('UPDATE refresh_tokens SET revoked = 1 WHERE user_id = ?', [$r->user['id']]);
+        return null;
+    }
+}

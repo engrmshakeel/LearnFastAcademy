@@ -1,0 +1,10 @@
+{
+ "upload_id": "2c6aa52c866ee97ccf2dd610e710cb99",
+ "status": "open",
+ "chunk_bytes": 8388608,
+ "total_chunks": 1,
+ "missing_chunks": [
+  0
+ ],
+ "file_id": null
+}

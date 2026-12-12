@@ -1,0 +1,16 @@
+[
+ {
+  "id": 1,
+  "batch_id": 1,
+  "session_date": "2026-12-10",
+  "start_time": "17:00:00",
+  "end_time": null,
+  "topic": "Newton's laws",
+  "notes": null,
+  "subject_id": null,
+  "subject_name": null,
+  "chapter_id": 1,
+  "present_count": 2,
+  "marked_count": 2
+ }
+]

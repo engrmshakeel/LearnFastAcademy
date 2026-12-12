@@ -1,0 +1,119 @@
+<?php
+declare(strict_types=1);
+
+namespace LFA;
+
+/**
+ * Admin "access rules" (v1.3): on/off switches stored in app_settings.
+ * Unknown keys are rejected; missing rows fall back to the defaults below.
+ */
+final class Settings
+{
+    public const DEFAULTS = [
+        'student_signup_enabled'       => true,  // new students may create an account in the app
+        'teacher_signup_enabled'       => true,  // new teachers may request an account in the app
+        'student_approval_required'    => false, // retired in v1.4: students always sign in; classes need approval instead
+        'teacher_approval_required'    => true,  // new teachers wait for the admin to approve them
+        'students_access_enabled'      => true,  // off = students cannot sign in or use the app (e.g. holidays)
+        'discussion_enabled'           => true,  // students' discussion rooms are open
+        'discussion_students_can_post' => true,  // off = read-only rooms for students (announcements only)
+        // v1.4
+        'teacher_contact_visible'      => true,  // students see their teachers' phone / WhatsApp / email
+        'live_classes_enabled'         => true,  // live online classes (video room) for students
+        'lead_forms_enabled'           => true,  // public "Find a tutor" / "Become a tutor" ad forms accept requests
+        'courses_enabled'              => true,  // paid courses catalog and enrolment requests for students
+    ];
+
+    /** Text settings (v1.4). Value rules are checked in setText(). */
+    public const TEXT_DEFAULTS = [
+        'tiktok_pixel_id' => '', // TikTok Ads pixel for the ad landing pages; empty = nothing is sent to TikTok
+        'course_payment_instructions' => '', // shown to students before they pay for a course (JazzCash / Easypaisa / bank)
+    ];
+    private static ?array $textCache = null;
+
+    public static function texts(): array
+    {
+        if (self::$textCache === null) {
+            $rows = [];
+            try {
+                $keys = array_keys(self::TEXT_DEFAULTS);
+                $in = implode(',', array_fill(0, count($keys), '?'));
+                foreach (Db::all("SELECT setting_key, value FROM app_settings WHERE setting_key IN ($in)", $keys) as $row) {
+                    $rows[$row['setting_key']] = $row['value'];
+                }
+            } catch (\PDOException) {
+            }
+            self::$textCache = array_replace(self::TEXT_DEFAULTS, $rows);
+        }
+        return self::$textCache;
+    }
+
+    public static function text(string $key): string
+    {
+        return self::texts()[$key] ?? throw new \InvalidArgumentException("Unknown setting $key");
+    }
+
+    /** @param array<string, string> $values */
+    public static function setText(array $values): array
+    {
+        $errors = [];
+        foreach ($values as $k => $v) {
+            $v = trim((string) $v);
+            if (!array_key_exists($k, self::TEXT_DEFAULTS)) { $errors[$k] = 'Unknown setting.'; continue; }
+            if ($k === 'tiktok_pixel_id' && $v !== '' && !preg_match('/^[A-Z0-9]{8,32}$/', strtoupper($v))) {
+                $errors[$k] = 'A TikTok Pixel ID has 8–32 letters and numbers, e.g. CQ1A2B3C4D5E6F7G8H9I.';
+            }
+            if ($k === 'course_payment_instructions' && mb_strlen($v) > 1000) {
+                $errors[$k] = 'Please keep the payment details under 1000 characters.';
+            }
+        }
+        if ($errors) throw HttpError::validation($errors);
+        foreach ($values as $k => $v) {
+            $v = trim((string) $v);
+            if ($k === 'tiktok_pixel_id') $v = strtoupper($v);
+            Db::exec(
+                'INSERT INTO app_settings (setting_key, value) VALUES (?, ?) ON DUPLICATE KEY UPDATE value = VALUES(value)',
+                [$k, $v],
+            );
+        }
+        self::$textCache = null;
+        return self::texts();
+    }
+
+    private static ?array $cache = null;
+
+    public static function all(): array
+    {
+        if (self::$cache === null) {
+            $rows = [];
+            try {
+                foreach (Db::all('SELECT setting_key, value FROM app_settings') as $row) {
+                    $rows[$row['setting_key']] = $row['value'] === '1';
+                }
+            } catch (\PDOException) {
+                // Table not migrated yet: behave like v1.2 (defaults).
+            }
+            self::$cache = array_replace(self::DEFAULTS, array_intersect_key($rows, self::DEFAULTS));
+        }
+        return self::$cache;
+    }
+
+    public static function on(string $key): bool
+    {
+        return self::all()[$key] ?? throw new \InvalidArgumentException("Unknown setting $key");
+    }
+
+    /** @param array<string, bool> $values */
+    public static function set(array $values): array
+    {
+        foreach ($values as $k => $v) {
+            if (!array_key_exists($k, self::DEFAULTS)) throw HttpError::validation([$k => 'Unknown setting.']);
+            Db::exec(
+                'INSERT INTO app_settings (setting_key, value) VALUES (?, ?) ON DUPLICATE KEY UPDATE value = VALUES(value)',
+                [$k, $v ? '1' : '0'],
+            );
+        }
+        self::$cache = null;
+        return self::all();
+    }
+}

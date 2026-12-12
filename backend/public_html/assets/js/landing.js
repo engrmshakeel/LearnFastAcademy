@@ -1,0 +1,154 @@
+// Landing page: sign in / sign up in one hero card. Signing in opens the web app at /app/home.
+import { html, mount, $, $$, api, session, signIn, logo, showFormError, clearFormErrors, applyTheme } from './core.js?v=14';
+
+mount($('#navlogo'), logo(true));
+mount($('#herologo'), logo());
+$('#theme').addEventListener('click', () => {
+  const dark = document.documentElement.dataset.theme === 'dark';
+  localStorage.setItem('lfa.theme', dark ? 'light' : 'dark'); applyTheme();
+});
+
+const params = new URLSearchParams(location.search);
+const next = (() => { const n = params.get('next') || ''; return n.startsWith('/app/') ? n : '/app/home'; })();
+if (session.get()?.refresh_token) $('#continue').hidden = false;
+
+const SUBJECTS = ['Maths', 'Physics', 'Chemistry', 'Biology', 'English', 'Urdu', 'Computer', 'Science', 'Islamiyat', 'Pak Studies'];
+const TIMINGS = ['Morning', 'Afternoon', 'Evening', 'Night', 'Weekends'];
+const CLASSES = ['5', '6', '7', '8', '9', '10', '11', '12', 'O Level', 'A Level'];
+
+const field = (name, label, opts = {}) => html`<label class="field"><span>${label}</span>
+  ${opts.password
+    ? html`<div class="pw-wrap"><input class="input" name="${name}" type="password" autocomplete="${opts.ac || 'current-password'}" ${opts.required ? 'required' : ''} minlength="${opts.min || ''}">
+        <button type="button" class="icon-btn" data-eye aria-label="Show password">👁</button></div>`
+    : opts.textarea ? html`<textarea class="input" name="${name}" maxlength="600" rows="3"></textarea>`
+    : html`<input class="input" name="${name}" type="${opts.type || 'text'}" autocomplete="${opts.ac || 'off'}" inputmode="${opts.mode || ''}" ${opts.required ? 'required' : ''} placeholder="${opts.ph || ''}">`}
+  ${opts.hint ? html`<div class="hint">${opts.hint}</div>` : ''}</label>`;
+const chips = (name, list, single = false) => html`<div class="chips" data-field="${name}" data-chips="${name}" data-single="${single ? 1 : ''}">
+  ${list.map((x) => html`<button type="button" class="chip" data-v="${x}" aria-pressed="false">${x}</button>`)}</div>`;
+
+function signinForm() {
+  return html`<form id="signin" novalidate>
+    <div><h2 style="font-size:1.4rem">Welcome back 👋</h2><p class="muted small" style="margin:0">Sign in with your mobile number, email or roll number.</p></div>
+    ${params.get('msg') ? html`<div class="banner info">${params.get('msg')}</div>` : ''}
+    ${field('identifier', 'Mobile number, email or roll no.', { ac: 'username', required: true, ph: '0300 1234567' })}
+    ${field('password', 'Password', { password: true, required: true })}
+    <div class="form-err"></div>
+    <button class="btn block" type="submit">Sign in →</button>
+    <p class="small muted" style="text-align:center;margin:0">New here? <a href="#" data-goto="signup">Create a student or teacher account</a></p>
+  </form>`;
+}
+
+function signupForm(teacher) {
+  return html`<form id="signup" novalidate>
+    <div class="seg" role="radiogroup" aria-label="I am a">
+      <button type="button" data-role="student" class="${teacher ? '' : 'on'}" aria-checked="${!teacher}">🎓 Student</button>
+      <button type="button" data-role="teacher" class="${teacher ? 'on' : ''}" aria-checked="${teacher}">🧑‍🏫 Teacher</button>
+    </div>
+    <div class="scroll">
+      <div class="sec-label">👤 About you</div>
+      ${field('name', 'Full name', { required: true, ac: 'name' })}
+      ${field('phone', teacher ? 'Mobile number' : 'Student mobile number', { type: 'tel', ac: 'tel', mode: 'tel', required: true, ph: '0300 1234567', hint: 'You will sign in with this number' })}
+      ${field('whatsapp', 'WhatsApp number', { type: 'tel', mode: 'tel', ph: '0300 1234567' })}
+      <div class="chips"><button type="button" class="chip" data-same="phone">Same as mobile</button>${teacher ? '' : html`<button type="button" class="chip" data-same="guardian_phone">Same as parent</button>`}</div>
+      ${teacher ? html`
+        <div class="sec-label">🏅 Teaching profile</div>
+        ${field('qualification', 'Qualification (e.g. MSc Physics)', { required: true })}
+        ${field('experience_years', 'Teaching experience (years)', { type: 'number', mode: 'numeric' })}
+      ` : html`
+        <div class="sec-label">🏫 Class</div>
+        ${chips('class_level', CLASSES, true)}
+        <div class="sec-label">👪 Parent / guardian</div>
+        ${field('parent_name', 'Parent name (optional)')}
+        ${field('guardian_phone', 'Parent phone / WhatsApp', { type: 'tel', mode: 'tel', required: true, hint: 'Used for fee and attendance updates' })}
+      `}
+      <div class="sec-label">📖 ${teacher ? 'Subjects you teach' : 'Subjects you want to study'}</div>
+      ${chips('subjects', SUBJECTS)}
+      ${field('other_subjects', 'Other subjects (optional)')}
+      <div class="sec-label">🕒 ${teacher ? 'Available timing' : 'Feasible timing'}</div>
+      ${chips('preferred_timing', TIMINGS)}
+      <div class="sec-label">⚙️ A few more details</div>
+      ${field('area', 'Area / city (optional)')}
+      ${field('email', 'Email (optional)', { type: 'email', ac: 'email' })}
+      ${teacher ? field('bio', 'Short introduction (optional)', { textarea: true }) : ''}
+      ${field('password', 'Password (min 8 characters)', { password: true, required: true, ac: 'new-password', min: 8 })}
+      ${teacher ? html`<details><summary class="small" style="cursor:pointer;color:var(--primary)">I have an academy teacher code</summary>
+        <div style="margin-top:10px">${field('teacher_code', 'Academy teacher code')}</div></details>` : ''}
+      <p class="small muted" style="margin:0">${teacher ? 'Teacher accounts are checked by the academy admin before first sign-in.' : 'You go straight to your panel. Then choose your class — the academy approves it and assigns your teachers.'}</p>
+    </div>
+    <div class="form-err"></div>
+    <button class="btn block" type="submit">${teacher ? 'Send teacher request' : 'Create account'}</button>
+  </form>`;
+}
+
+let tab = 'signin', teacher = false;
+function render() {
+  $$('[data-tab]').forEach((b) => { b.classList.toggle('on', b.dataset.tab === tab); b.setAttribute('aria-selected', b.dataset.tab === tab); });
+  mount($('#authbody'), tab === 'signin' ? signinForm() : signupForm(teacher));
+  wire();
+}
+$$('[data-tab]').forEach((b) => b.addEventListener('click', () => { tab = b.dataset.tab; render(); }));
+
+function busy(btn, on, label) { btn.disabled = on; btn.innerHTML = on ? '<span class="spin"></span>' : label; }
+
+function wire() {
+  const box = $('#authbody');
+  $$('[data-eye]', box).forEach((b) => b.addEventListener('click', () => {
+    const i = b.previousElementSibling; i.type = i.type === 'password' ? 'text' : 'password';
+  }));
+  $$('[data-goto]', box).forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); tab = a.dataset.goto; render(); }));
+  $$('[data-role]', box).forEach((b) => b.addEventListener('click', () => { teacher = b.dataset.role === 'teacher'; render(); }));
+  $$('[data-chips]', box).forEach((g) => g.addEventListener('click', (e) => {
+    const c = e.target.closest('.chip'); if (!c) return;
+    if (g.dataset.single) $$('.chip', g).forEach((x) => { if (x !== c) { x.classList.remove('on'); x.setAttribute('aria-pressed', 'false'); } });
+    c.classList.toggle('on'); c.setAttribute('aria-pressed', c.classList.contains('on'));
+  }));
+  $$('[data-same]', box).forEach((b) => b.addEventListener('click', () => {
+    const f = b.closest('form'); f.whatsapp.value = f[b.dataset.same].value;
+  }));
+
+  const si = $('#signin', box);
+  si?.addEventListener('submit', async (e) => {
+    e.preventDefault(); clearFormErrors(si); $('.form-err', si).innerHTML = '';
+    const btn = $('button[type=submit]', si), label = btn.innerHTML;
+    if (!si.identifier.value.trim() || !si.password.value) {
+      showFormError(si, { message: 'Enter your mobile number (or email / roll no.) and password.' }); return;
+    }
+    busy(btn, true);
+    try { await signIn(si.identifier.value, si.password.value); location.href = next; }
+    catch (err) { showFormError(si, err); busy(btn, false, label); }
+  });
+
+  const su = $('#signup', box);
+  su?.addEventListener('submit', async (e) => {
+    e.preventDefault(); clearFormErrors(su); $('.form-err', su).innerHTML = '';
+    const pick = (n) => $$(`[data-chips="${n}"] .chip.on`, su).map((c) => c.dataset.v);
+    const subjects = [...pick('subjects'), ...String(su.other_subjects.value).split(',').map((x) => x.trim()).filter(Boolean)];
+    const body = { role: teacher ? 'teacher' : 'student', subjects: [...new Set(subjects)].join(', '), preferred_timing: pick('preferred_timing').join(', ') };
+    for (const el of su.elements) {
+      if (!el.name || el.name === 'other_subjects') continue;
+      const v = el.name === 'password' ? el.value : el.value.trim();
+      if (v) body[el.name] = v;
+    }
+    if (!teacher) { const c = pick('class_level')[0]; if (c) body.class_level = c; }
+    const btn = $('button[type=submit]', su), label = btn.innerHTML;
+    busy(btn, true);
+    try {
+      const r = await api('POST', '/auth/register', body);
+      if (r.pending) {
+        mount($('#authbody'), html`<div class="stack" style="text-align:center">
+          <div style="font-size:3.4rem" class="fade-up">⏳</div><h2>Request sent</h2>
+          <p>${r.message}</p><p class="small muted">Try signing in later with your mobile number and password.</p>
+          <button class="btn block" id="toSignin">Back to sign in</button></div>`);
+        $('#toSignin').addEventListener('click', () => { tab = 'signin'; render(); });
+      } else {
+        session.save(r); location.href = '/app/home';
+      }
+    } catch (err) {
+      showFormError(su, err); busy(btn, false, label);
+      su.querySelector('.ferr')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  });
+}
+
+if (params.get('tab') === 'signup') tab = 'signup';
+render();

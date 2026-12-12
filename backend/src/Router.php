@@ -1,0 +1,44 @@
+<?php
+declare(strict_types=1);
+
+namespace LFA;
+
+final class Router
+{
+    /** @var array<int, array{string, string, callable, ?string}> */
+    private array $routes = [];
+
+    /** $auth: null = public, 'any' = signed in, 'teacher' | 'student' = role required */
+    public function add(string $method, string $pattern, callable $handler, ?string $auth = 'any'): void
+    {
+        $regex = '#^' . preg_replace('#\{(\w+)\}#', '(?P<$1>[^/]+)', $pattern) . '$#';
+        $this->routes[] = [$method, $regex, $handler, $auth];
+    }
+
+    public function get(string $p, callable $h, ?string $a = 'any'): void { $this->add('GET', $p, $h, $a); }
+    public function post(string $p, callable $h, ?string $a = 'any'): void { $this->add('POST', $p, $h, $a); }
+    public function put(string $p, callable $h, ?string $a = 'any'): void { $this->add('PUT', $p, $h, $a); }
+    public function patch(string $p, callable $h, ?string $a = 'any'): void { $this->add('PATCH', $p, $h, $a); }
+    public function delete(string $p, callable $h, ?string $a = 'any'): void { $this->add('DELETE', $p, $h, $a); }
+
+    public function dispatch(Request $req): void
+    {
+        $methodMismatch = false;
+        $method = $req->method === 'HEAD' ? 'GET' : $req->method;
+        foreach ($this->routes as [$m, $regex, $handler, $auth]) {
+            if (!preg_match($regex, $req->path, $match)) continue;
+            if ($m !== $method) { $methodMismatch = true; continue; }
+            $req->params = array_filter($match, 'is_string', ARRAY_FILTER_USE_KEY);
+            if ($auth !== null) {
+                $req->user = Auth::authenticate($req);
+                Auth::require($req, $auth === 'any' ? null : $auth);
+            }
+            $result = $handler($req);
+            if ($result !== null) Response::json($result, $method === 'POST' ? 201 : 200);
+            elseif (!Response::$sent && !headers_sent()) http_response_code(204);
+            return;
+        }
+        if ($methodMismatch) throw new HttpError(405, 'method_not_allowed', 'Method not allowed.');
+        throw HttpError::notFound('Endpoint');
+    }
+}

@@ -1,0 +1,11 @@
+# Web app: every /app/... link is a real URL served by the single-page app.
+RewriteEngine On
+RewriteBase /app/
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule . /app/index.html [L]
+<IfModule mod_headers.c>
+  <FilesMatch "index\.html$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+</IfModule>

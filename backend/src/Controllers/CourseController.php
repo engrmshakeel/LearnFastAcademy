@@ -1,0 +1,348 @@
+<?php
+declare(strict_types=1);
+
+namespace LFA\Controllers;
+
+use LFA\{Auth, Db, HttpError, RateLimiter, Request, Settings, V};
+
+/**
+ * v1.4 paid courses.
+ *
+ * A course is a batch with is_course = 1, so teachers upload videos, books, notes and tests to it with the normal
+ * tools. Students see published courses in a catalog, ask to enrol with their payment details (JazzCash / Easypaisa /
+ * bank transfer reference) and the admin or a co-admin approves. Approval adds the student to the batch with
+ * batch_students.access_until; Auth::batchIds() ignores memberships past that time, so every existing access check
+ * (videos, PDFs, tests, notices, live classes) locks the content again when access ends.
+ */
+final class CourseController
+{
+    private const METHODS = ['jazzcash', 'easypaisa', 'bank', 'cash', 'other'];
+    private const COURSE_RULES = [
+        'name' => 'required|min:2|max:120', 'grade' => 'max:40', 'description' => 'max:5000', 'price' => 'num',
+        'access_days' => 'int', 'is_published' => 'bool', 'is_archived' => 'bool',
+    ];
+
+    // ------------------------------------------------------------------ catalog
+    /** GET /courses — students: published courses; teachers and admins: every course. */
+    public static function index(Request $r): array
+    {
+        self::assertEnabled($r);
+        self::expireDue();
+        $teacher = $r->user['role'] === 'teacher';
+        $where = $teacher ? 'b.is_course = 1' : 'b.is_course = 1 AND b.is_published = 1 AND b.is_archived = 0';
+        $rows = Db::all(self::SELECT . " WHERE $where ORDER BY b.is_archived, b.is_published DESC, b.name", [$r->user['id']]);
+        $out = array_map(static fn ($c) => self::map($c, $r->user), $rows);
+        if (!$teacher) {
+            // A student keeps seeing a course they paid for even if it was unpublished later.
+            $mine = array_filter(array_map(static fn ($c) => self::map($c, $r->user), Db::all(
+                self::SELECT . " WHERE b.is_course = 1 AND (b.is_published = 0 OR b.is_archived = 1)
+                  AND EXISTS (SELECT 1 FROM course_enrollments e WHERE e.batch_id = b.id AND e.student_id = ? AND e.status = 'active')",
+                [$r->user['id'], $r->user['id']],
+            )));
+            $out = array_merge($out, $mine);
+        }
+        return $out;
+    }
+
+    /** GET /courses/{id} — course page: details, lesson outline (titles only), payment details, my enrolment. */
+    public static function show(Request $r): array
+    {
+        self::assertEnabled($r);
+        self::expireDue();
+        $c = self::course($r->int('id'), $r->user);
+        $out = self::map($c, $r->user);
+        $id = (int) $c['id'];
+        $subjects = Db::all('SELECT id, name FROM subjects WHERE batch_id = ? ORDER BY seq, name', [$id]);
+        $out['outline'] = array_map(static function ($s) {
+            $chapters = Db::all('SELECT id, title FROM chapters WHERE subject_id = ? ORDER BY seq, id', [$s['id']]);
+            return ['id' => (int) $s['id'], 'name' => $s['name'], 'chapters' => array_map(static fn ($ch) => [
+                'id' => (int) $ch['id'], 'title' => $ch['title'],
+                'videos' => array_column(Db::all('SELECT title FROM videos WHERE chapter_id = ? ORDER BY seq, id', [$ch['id']]), 'title'),
+                'materials' => array_column(Db::all('SELECT title FROM materials WHERE chapter_id = ? ORDER BY seq, id', [$ch['id']]), 'title'),
+            ], $chapters)];
+        }, $subjects);
+        $out['payment_instructions'] = Settings::text('course_payment_instructions') ?: null;
+        $out['my_request'] = $r->user['role'] === 'student' ? self::mapEnrollment(Db::one(
+            "SELECT e.*, NULL AS student_name, NULL AS course_name FROM course_enrollments e
+             WHERE e.batch_id = ? AND e.student_id = ? ORDER BY e.id DESC LIMIT 1", [$id, $r->user['id']])) : null;
+        return $out;
+    }
+
+    // ------------------------------------------------------------------ admin: manage courses
+    /** POST /courses (admin) */
+    public static function create(Request $r): array
+    {
+        $d = self::validCourse(V::check($r->body(), self::COURSE_RULES));
+        $id = Db::insert('batches', $d + ['is_course' => 1, 'created_by' => $r->user['id']]);
+        $r->params['id'] = (string) $id;
+        return self::show($r);
+    }
+
+    /** PATCH /courses/{id} (admin) */
+    public static function update(Request $r): array
+    {
+        $id = $r->int('id');
+        self::course($id, $r->user);
+        $rules = self::COURSE_RULES;
+        $rules['name'] = 'min:2|max:120';
+        $d = self::validCourse(V::check($r->body(), $rules));
+        if ($d) Db::update('batches', $id, $d);
+        return self::show($r);
+    }
+
+    /** DELETE /courses/{id} (admin) — only while nobody has enrolled; otherwise archive it. */
+    public static function delete(Request $r): ?array
+    {
+        $id = $r->int('id');
+        self::course($id, $r->user);
+        if (Db::value('SELECT COUNT(*) FROM course_enrollments WHERE batch_id = ?', [$id])) {
+            throw new HttpError(409, 'has_enrollments', 'Students have enrolled in this course. Archive it instead, so their records stay.');
+        }
+        Db::exec('DELETE FROM batches WHERE id = ? AND is_course = 1', [$id]);
+        return null;
+    }
+
+    // ------------------------------------------------------------------ student: enrol
+    /** POST /courses/{id}/enroll {method, txn_ref, amount?, note?} */
+    public static function enroll(Request $r): array
+    {
+        self::assertEnabled($r);
+        if ($r->user['role'] !== 'student') throw HttpError::forbidden('Only students enrol in courses.');
+        $c = self::course($r->int('id'), $r->user);
+        if (!(int) $c['is_published'] || (int) $c['is_archived']) throw HttpError::forbidden('This course is not open for enrolment.');
+        RateLimiter::hit('enrol:' . $r->user['id'], 10, 3600);
+        $id = (int) $c['id'];
+        $sid = (int) $r->user['id'];
+        $until = Db::one('SELECT access_until FROM batch_students WHERE batch_id = ? AND student_id = ?
+                          AND (access_until IS NULL OR access_until > NOW())', [$id, $sid]);
+        if ($until && ($until['access_until'] === null || strtotime($until['access_until']) > time() + 7 * 86400)) {
+            throw new HttpError(409, 'already_enrolled', 'You are already enrolled in this course.');
+        }
+        $price = (float) ($c['price'] ?? 0);
+        if ($price <= 0) { // free course: unlock straight away
+            $eid = Db::insert('course_enrollments', ['batch_id' => $id, 'student_id' => $sid, 'amount' => 0, 'method' => 'free']);
+            self::activate($eid, null, null);
+            return self::show($r);
+        }
+        $d = V::check($r->body(), ['method' => 'required|in:' . implode(',', self::METHODS), 'txn_ref' => 'max:80', 'amount' => 'num', 'note' => 'max:500']);
+        if ($d['method'] !== 'cash' && empty($d['txn_ref'])) {
+            throw HttpError::validation(['txn_ref' => 'Enter the transaction ID / reference from your payment message.']);
+        }
+        $d['amount'] ??= $price;
+        $pending = Db::value("SELECT id FROM course_enrollments WHERE batch_id = ? AND student_id = ? AND status = 'pending'", [$id, $sid]);
+        if ($pending) {
+            Db::update('course_enrollments', (int) $pending, $d + ['requested_at' => date('Y-m-d H:i:s')]);
+        } else {
+            Db::insert('course_enrollments', $d + ['batch_id' => $id, 'student_id' => $sid]);
+        }
+        return self::show($r);
+    }
+
+    /** DELETE /courses/{id}/enroll — student withdraws a request that is still waiting. */
+    public static function cancelRequest(Request $r): array
+    {
+        Db::exec("UPDATE course_enrollments SET status = 'cancelled', decided_at = NOW() WHERE batch_id = ? AND student_id = ? AND status = 'pending'",
+            [$r->int('id'), $r->user['id']]);
+        return self::show($r);
+    }
+
+    // ------------------------------------------------------------------ admin: enrolments
+    /** GET /admin/enrollments?status=&course_id=&q= */
+    public static function enrollments(Request $r): array
+    {
+        self::expireDue();
+        $where = ['1 = 1'];
+        $args = [];
+        $status = (string) ($r->query['status'] ?? '');
+        if ($status !== '') {
+            if (!in_array($status, ['pending', 'active', 'rejected', 'expired', 'cancelled'], true)) throw HttpError::validation(['status' => 'Invalid value.']);
+            $where[] = 'e.status = ?'; $args[] = $status;
+        }
+        if (($cid = $r->queryInt('course_id')) !== null) { $where[] = 'e.batch_id = ?'; $args[] = $cid; }
+        $kind = (string) ($r->query['kind'] ?? '');
+        if ($kind === 'class') $where[] = 'b.is_course = 0';
+        if ($kind === 'course') $where[] = 'b.is_course = 1';
+        $q = trim((string) ($r->query['q'] ?? ''));
+        if ($q !== '') {
+            $where[] = '(u.name LIKE ? OR u.phone LIKE ? OR u.roll_no LIKE ? OR e.txn_ref LIKE ?)';
+            array_push($args, "%$q%", "%$q%", "%$q%", "%$q%");
+        }
+        $rows = Db::all(
+            'SELECT e.*, u.name AS student_name, u.roll_no, u.phone AS student_phone, u.whatsapp AS student_whatsapp, b.name AS course_name, b.is_course
+             FROM course_enrollments e JOIN users u ON u.id = e.student_id JOIN batches b ON b.id = e.batch_id
+             WHERE ' . implode(' AND ', $where) . " ORDER BY (e.status = 'pending') DESC, e.id DESC LIMIT 300", $args);
+        return array_map([self::class, 'mapEnrollment'], $rows);
+    }
+
+    /**
+     * POST /admin/enrollments/{id}/approve {days?, admin_note?, teachers?} — days overrides the course's access length.
+     * For a class, teachers = [{subject_id, teacher_id}] sets who teaches each subject to this student
+     * (subjects left out keep the subject's default teacher).
+     */
+    public static function approve(Request $r): array
+    {
+        $e = self::enrollment($r->int('id'));
+        if (!in_array($e['status'], ['pending', 'rejected', 'expired', 'cancelled'], true)) {
+            throw new HttpError(409, 'already_active', 'This enrolment is already active.');
+        }
+        $d = V::check($r->body(), ['days' => 'int', 'admin_note' => 'max:500', 'teachers' => 'array']);
+        if (isset($d['days']) && ($d['days'] < 1 || $d['days'] > 3650)) throw HttpError::validation(['days' => 'Enter 1 to 3650 days.']);
+        $teachers = ClassController::validTeachers((int) $e['batch_id'], $d['teachers'] ?? []);
+        Db::tx(static function () use ($e, $d, $r, $teachers) {
+            self::activate((int) $e['id'], $d['days'] ?? null, (int) $r->user['id'], $d['admin_note'] ?? null);
+            ClassController::assignTeachers((int) $e['batch_id'], (int) $e['student_id'], $teachers, (int) $r->user['id']);
+        });
+        return self::mapEnrollment(self::enrollment((int) $e['id']));
+    }
+
+    /** POST /admin/enrollments/{id}/reject {admin_note?} */
+    public static function reject(Request $r): array
+    {
+        $e = self::enrollment($r->int('id'));
+        if ($e['status'] !== 'pending') throw new HttpError(409, 'not_pending', 'Only waiting requests can be rejected. Use Remove access for active students.');
+        $d = V::check($r->body(), ['admin_note' => 'max:500']);
+        Db::update('course_enrollments', (int) $e['id'], ['status' => 'rejected', 'decided_at' => date('Y-m-d H:i:s'),
+            'decided_by' => $r->user['id'], 'admin_note' => $d['admin_note'] ?? null]);
+        return self::mapEnrollment(self::enrollment((int) $e['id']));
+    }
+
+    /** POST /admin/enrollments/{id}/revoke — removes the student's access now. */
+    public static function revoke(Request $r): array
+    {
+        $e = self::enrollment($r->int('id'));
+        Db::tx(static function () use ($e, $r) {
+            Db::exec("UPDATE course_enrollments SET status = 'cancelled', decided_at = NOW(), decided_by = ?
+                      WHERE batch_id = ? AND student_id = ? AND status IN ('active', 'pending')", [$r->user['id'], $e['batch_id'], $e['student_id']]);
+            Db::exec('DELETE FROM batch_students WHERE batch_id = ? AND student_id = ?', [$e['batch_id'], $e['student_id']]);
+        });
+        return self::mapEnrollment(self::enrollment((int) $e['id']));
+    }
+
+    /** POST /courses/{id}/students {student_id, days?} — admin enrols a student who paid in person. */
+    public static function addStudent(Request $r): array
+    {
+        $c = self::course($r->int('id'), $r->user);
+        $d = V::check($r->body(), ['student_id' => 'required|int', 'days' => 'int', 'amount' => 'num', 'note' => 'max:500']);
+        if (!Db::value("SELECT 1 FROM users WHERE id = ? AND role = 'student'", [$d['student_id']])) throw HttpError::notFound('Student');
+        if (isset($d['days']) && ($d['days'] < 1 || $d['days'] > 3650)) throw HttpError::validation(['days' => 'Enter 1 to 3650 days.']);
+        Db::exec("UPDATE course_enrollments SET status = 'cancelled', decided_at = NOW() WHERE batch_id = ? AND student_id = ? AND status = 'pending'",
+            [$c['id'], $d['student_id']]);
+        $eid = Db::insert('course_enrollments', ['batch_id' => $c['id'], 'student_id' => $d['student_id'],
+            'amount' => $d['amount'] ?? $c['price'], 'method' => 'admin', 'note' => $d['note'] ?? null]);
+        self::activate($eid, $d['days'] ?? null, (int) $r->user['id']);
+        return self::mapEnrollment(self::enrollment($eid));
+    }
+
+    // ------------------------------------------------------------------ helpers
+    /** Marks finished enrolments as expired and drops memberships whose access has ended (also run by cron). */
+    public static function expireDue(): void
+    {
+        try {
+            Db::exec("UPDATE course_enrollments SET status = 'expired' WHERE status = 'active' AND expires_at IS NOT NULL AND expires_at <= NOW()");
+            Db::exec('DELETE FROM batch_students WHERE access_until IS NOT NULL AND access_until <= NOW()');
+        } catch (\PDOException) {
+            // Not migrated yet.
+        }
+    }
+
+    /** Unlocks the course: renewals add the time on top of access that has not ended yet. */
+    public static function activate(int $enrollmentId, ?int $days, ?int $by, ?string $note = null): void
+    {
+        Db::tx(static function () use ($enrollmentId, $days, $by, $note) {
+            $e = self::enrollment($enrollmentId);
+            $days ??= ($d = Db::value('SELECT access_days FROM batches WHERE id = ?', [$e['batch_id']])) ? (int) $d : null;
+            $current = Db::one('SELECT access_until FROM batch_students WHERE batch_id = ? AND student_id = ?', [$e['batch_id'], $e['student_id']]);
+            $start = time();
+            if ($current && $current['access_until'] !== null && strtotime($current['access_until']) > $start) $start = strtotime($current['access_until']);
+            $until = $days ? date('Y-m-d H:i:s', $start + $days * 86400) : null;
+            if ($current && $current['access_until'] === null) $until = null; // already a permanent member: keep it so
+            Db::exec("UPDATE course_enrollments SET status = 'expired' WHERE batch_id = ? AND student_id = ? AND status = 'active' AND id <> ?",
+                [$e['batch_id'], $e['student_id'], $enrollmentId]);
+            Db::update('course_enrollments', $enrollmentId, ['status' => 'active', 'decided_at' => date('Y-m-d H:i:s'), 'decided_by' => $by,
+                'starts_at' => date('Y-m-d H:i:s'), 'expires_at' => $until] + ($note !== null ? ['admin_note' => $note] : []));
+            Db::exec('INSERT INTO batch_students (batch_id, student_id, joined_at, access_until) VALUES (?, ?, CURDATE(), ?)
+                      ON DUPLICATE KEY UPDATE access_until = VALUES(access_until)', [$e['batch_id'], $e['student_id'], $until]);
+        });
+    }
+
+    private static function assertEnabled(Request $r): void
+    {
+        if ($r->user['role'] === 'student' && !Settings::on('courses_enabled')) {
+            throw new HttpError(403, 'feature_off', 'Courses are not available right now.');
+        }
+    }
+
+    private static function validCourse(array $d): array
+    {
+        if (isset($d['price']) && ($d['price'] < 0 || $d['price'] > 10000000)) throw HttpError::validation(['price' => 'Enter a price of 0 or more (0 = free).']);
+        if (array_key_exists('access_days', $d) && $d['access_days'] !== null && ($d['access_days'] < 1 || $d['access_days'] > 3650)) {
+            throw HttpError::validation(['access_days' => 'Enter 1 to 3650 days, or leave empty for lifetime access.']);
+        }
+        if (($d['is_archived'] ?? 0) === 1) $d['is_published'] = 0;
+        return $d;
+    }
+
+    private const SELECT = "SELECT b.*, u.name AS teacher_name,
+          (SELECT COUNT(*) FROM videos v WHERE v.batch_id = b.id) AS video_count,
+          (SELECT COUNT(*) FROM materials m WHERE m.batch_id = b.id) AS material_count,
+          (SELECT COUNT(*) FROM tests t WHERE t.batch_id = b.id AND t.is_published = 1) AS test_count,
+          (SELECT COUNT(*) FROM chapters c JOIN subjects s ON s.id = c.subject_id WHERE s.batch_id = b.id) AS chapter_count,
+          (SELECT COUNT(*) FROM batch_students bs WHERE bs.batch_id = b.id AND (bs.access_until IS NULL OR bs.access_until > NOW())) AS student_count,
+          (SELECT COUNT(*) FROM course_enrollments pe WHERE pe.batch_id = b.id AND pe.status = 'pending') AS pending_count,
+          (SELECT CONCAT(e.id, '|', e.status, '|', COALESCE(e.expires_at, '')) FROM course_enrollments e
+            WHERE e.batch_id = b.id AND e.student_id = ? ORDER BY e.id DESC LIMIT 1) AS my_latest
+        FROM batches b JOIN users u ON u.id = b.created_by";
+
+    private static function course(int $id, array $user): array
+    {
+        $c = Db::one(self::SELECT . ' WHERE b.id = ? AND b.is_course = 1', [$user['id'], $id]) ?? throw HttpError::notFound('Course');
+        if ($user['role'] === 'student' && (!(int) $c['is_published'] || (int) $c['is_archived'])
+            && !Db::value("SELECT 1 FROM course_enrollments WHERE batch_id = ? AND student_id = ? AND status = 'active'", [$id, $user['id']])) {
+            throw HttpError::notFound('Course');
+        }
+        return $c;
+    }
+
+    public static function enrollment(int $id): array
+    {
+        return Db::one('SELECT e.*, u.name AS student_name, u.roll_no, u.phone AS student_phone, u.whatsapp AS student_whatsapp, b.name AS course_name, b.is_course
+                        FROM course_enrollments e JOIN users u ON u.id = e.student_id JOIN batches b ON b.id = e.batch_id WHERE e.id = ?', [$id])
+            ?? throw HttpError::notFound('Enrolment');
+    }
+
+    private static function map(array $c, array $user): array
+    {
+        $teacher = $user['role'] === 'teacher';
+        [$eid, $status, $expires] = $c['my_latest'] ? array_pad(explode('|', $c['my_latest'], 3), 3, '') : [null, 'none', ''];
+        $hasAccess = in_array((int) $c['id'], Auth::batchIds($user), true);
+        if (!$teacher && $status === 'active' && !$hasAccess) $status = 'expired';
+        return [
+            'id' => (int) $c['id'], 'name' => $c['name'], 'grade' => $c['grade'], 'description' => $c['description'],
+            'price' => $c['price'] !== null ? (float) $c['price'] : 0.0,
+            'access_days' => $c['access_days'] !== null ? (int) $c['access_days'] : null,
+            'is_published' => (bool) $c['is_published'], 'is_archived' => (bool) $c['is_archived'],
+            'teacher_name' => $c['teacher_name'],
+            'video_count' => (int) $c['video_count'], 'material_count' => (int) $c['material_count'],
+            'test_count' => (int) $c['test_count'], 'chapter_count' => (int) $c['chapter_count'],
+            'student_count' => $teacher ? (int) $c['student_count'] : null,
+            'pending_count' => !empty($user['is_admin']) ? (int) $c['pending_count'] : null,
+            'my_status' => $teacher ? null : $status,
+            'my_expires_at' => !$teacher && $status === 'active' && $expires !== '' ? $expires : null,
+            'has_access' => $teacher || $hasAccess,
+        ];
+    }
+
+    public static function mapEnrollment(?array $e): ?array
+    {
+        if (!$e) return null;
+        return [
+            'id' => (int) $e['id'], 'course_id' => (int) $e['batch_id'], 'course_name' => $e['course_name'] ?? null,
+            'kind' => isset($e['is_course']) && !(int) $e['is_course'] ? 'class' : 'course',
+            'student_id' => (int) $e['student_id'], 'student_name' => $e['student_name'] ?? null, 'roll_no' => $e['roll_no'] ?? null,
+            'student_phone' => $e['student_phone'] ?? null, 'student_whatsapp' => $e['student_whatsapp'] ?? null,
+            'status' => $e['status'], 'amount' => $e['amount'] !== null ? (float) $e['amount'] : null, 'method' => $e['method'],
+            'txn_ref' => $e['txn_ref'], 'note' => $e['note'], 'admin_note' => $e['admin_note'],
+            'requested_at' => $e['requested_at'], 'decided_at' => $e['decided_at'], 'expires_at' => $e['expires_at'],
+        ];
+    }
+}

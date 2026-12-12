@@ -1,0 +1,244 @@
+// Learn Fast Academy web app: shell, router (real URLs under /app/…), session and batch state.
+import { html, raw, mount, $, $$, get, session, signOut, setSignedOutHandler, toast, logo, APP, applyTheme } from './core.js?v=14';
+
+// ------------------------------------------------------------------ routes
+// [pattern, module, export]. :name matches one path segment.
+const ROUTES = [
+  ['/home', 'home', 'home'],
+  ['/library', 'library', 'library'],
+  ['/library/books/new', 'library', 'materialEditor'],
+  ['/library/books/:id', 'library', 'materialViewer'],
+  ['/library/books/:id/edit', 'library', 'materialEditor'],
+  ['/library/videos/new', 'library', 'videoEditor'],
+  ['/library/videos/:id', 'library', 'videoPlayer'],
+  ['/library/videos/:id/edit', 'library', 'videoEditor'],
+  ['/content', 'content', 'content'],
+  ['/chapters/:id', 'content', 'chapter'],
+  ['/doubts/:id', 'content', 'doubt'],
+  ['/tasks', 'tasks', 'tasks'],
+  ['/assignments/new', 'tasks', 'assignmentEditor'],
+  ['/assignments/:id', 'tasks', 'assignment'],
+  ['/assignments/:id/edit', 'tasks', 'assignmentEditor'],
+  ['/assignments/:id/submissions', 'tasks', 'submissions'],
+  ['/submissions/:id', 'tasks', 'submission'],
+  ['/tests/new', 'tests', 'testEditor'],
+  ['/tests/:id', 'tests', 'test'],
+  ['/tests/:id/edit', 'tests', 'testEditor'],
+  ['/tests/:id/take', 'tests', 'exam'],
+  ['/tests/:id/results', 'tests', 'results'],
+  ['/attempts/:id', 'tests', 'attempt'],
+  ['/progress', 'progress', 'progress'],
+  ['/progress/:id', 'progress', 'progress'],
+  ['/leaderboard', 'progress', 'leaderboard'],
+  ['/insights', 'progress', 'insights'],
+  ['/students', 'people', 'students'],
+  ['/batches', 'people', 'batches'],
+  ['/batches/:id', 'people', 'batch'],
+  ['/attendance', 'people', 'attendance'],
+  ['/attendance/:id', 'people', 'attendanceSheet'],
+  ['/fees', 'people', 'fees'],
+  ['/notices', 'notices', 'notices'],
+  ['/discussion', 'discussion', 'discussion'],
+  ['/live', 'live', 'live'],
+  ['/live/:id', 'live', 'liveClass'],
+  ['/classes', 'classes', 'classes'],
+  ['/classes/:id', 'classes', 'klass'],
+  ['/courses', 'courses', 'courses'],
+  ['/courses/:id', 'courses', 'course'],
+  ['/admin', 'admin', 'admin'],
+  ['/admin/users/:id', 'admin', 'adminUser'],
+  ['/approvals', 'admin', 'approvals'],
+  ['/settings', 'settings', 'settings'],
+  ['/whats-new', 'settings', 'whatsNew'],
+  ['/about', 'settings', 'about'],
+];
+const PUBLIC = new Set(['/whats-new', '/about']);
+
+function match(path) {
+  for (const [pat, mod, fn] of ROUTES) {
+    const a = pat.split('/'), b = path.split('/');
+    if (a.length !== b.length) continue;
+    const params = {};
+    if (a.every((seg, i) => seg.startsWith(':') ? (params[seg.slice(1)] = decodeURIComponent(b[i]), /^\d+$/.test(b[i])) : seg === b[i])) {
+      return { pat, mod, fn, params };
+    }
+  }
+  return null;
+}
+
+// ------------------------------------------------------------------ state
+export const state = { user: session.user(), batches: [], batchId: Number(localStorage.getItem('lfa.batch')) || null };
+export const isTeacher = () => state.user && state.user.role !== 'student';
+export const isAdmin = () => !!(state.user && (state.user.is_admin || state.user.role === 'admin'));
+export const batch = () => state.batches.find((b) => b.id === state.batchId) || state.batches.find((b) => !b.is_archived) || state.batches[0] || null;
+export function selectBatch(id) { state.batchId = Number(id); localStorage.setItem('lfa.batch', String(id)); route(); }
+
+export function nav(path, replace = false) {
+  const url = path.startsWith('/') && !path.startsWith(APP) ? APP + path : path;
+  if (replace) history.replaceState(null, '', url); else history.pushState(null, '', url);
+  route();
+}
+
+setSignedOutHandler((msg) => { location.href = '/?msg=' + encodeURIComponent(msg || 'Please sign in again.'); });
+
+// ------------------------------------------------------------------ navigation model
+const tabs = () => {
+  if (!state.user) return [];
+  if (isAdmin()) return [['home', '🏠', 'Home'], ['content', '📚', 'Content'], ['tasks', '📝', 'Tasks'], ['admin', '🛡️', 'Admin'], ['more', '☰', 'More']];
+  if (isTeacher()) return [['home', '🏠', 'Home'], ['content', '📚', 'Content'], ['tasks', '📝', 'Tasks'], ['students', '👥', 'Students'], ['more', '☰', 'More']];
+  return [['home', '🏠', 'Home'], ['library', '📚', 'Library'], ['tasks', '📝', 'Tasks'], ['progress', '📈', 'Progress'], ['more', '☰', 'More']];
+};
+const sideLinks = () => {
+  const t = isTeacher(), s = state.user?.settings || {};
+  const academy = [
+    ['classes', '🏫', t ? 'Classes' : 'Join a class'],
+    (t || s.courses_enabled !== false) && ['courses', '🎓', t ? 'Paid courses' : 'Courses'],
+    (t || s.live_classes_enabled !== false) && ['live', '🎥', 'Live classes'],
+    ['notices', '📣', 'Notices'],
+    (t || s.discussion_enabled !== false) && ['discussion', '💬', 'Discussion room'],
+    ['leaderboard', '🏆', 'Leaderboard'],
+    t ? ['attendance', '📅', 'Attendance'] : ['attendance', '📅', 'My attendance'],
+    t ? ['fees', '💳', 'Fee records'] : ['fees', '💳', 'My fees'],
+    t && ['batches', '🗂️', 'Batches'],
+    isAdmin() && ['students', '👥', 'Students'],
+    t && ['insights', '📊', 'Class insights'],
+    t && ['library', '🎬', 'Books & videos'],
+    !t && ['progress', '📈', 'Improvement'],
+  ].filter(Boolean);
+  return academy;
+};
+const appLinks = [['settings', '⚙️', 'Settings'], ['whats-new', '✨', "What's new"], ['about', 'ℹ️', 'About & credits']];
+
+// ------------------------------------------------------------------ shell
+function shell() {
+  const cur = location.pathname.replace(APP, '').split('/')[1] || 'home';
+  const main = tabs().filter(([k]) => k !== 'more');
+  const link = ([k, ic, label]) => html`<a class="nav-a ${cur === k ? 'on' : ''}" href="${APP}/${k}" data-link><span class="ic">${ic}</span>${label}</a>`;
+  const u = state.user;
+  return html`<div class="shell">
+    <aside class="side" aria-label="Main navigation">
+      <a class="brand" href="${APP}/home" data-link>${logo(true)} Learn Fast Academy</a>
+      ${main.map(link)}
+      <div class="nav-sep">Academy</div>${sideLinks().map(link)}
+      <div class="nav-sep">App</div>${appLinks.map(link)}
+      <a class="nav-a" href="#" data-logout><span class="ic">🚪</span>Log out</a>
+      <div style="flex:1"></div>
+      <div class="li" style="padding:10px 8px"><div class="bub sm royal">${(u?.name || '?').slice(0, 1).toUpperCase()}</div>
+        <div class="grow"><div class="t ellipsis">${u?.name}</div><div class="s">${roleLabel(u)}</div></div></div>
+    </aside>
+    <div class="main">
+      <header class="topbar" id="topbar"></header>
+      <main class="content" id="page" tabindex="-1"></main>
+    </div>
+    <nav class="bottom-nav" aria-label="Main navigation">
+      ${tabs().map(([k, ic, label]) => html`<a href="${APP}/${k === 'more' ? 'more' : k}" data-link class="${cur === k || (k === 'more' && !tabs().some(([x]) => x === cur)) ? 'on' : ''}"><span class="ic">${ic}</span>${label}</a>`)}
+    </nav>
+  </div>`;
+}
+export const roleLabel = (u) => !u ? '' : u.role === 'admin' || u.is_main_admin ? 'Admin' : u.is_admin ? 'Teacher · Co-admin' : u.role === 'teacher' ? 'Teacher' : 'Student';
+export const isMainAdmin = () => !!(state.user && (state.user.is_main_admin || state.user.role === 'admin'));
+
+/** Page header: gradient bar with title, optional back link, batch picker and action buttons (html). */
+export function header({ title, sub = '', back = null, actions = '', batchPicker = false }) {
+  const b = batch();
+  mount($('#topbar'), html`<div class="spread" style="position:relative;z-index:1">
+      <div class="row grow" style="align-items:flex-start">
+        ${back === '/' ? html`<a class="icon-btn back" href="/" aria-label="Back to the home page">←</a>` : back ? html`<a class="icon-btn back" href="${APP}${back}" data-link aria-label="Back">←</a>` : ''}
+        <div class="grow"><h1>${title}</h1>${sub ? html`<div class="sub">${sub}</div>` : ''}</div>
+      </div>
+      <div class="actions">
+        ${batchPicker && state.batches.length ? html`<select class="pill-sel" id="batchSel" aria-label="Batch">
+          ${state.batches.map((x) => html`<option value="${x.id}" ${b && x.id === b.id ? 'selected' : ''}>👥 ${x.name}</option>`)}</select>` : ''}
+        ${actions}
+        <button class="icon-btn" data-sync title="Sync now" aria-label="Sync now">⟳</button>
+      </div></div>`);
+  $('#batchSel')?.addEventListener('change', (e) => selectBatch(e.target.value));
+  document.title = `${title} · Learn Fast Academy`;
+}
+
+// ------------------------------------------------------------------ page helpers shared by modules
+export const loading = (n = 4) => html`${Array.from({ length: n }, () => html`<div class="skel"></div>`)}`;
+export const empty = (ic, title, msg = '', action = '') => html`<div class="empty card"><span class="ic">${ic}</span><h3>${title}</h3>${msg ? html`<p>${msg}</p>` : ''}${action}</div>`;
+export const errorBox = (e, retry = true) => html`<div class="empty card"><span class="ic">⚠️</span><h3>Couldn't load this</h3><p>${e.message}</p>
+  ${retry ? html`<button class="btn" data-retry>Try again</button>` : ''}</div>`;
+export const needBatch = () => isAdmin() ? empty('👥', 'No batch yet', 'Create your first class to start adding students and content.', html`<a class="btn" href="${APP}/batches" data-link>Create a class</a>`)
+  : isTeacher() ? empty('👥', 'No class yet', 'The academy admin has not given you a class or subject yet. Ask them to assign you as a subject teacher.')
+  : empty('🏫', 'Join a class to begin', 'Choose your class and send a request. Your lessons, homework and tests open here as soon as the academy approves it.',
+    html`<a class="btn" href="${APP}/classes" data-link>✋ Choose a class</a>`);
+
+let current = 0;
+export async function route() {
+  const root = $('#root');
+  let path = location.pathname.replace(/\/+$/, '');
+  if (!path.startsWith(APP)) return;
+  path = path.slice(APP.length) || '/home';
+  if (path === '/' || path === '') path = '/home';
+  const signedIn = !!session.get()?.refresh_token;
+  if (!signedIn && !PUBLIC.has(path)) { location.href = '/?next=' + encodeURIComponent(location.pathname + location.search); return; }
+
+  if (path === '/more') { renderMore(); return; }
+  const m = match(path);
+  if (!$('.shell') || !signedIn || $('.shell').dataset.u !== String(state.user?.id) || root.dataset.path?.split('/')[1] !== path.split('/')[1]) {
+    if (signedIn) { mount(root, shell()); $('.shell').dataset.u = String(state.user?.id); }
+    else mount(root, html`<div class="main"><header class="topbar" id="topbar"></header><main class="content" id="page"></main></div>`);
+  }
+  root.dataset.path = path;
+  const el = $('#page');
+  const id = ++current;
+  if (!m) { header({ title: 'Page not found' }); mount(el, empty('🧭', 'Page not found', 'This link does not exist.', html`<a class="btn" href="${APP}/home" data-link>Go home</a>`)); return; }
+  mount(el, loading());
+  try {
+    const mod = await import(`./pages/${m.mod}.js?v=14`);
+    if (id !== current) return;
+    el.className = 'content enter';
+    await mod[m.fn]({ el, params: m.params, query: Object.fromEntries(new URLSearchParams(location.search)), isCurrent: () => id === current });
+  } catch (e) {
+    if (id !== current) return;
+    console.error(e);
+    mount(el, errorBox(e));
+    $('[data-retry]', el)?.addEventListener('click', route);
+  }
+  window.scrollTo({ top: 0 });
+}
+
+function renderMore() {
+  mount($('#root'), shell());
+  $('.shell').dataset.u = String(state.user?.id);
+  $('#root').dataset.path = '/more';
+  header({ title: state.user?.name || 'More', sub: roleLabel(state.user) + (state.user?.phone ? ' · ' + state.user.phone : '') });
+  const item = ([k, ic, label]) => html`<a class="li" href="${APP}/${k}" data-link><span class="bub sm royal">${ic}</span><span class="grow t">${label}</span>›</a>`;
+  mount($('#page'), html`<div class="sec">Academy</div><div class="card flush">${sideLinks().map(item)}</div>
+    <div class="sec">App</div><div class="card flush">${appLinks.map(item)}
+    <a class="li" href="#" data-logout><span class="bub sm rose">🚪</span><span class="grow t">Log out</span></a></div>`);
+}
+
+// ------------------------------------------------------------------ global events
+document.addEventListener('click', async (e) => {
+  const a = e.target.closest('a[data-link]');
+  if (a && !e.metaKey && !e.ctrlKey && !e.shiftKey && a.target !== '_blank') { e.preventDefault(); nav(a.getAttribute('href')); return; }
+  if (e.target.closest('[data-logout]')) {
+    e.preventDefault();
+    await signOut(); localStorage.removeItem('lfa.batch'); location.href = '/?msg=' + encodeURIComponent('You have been logged out.');
+    return;
+  }
+  if (e.target.closest('[data-sync]')) { e.preventDefault(); await loadSession(true); toast('Everything is up to date'); route(); }
+});
+window.addEventListener('popstate', route);
+matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', applyTheme);
+
+export async function loadSession(force = false) {
+  if (!session.get()?.refresh_token) return;
+  try {
+    const [me, batches] = await Promise.all([get('/me'), get('/batches')]);
+    state.user = me; session.setUser(me);
+    state.batches = batches;
+  } catch (e) {
+    if (e.status === 403) { await signOut(); location.href = '/?msg=' + encodeURIComponent(e.message); return; }
+    if (!force) toast(e.message, true);
+  }
+}
+
+(async () => {
+  await loadSession();
+  route();
+})();

@@ -1,0 +1,9 @@
+{
+ "id": 1,
+ "name": "book.pdf",
+ "mime": "application/pdf",
+ "size_bytes": 2045,
+ "sha256": "59abda8cad74eae3a1f3b4c52838b17166f74a20054ae41f137c55287ba00a9d",
+ "purpose": "material",
+ "created_at": "2026-12-11 20:04:11"
+}

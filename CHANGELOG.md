@@ -1,0 +1,104 @@
+# Changelog
+
+## Version 1.4 (versionCode 4)
+
+### New
+- **Open sign-up and class requests** (app and web): a new student goes straight to their panel after sign-up
+  (no sign-in approval any more; students who were waiting are approved by the upgrade). They see every class with
+  its timing, fee, subjects and usual teachers and tap **Request to join**, optionally with fee payment details
+  (JazzCash / Easypaisa / bank reference). The admin or a co-admin approves on the same **Requests** screen as paid
+  courses; the class content stays locked until then.
+- **Per-student subject teachers**: each subject has a usual teacher. When approving a request the admin confirms
+  or changes the teacher of every subject for that student, and can change them later on the student's page.
+- **Teachers see only what is theirs**: a teacher without admin access sees only the classes they created or teach
+  a subject in, and only the students assigned to them (students list, class members, homework, tests, attendance,
+  fees, progress, leaderboard, live-class attendance). Only the admin changes classes they did not create.
+- **Paid courses** (app and web): the admin creates a course with a price and lifetime or limited-days access;
+  teachers add videos, books, notes and tests to it like a batch. Students browse the catalog, pay by JazzCash /
+  Easypaisa / bank and enter the transaction ID; the admin or a co-admin approves in Admin → Enrolments and the lessons
+  unlock at once. Access locks again when it ends; students can renew. Free courses unlock straight away. The admin can
+  also enrol students who paid in person, reject requests with a reason, or remove access.
+- **Live online classes** (app and web): a teacher goes live now or schedules a class for a batch; students get a
+  "Join live class" card on Home. Free Jitsi Meet video rooms open in the Jitsi app or a browser tab. Teachers see
+  who joined and who did not; a notice is posted automatically. Live classes end 60 minutes after their planned end.
+- **Co-admins:** the main admin can switch on extended access for a teacher (account page). Co-admins get the admin
+  panel (approvals, users, access rules, leads) but cannot change the main admin, other co-admins or themselves.
+- **Teacher contacts for students:** a "My teacher" card with WhatsApp, call and email buttons; the admin can switch
+  it off (contacts are then hidden by the server).
+- **Website ad pages for TikTok:** `/find-tutor/` and `/become-tutor/` short forms. Requests are saved as leads with
+  UTM/ttclid source; TikTok Pixel ID is set in Admin → Access (nothing is sent until it is set; no personal data).
+- **Ad leads** list (web and app): filters, search, WhatsApp / call, status and notes, delete, CSV export (web).
+- New access rules: teacher contacts visible, live classes, website tutor forms.
+
+### Improved
+- Admin summary shows co-admins, new ad leads and classes live now. Landing page links to the new pages.
+
+## Web app (learnfastacademy.site)
+- New landing page at https://learnfastacademy.site/ in the app's colours, with sign in / create account (student or
+  teacher, same fields as the app) in one hero section.
+- After sign-in the browser opens the web app under `/app/…` with real links for every screen, e.g. `/app/home`,
+  `/app/library/books/12`, `/app/tests/5/take`, `/app/discussion`, `/app/admin?tab=access`. Links can be bookmarked,
+  shared and reloaded; Back/Forward work.
+- Every app feature: home, library (PDF viewer, video player with resume), content and doubts, homework and
+  submissions, MCQ tests (timer, autosave, results, CSV import/export), progress, leaderboard, insights, students,
+  batches, attendance, fees, notices, discussion room, approvals, admin panel, settings, change log, About & credits.
+- Plain HTML/CSS/JavaScript (no build step) in `backend/public_html/index.html`, `app/`, `assets/`; it talks to the
+  same `/api`. `app/.htaccess` sends every `/app/…` URL to `app/index.html`.
+
+## Version 1.3 (versionCode 3)
+
+### New
+- **Admin panel** (bottom tab for the admin account): summary (students, teachers, waiting sign-ups), Approvals,
+  Users (search, filter, open an account: approve / reject, activate / deactivate, reset password, change role) and
+  Access rules.
+- **Access rules (on/off):** student sign-up, teacher sign-up, approve teachers first (default on), approve students
+  first (default off), students can use the app (pause all students), discussion room, students can post.
+- **Teacher approval:** teacher sign-ups wait for the admin; teachers can approve student sign-ups
+  (More → Sign-up requests) when student approval is on.
+- **All access:** the admin has every teacher feature plus the admin panel. Admin sign-in: mobile number 03184097608.
+- **Students discussion room** per batch (Home card, teacher quick action, More): replies, copy, teachers pin and
+  remove messages, new messages every 8 seconds.
+- **Comprehensive, short sign-up**: Student/Teacher switch. Students: name, student mobile, WhatsApp ("same as"
+  chips), class, parent name and phone/WhatsApp, subjects to study, feasible timing, area, email, password.
+  Teachers: name, mobile, WhatsApp, qualification, experience, subjects taught, available timing, area, email,
+  short introduction, password (optional academy code).
+- **Change log** screen (More → What's new, and About & credits) and a one-time "What's new" after updating.
+
+### Improved
+- About & credits lists the WhatsApp number 0300-4097608 (open in WhatsApp or copy).
+- Paused, rejected or not-yet-approved accounts get a clear message and are signed out.
+
+### Backend
+- New tables `user_profiles`, `app_settings`, `discussion_messages`; `users.role` gains `admin`;
+  `users.whatsapp`, `users.approval_status`. Migration: `cron/migrate_v13.php` (CLI only, safe to run twice).
+- New endpoints: `/admin/*`, `/approvals*`, `/discussions*`. `/auth/register` returns `{pending, message}` when
+  approval is needed. `/me` includes `profile`, `settings` and `is_admin`.
+
+## Version 1.2 (versionCode 2)
+
+### Removed
+- WhatsApp verification and SMS/phone OTP sign-in (app screens, API endpoints `/auth/otp/request` and
+  `/auth/otp/verify`, `OtpSender.php`, the `whatsapp`/`otp_driver` config and the `otp_codes` table for new installs).
+  Sign-in is by email, phone number or roll number plus password.
+
+### New
+- Redesigned interface: brand gradient headers, gradient stat cards with counting numbers, colourful icon bubbles,
+  card-based sections, animated logo, skeleton loading, and animated screen and tab transitions.
+- Swipeable tabs with an animated pill indicator: Library (Books / Videos), Tasks (Homework / Tests & MCQs),
+  Content (Syllabus / Books / Videos) and a new Progress tab layout (Overview / History).
+- **Sync button** on every main tab header and in More → "Sync now": refreshes the profile, batches and every open
+  screen, restarts queued uploads and submissions, pushes video progress and checks for new notices.
+
+### Fixed
+- **Sync after logout**: signing in again (same or different account) now reloads batches and data; cached data is
+  stored per account and never shown to another user; background uploads/submissions belong to the account that
+  queued them and resume when that account signs in; video progress is sent before logout; screens start fresh for
+  every session; background jobs finishing after logout no longer show "session ended" or sign the user back in.
+- **Login keyboard**: the keyboard no longer covers the fields and the Sign in button (keyboard padding for every
+  screen, scrollable login card, Next/Done keyboard actions).
+- **Crash on About & credits**: the logo used an XML shape drawable that Compose cannot load; it is now drawn in Compose.
+- **Screen sizes**: layouts scale on narrow phones / large "Display size" (under 360 dp), very large font settings are
+  capped at 130 %, statistics wrap into a grid and shrink to fit, and content keeps a readable width on tablets.
+
+## Version 1.0 (versionCode 1)
+- First release.

@@ -1,0 +1,419 @@
+package site.learnfastacademy.app.ui.auth
+
+import androidx.compose.animation.*
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Login
+import androidx.compose.material.icons.automirrored.filled.Chat
+import androidx.compose.material.icons.automirrored.filled.MenuBook
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import site.learnfastacademy.app.core.config.AppInfo
+import site.learnfastacademy.app.core.network.AppError
+import site.learnfastacademy.app.core.network.Outcome
+import site.learnfastacademy.app.data.repository.AuthRepository
+import site.learnfastacademy.app.data.repository.SignUp
+import site.learnfastacademy.app.ui.components.AnimatedLogo
+import site.learnfastacademy.app.ui.components.enterAnimation
+import site.learnfastacademy.app.ui.components.heroBrush
+import javax.inject.Inject
+
+data class AuthUiState(
+    val busy: Boolean = false,
+    /** Set after a sign-up that waits for approval: the message to show. */
+    val pendingMessage: String? = null,
+    val error: String? = null,
+    val fieldErrors: Map<String, String> = emptyMap(),
+)
+
+@HiltViewModel
+class AuthViewModel @Inject constructor(private val auth: AuthRepository) : ViewModel() {
+    private val _state = MutableStateFlow(AuthUiState())
+    val state = _state.asStateFlow()
+
+    private fun run(block: suspend () -> Outcome<*>) {
+        viewModelScope.launch {
+            _state.update { it.copy(busy = true, error = null, fieldErrors = emptyMap()) }
+            when (val r = block()) {
+                is Outcome.Success -> _state.update { it.copy(busy = false) }
+                is Outcome.Failure -> _state.update {
+                    it.copy(busy = false, error = r.error.message, fieldErrors = (r.error as? AppError.Validation)?.fields.orEmpty())
+                }
+            }
+        }
+    }
+
+    fun login(id: String, pw: String) {
+        if (id.isBlank() || pw.isBlank()) { _state.update { it.copy(error = "Enter your email/phone and password.") }; return }
+        run { auth.login(id, pw) }
+    }
+
+    fun register(fields: Map<String, String>) {
+        viewModelScope.launch {
+            _state.update { it.copy(busy = true, error = null, fieldErrors = emptyMap()) }
+            when (val r = auth.register(fields)) {
+                is Outcome.Success -> _state.update {
+                    it.copy(busy = false, pendingMessage = (r.value as? SignUp.Pending)?.message)
+                }
+                is Outcome.Failure -> _state.update {
+                    val fe = (r.error as? AppError.Validation)?.fields.orEmpty()
+                    it.copy(busy = false, fieldErrors = fe,
+                        error = if (fe.isNotEmpty()) "Please check the highlighted fields." else r.error.message)
+                }
+            }
+        }
+    }
+    fun clearError() = _state.update { it.copy(error = null) }
+}
+
+/**
+ * Gradient page with the animated logo on top and a white card holding the form.
+ * The whole page scrolls and is padded by the keyboard (applied app-wide in MainActivity),
+ * so the focused field and the main button always stay visible above the keyboard.
+ */
+@Composable
+private fun AuthPage(onBack: (() -> Unit)?, headline: String, tagline: String, content: @Composable ColumnScope.() -> Unit) {
+    Box(Modifier.fillMaxSize().background(heroBrush())) {
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Box(Modifier.fillMaxWidth().statusBarsPadding()) {
+                onBack?.let {
+                    IconButton(it, Modifier.padding(4.dp)) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = Color.White) }
+                }
+            }
+            AnimatedLogo(size = if (onBack == null) 92.dp else 64.dp)
+            Text(headline, style = MaterialTheme.typography.headlineMedium, color = Color.White, textAlign = TextAlign.Center,
+                modifier = Modifier.padding(horizontal = 24.dp).enterAnimation(1))
+            Text(tagline, style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.85f), textAlign = TextAlign.Center,
+                modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp).enterAnimation(2))
+            Spacer(Modifier.height(20.dp))
+            Card(
+                Modifier.padding(horizontal = 16.dp).widthIn(max = 460.dp).fillMaxWidth().enterAnimation(3),
+                shape = RoundedCornerShape(28.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
+                elevation = CardDefaults.cardElevation(8.dp),
+            ) {
+                Column(Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(14.dp), content = content)
+            }
+            Spacer(Modifier.height(16.dp))
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 20.dp)) {
+                Icon(Icons.Default.Lock, null, tint = Color.White.copy(alpha = 0.8f), modifier = Modifier.size(14.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Secured over HTTPS · ${AppInfo.DOMAIN}", style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.8f))
+            }
+        }
+    }
+}
+
+@Composable
+private fun ErrorBanner(error: String?) {
+    AnimatedVisibility(error != null, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+        val shake = remember { Animatable(0f) }
+        LaunchedEffect(error) {
+            if (error != null) for (x in listOf(10f, -10f, 6f, -6f, 0f)) shake.animateTo(x, tween(55))
+        }
+        Surface(
+            color = MaterialTheme.colorScheme.errorContainer, shape = RoundedCornerShape(14.dp),
+            modifier = Modifier.fillMaxWidth().graphicsLayer { translationX = shake.value.dp.toPx() },
+        ) {
+            Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.ErrorOutline, null, tint = MaterialTheme.colorScheme.error)
+                Spacer(Modifier.width(8.dp))
+                Text(error.orEmpty(), color = MaterialTheme.colorScheme.onErrorContainer, style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+    }
+}
+
+@Composable
+private fun Field(
+    value: String, onChange: (String) -> Unit, label: String, icon: ImageVector,
+    keyboardType: KeyboardType = KeyboardType.Text, imeAction: ImeAction = ImeAction.Next,
+    onIme: () -> Unit = {}, password: Boolean = false, error: String? = null,
+    supporting: String? = null, lines: Int = 1,
+) {
+    var show by remember { mutableStateOf(false) }
+    val focus = LocalFocusManager.current
+    OutlinedTextField(
+        value, onChange, label = { Text(label) }, singleLine = lines == 1, minLines = lines,
+        leadingIcon = { Icon(icon, null) },
+        trailingIcon = if (password) { { IconButton({ show = !show }) { Icon(if (show) Icons.Default.VisibilityOff else Icons.Default.Visibility, if (show) "Hide password" else "Show password") } } } else null,
+        visualTransformation = if (password && !show) PasswordVisualTransformation() else VisualTransformation.None,
+        keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = imeAction),
+        keyboardActions = KeyboardActions(onNext = { focus.moveFocus(FocusDirection.Down) }, onDone = { focus.clearFocus(); onIme() }),
+        isError = error != null, supportingText = (error ?: supporting)?.let { { Text(it) } },
+        shape = RoundedCornerShape(16.dp),
+        modifier = Modifier.fillMaxWidth(),
+    )
+}
+
+@Composable
+private fun PrimaryButton(text: String, busy: Boolean, icon: ImageVector, onClick: () -> Unit) {
+    Button(
+        onClick = onClick, enabled = !busy, shape = RoundedCornerShape(16.dp),
+        modifier = Modifier.fillMaxWidth().height(54.dp),
+    ) {
+        AnimatedContent(busy, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "busy") { b ->
+            if (b) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
+            else Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(icon, null); Spacer(Modifier.width(8.dp)); Text(text, style = MaterialTheme.typography.titleMedium)
+            }
+        }
+    }
+}
+
+@Composable
+fun LoginScreen(onRegister: () -> Unit, vm: AuthViewModel = hiltViewModel()) {
+    val s by vm.state.collectAsStateWithLifecycle()
+    LoginForm(s, vm::login, vm::clearError, onRegister)
+}
+
+@Composable
+internal fun LoginForm(s: AuthUiState, onLogin: (String, String) -> Unit, onEdit: () -> Unit, onRegister: () -> Unit) {
+    var id by rememberSaveable { mutableStateOf("") }
+    var pw by rememberSaveable { mutableStateOf("") }
+    AuthPage(onBack = null, headline = AppInfo.NAME, tagline = "Your home tuition classroom, in your pocket") {
+        Text("Welcome back 👋", style = MaterialTheme.typography.titleLarge)
+        Text("Sign in with your mobile number, email or roll number.",
+            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Field(id, { id = it; onEdit() }, "Email, phone or roll no.", Icons.Default.Person, KeyboardType.Email)
+        Field(pw, { pw = it; onEdit() }, "Password", Icons.Default.Lock, KeyboardType.Password, ImeAction.Done,
+            onIme = { onLogin(id, pw) }, password = true)
+        ErrorBanner(s.error)
+        PrimaryButton("Sign in", s.busy, Icons.AutoMirrored.Filled.Login) { onLogin(id, pw) }
+        HorizontalDivider()
+        Text("New here? Create a student or teacher account — it takes a minute.",
+            style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.fillMaxWidth())
+        OutlinedButton(onClick = onRegister, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth().height(50.dp)) {
+            Icon(Icons.Default.PersonAdd, null); Spacer(Modifier.width(8.dp)); Text("Create an account")
+        }
+    }
+}
+
+private val SUBJECT_CHOICES = listOf(
+    "Maths", "Physics", "Chemistry", "Biology", "English", "Urdu", "Computer", "Science", "Islamiyat", "Pak Studies",
+)
+private val TIMING_CHOICES = listOf("Morning", "Afternoon", "Evening", "Night", "Weekends")
+private val CLASS_CHOICES = listOf("5", "6", "7", "8", "9", "10", "11", "12", "O Level", "A Level")
+
+/**
+ * v1.3 sign-up: one short page with a Student / Teacher switch.
+ * Taps instead of typing wherever possible (chips for class, subjects and timing; "same as" chips
+ * for WhatsApp), so the form stays short but the academy gets everything it needs.
+ */
+@Composable
+fun RegisterScreen(onBack: () -> Unit, vm: AuthViewModel = hiltViewModel()) {
+    val s by vm.state.collectAsStateWithLifecycle()
+    val pending = s.pendingMessage
+    if (pending != null) {
+        PendingCard(pending, onBack)
+        return
+    }
+    RegisterForm(s, vm::register, onBack)
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun RegisterForm(s: AuthUiState, onSubmit: (Map<String, String>) -> Unit, onBack: () -> Unit) {
+    var teacher by rememberSaveable { mutableStateOf(false) }
+    var name by rememberSaveable { mutableStateOf("") }
+    var phone by rememberSaveable { mutableStateOf("") }
+    var whatsapp by rememberSaveable { mutableStateOf("") }
+    var email by rememberSaveable { mutableStateOf("") }
+    var pw by rememberSaveable { mutableStateOf("") }
+    var subjects by rememberSaveable { mutableStateOf(listOf<String>()) }
+    var otherSubject by rememberSaveable { mutableStateOf("") }
+    var timing by rememberSaveable { mutableStateOf(listOf<String>()) }
+    var area by rememberSaveable { mutableStateOf("") }
+    // student
+    var classLevel by rememberSaveable { mutableStateOf("") }
+    var parentName by rememberSaveable { mutableStateOf("") }
+    var parentPhone by rememberSaveable { mutableStateOf("") }
+    // teacher
+    var qualification by rememberSaveable { mutableStateOf("") }
+    var experience by rememberSaveable { mutableStateOf("") }
+    var bio by rememberSaveable { mutableStateOf("") }
+    var code by rememberSaveable { mutableStateOf("") }
+    var showCode by rememberSaveable { mutableStateOf(false) }
+    val fe = s.fieldErrors
+    if ("teacher_code" in fe) showCode = true
+
+    val submit = {
+        val subj = (subjects + otherSubject.split(',').map { it.trim() }.filter { it.isNotEmpty() }).distinct().joinToString(", ")
+        val m = mutableMapOf(
+            "role" to if (teacher) "teacher" else "student",
+            "name" to name, "phone" to phone, "whatsapp" to whatsapp, "email" to email, "password" to pw,
+            "subjects" to subj, "preferred_timing" to timing.joinToString(", "), "area" to area,
+        )
+        if (teacher) {
+            m += mapOf("qualification" to qualification, "experience_years" to experience, "bio" to bio, "teacher_code" to code)
+        } else {
+            m += mapOf("class_level" to classLevel, "parent_name" to parentName, "guardian_phone" to parentPhone)
+        }
+        onSubmit(m)
+    }
+
+    AuthPage(onBack = onBack, headline = "Create account", tagline = "A short form — most answers are just a tap") {
+        RoleSwitch(teacher) { teacher = it }
+
+        SectionLabel("About you", Icons.Default.Person)
+        Field(name, { name = it }, "Full name", Icons.Default.Badge, error = fe["name"])
+        Field(phone, { phone = it }, if (teacher) "Mobile number" else "Student mobile number", Icons.Default.PhoneAndroid,
+            KeyboardType.Phone, error = fe["phone"], supporting = "e.g. 0300 1234567 — you will sign in with this")
+        Field(whatsapp, { whatsapp = it }, "WhatsApp number", Icons.AutoMirrored.Filled.Chat, KeyboardType.Phone, error = fe["whatsapp"])
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            QuickChip("Same as mobile", phone.isNotBlank() && whatsapp == phone) { whatsapp = phone }
+            if (!teacher) QuickChip("Same as parent", parentPhone.isNotBlank() && whatsapp == parentPhone) { whatsapp = parentPhone }
+        }
+
+        AnimatedContent(teacher, transitionSpec = { fadeIn(tween(250)) togetherWith fadeOut(tween(150)) }, label = "role") { isT ->
+            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                if (!isT) {
+                    SectionLabel("Class", Icons.Default.School)
+                    ChoiceChips(CLASS_CHOICES, listOfNotNull(classLevel.takeIf { it.isNotBlank() }), single = true) { classLevel = it.firstOrNull().orEmpty() }
+                    fe["class_level"]?.let { FieldError(it) }
+                    SectionLabel("Parent / guardian", Icons.Default.FamilyRestroom)
+                    Field(parentName, { parentName = it }, "Parent name (optional)", Icons.Default.Person, error = fe["parent_name"])
+                    Field(parentPhone, { parentPhone = it }, "Parent phone / WhatsApp", Icons.Default.Phone, KeyboardType.Phone,
+                        error = fe["guardian_phone"], supporting = "Used for fee and attendance updates")
+                } else {
+                    SectionLabel("Teaching profile", Icons.Default.WorkspacePremium)
+                    Field(qualification, { qualification = it }, "Qualification (e.g. MSc Physics)", Icons.Default.School, error = fe["qualification"])
+                    Field(experience, { experience = it.filter(Char::isDigit).take(2) }, "Teaching experience (years)", Icons.Default.Timeline,
+                        KeyboardType.Number, error = fe["experience_years"])
+                }
+            }
+        }
+
+        SectionLabel(if (teacher) "Subjects you teach" else "Subjects you want to study", Icons.AutoMirrored.Filled.MenuBook)
+        ChoiceChips(SUBJECT_CHOICES, subjects) { subjects = it }
+        Field(otherSubject, { otherSubject = it }, "Other subjects (optional)", Icons.Default.Add, error = fe["subjects"])
+
+        SectionLabel(if (teacher) "Available timing" else "Feasible timing", Icons.Default.Schedule)
+        ChoiceChips(TIMING_CHOICES, timing) { timing = it }
+        fe["preferred_timing"]?.let { FieldError(it) }
+
+        SectionLabel("A few more details", Icons.Default.Tune)
+        Field(area, { area = it }, "Area / city (optional)", Icons.Default.LocationOn, error = fe["area"])
+        Field(email, { email = it }, "Email (optional)", Icons.Default.AlternateEmail, KeyboardType.Email, error = fe["email"])
+        if (teacher) {
+            Field(bio, { bio = it.take(600) }, "Short introduction (optional)", Icons.Default.Description, lines = 3, error = fe["bio"])
+        }
+        Field(pw, { pw = it }, "Password (min 8 characters)", Icons.Default.Lock, KeyboardType.Password,
+            if (teacher && showCode) ImeAction.Next else ImeAction.Done, onIme = submit, password = true, error = fe["password"])
+
+        if (teacher) {
+            if (!showCode) {
+                TextButton({ showCode = true }) { Text("I have an academy teacher code") }
+            }
+            AnimatedVisibility(showCode, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+                Field(code, { code = it }, "Academy teacher code", Icons.Default.Key, imeAction = ImeAction.Done, onIme = submit,
+                    error = fe["teacher_code"])
+            }
+        }
+        Text(
+            if (teacher) "Teacher accounts are checked by the academy admin before first sign-in."
+            else "You go straight to your panel. Then choose your class — the academy approves it and assigns your teachers.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        ErrorBanner(s.error)
+        PrimaryButton(if (teacher) "Send teacher request" else "Create account", s.busy, Icons.Default.HowToReg, submit)
+    }
+}
+
+@Composable
+private fun RoleSwitch(teacher: Boolean, onChange: (Boolean) -> Unit) {
+    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+        SegmentedButton(!teacher, { onChange(false) }, SegmentedButtonDefaults.itemShape(0, 2),
+            icon = { SegmentedButtonDefaults.Icon(!teacher) { Icon(Icons.Default.School, null, Modifier.size(18.dp)) } }) { Text("Student") }
+        SegmentedButton(teacher, { onChange(true) }, SegmentedButtonDefaults.itemShape(1, 2),
+            icon = { SegmentedButtonDefaults.Icon(teacher) { Icon(Icons.Default.CoPresent, null, Modifier.size(18.dp)) } }) { Text("Teacher") }
+    }
+}
+
+@Composable
+private fun SectionLabel(text: String, icon: ImageVector) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
+        Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(text, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+    }
+}
+
+@Composable
+private fun FieldError(text: String) =
+    Text(text, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+
+@Composable
+private fun QuickChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    FilterChip(selected, onClick, label = { Text(label) },
+        leadingIcon = if (selected) { { Icon(Icons.Default.Check, null, Modifier.size(16.dp)) } } else null)
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ChoiceChips(options: List<String>, selected: List<String>, single: Boolean = false, onChange: (List<String>) -> Unit) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        options.forEach { o ->
+            val on = o in selected
+            FilterChip(
+                on, { onChange(if (single) (if (on) emptyList() else listOf(o)) else if (on) selected - o else selected + o) },
+                label = { Text(o) },
+                leadingIcon = if (on) { { Icon(Icons.Default.Check, null, Modifier.size(16.dp)) } } else null,
+            )
+        }
+    }
+}
+
+/** Shown after a sign-up that needs approval. */
+@Composable
+private fun PendingCard(message: String, onBack: () -> Unit) {
+    AuthPage(onBack = onBack, headline = "Request sent", tagline = "We will let you in as soon as it is approved") {
+        val scale = remember { Animatable(0.3f) }
+        LaunchedEffect(Unit) { scale.animateTo(1f, spring(dampingRatio = 0.45f, stiffness = 300f)) }
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            Icon(Icons.Default.HourglassTop, null, tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(72.dp).graphicsLayer { scaleX = scale.value; scaleY = scale.value })
+        }
+        Text(message, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+        Text("You can close the app. Try signing in later with your mobile number and password.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+        PrimaryButton("Back to sign in", false, Icons.AutoMirrored.Filled.Login, onBack)
+    }
+}

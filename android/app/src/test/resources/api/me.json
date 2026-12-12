@@ -1,0 +1,14 @@
+{
+ "id": 1,
+ "role": "teacher",
+ "name": "Teacher T",
+ "email": "t@example.test",
+ "phone": null,
+ "roll_no": null,
+ "handle": null,
+ "show_full_name": true,
+ "avatar_file_id": null,
+ "batch_ids": [
+  1
+ ]
+}

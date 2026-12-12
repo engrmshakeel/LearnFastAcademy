@@ -1,0 +1,11 @@
+{
+  "name": "Learn Fast Academy",
+  "short_name": "Learn Fast",
+  "description": "Home tuition, made smarter: books, video lessons, homework, tests and progress.",
+  "start_url": "/app/home",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#F5F6FB",
+  "theme_color": "#4F46E5",
+  "icons": [{ "src": "/assets/img/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

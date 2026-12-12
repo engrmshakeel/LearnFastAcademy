@@ -1,0 +1,7 @@
+{
+  "domain": "learnfastacademy.site",
+  "username": "u428219400",
+  "type": "php",
+  "database": "u428219400_lfa",
+  "layout": "public_html with private _app/ folder (src, config, storage, database)"
+}

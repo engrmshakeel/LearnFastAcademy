@@ -1,0 +1,10 @@
+# Force HTTPS for learnfastacademy.site
+RewriteEngine On
+RewriteCond %{HTTPS} !=on
+RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+# Never serve the private app folder (fallback layout)
+RewriteRule ^_app(/|$) - [F,L]
+<FilesMatch "^\.">
+  Require all denied
+</FilesMatch>
+Options -Indexes

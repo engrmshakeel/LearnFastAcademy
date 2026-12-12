@@ -1,0 +1,34 @@
+[
+ {
+  "id": 2,
+  "role": "student",
+  "name": "Ali Khan",
+  "email": null,
+  "phone": "+923001234567",
+  "roll_no": "9-01",
+  "handle": null,
+  "show_full_name": true,
+  "avatar_file_id": null,
+  "is_active": true,
+  "guardian_phone": null,
+  "batch_ids": [
+   1
+  ]
+ },
+ {
+  "id": 3,
+  "role": "student",
+  "name": "Sara Ahmed",
+  "email": "sara@example.test",
+  "phone": null,
+  "roll_no": "9-02",
+  "handle": "StarS",
+  "show_full_name": false,
+  "avatar_file_id": null,
+  "is_active": true,
+  "guardian_phone": null,
+  "batch_ids": [
+   1
+  ]
+ }
+]

@@ -1,0 +1,129 @@
+import { html, mount, $, post, patch, toast, session, signOut, applyTheme, showFormError, clearFormErrors, logo, VERSION } from '../core.js?v=14';
+import { header, state, isTeacher, roleLabel } from '../app.js?v=14';
+import { input } from './_ui.js?v=14';
+
+const CREDITS = { by: 'Muhammad Shakeel', phone: '0318-4097608', phoneDial: '+923184097608', whatsapp: '0300-4097608', whatsappIntl: '923004097608', email: 'engrshakeel78@gmail.com' };
+
+export async function settings({ el }) {
+  header({ title: 'Settings', sub: 'Theme, profile and password' });
+  const u = state.user || {}; const p = u.profile || {};
+  const theme = localStorage.getItem('lfa.theme') || 'system';
+  mount(el, html`<div class="sec">Appearance</div>
+    <div class="card"><div class="seg" role="radiogroup" aria-label="Theme">${[['system', 'System'], ['light', 'Light'], ['dark', 'Dark']].map(([k, l]) =>
+      html`<button type="button" role="radio" aria-checked="${k === theme}" class="${k === theme ? 'on' : ''}" data-theme-set="${k}">${l}</button>`)}</div></div>
+
+    <div class="sec">My profile</div>
+    <form class="card stack" id="profile" novalidate><div class="form-err"></div>
+      <div class="row"><span class="bub royal">${(u.name || '?').trim()[0].toUpperCase()}</span><div class="grow"><div class="t">${u.name}</div>
+        <div class="small muted">${roleLabel(u)}${u.phone ? ' · ' + u.phone : ''}${u.roll_no ? ' · Roll ' + u.roll_no : ''}</div></div></div>
+      <div class="form-grid">${input('name', 'Full name', u.name, { required: true })}${input('whatsapp', 'WhatsApp number', u.whatsapp, { type: 'tel', ph: '03XX-XXXXXXX' })}</div>
+      ${isTeacher() ? html`<div class="form-grid">${input('qualification', 'Qualification', p.qualification)}${input('experience_years', 'Experience (years)', p.experience_years, { type: 'number', min: 0 })}</div>
+          ${input('subjects', 'Subjects I teach', p.subjects)}${input('preferred_timing', 'Available timing', p.preferred_timing)}
+          ${input('area', 'Area / city', p.area)}${input('bio', 'Short introduction', p.bio, { textarea: true, rows: 3 })}`
+        : html`<div class="form-grid">${input('class_level', 'Class / grade', p.class_level)}${input('parent_name', 'Parent / guardian name', p.parent_name)}</div>
+          ${input('subjects', 'Subjects I want to study', p.subjects)}${input('preferred_timing', 'Feasible timing', p.preferred_timing)}${input('area', 'Area / city', p.area)}`}
+      <div><button class="btn">Save profile</button></div></form>
+
+    ${!isTeacher() ? html`<div class="sec">Privacy on scoreboards</div>
+    <form class="card stack" id="privacy"><label class="row" style="justify-content:space-between;cursor:pointer"><span class="t">Show my full name to classmates</span>
+        <span class="switch"><input type="checkbox" name="show_full_name" ${u.show_full_name ? 'checked' : ''}><i></i></span></label>
+      ${input('handle', 'Nickname shown instead', u.handle, { hint: 'Leave empty to appear as initials + roll number.' })}
+      <div><button class="btn tonal">Save privacy</button></div></form>` : ''}
+
+    <div class="sec">Security</div>
+    <form class="card stack" id="password" novalidate><div class="form-err"></div>
+      ${input('current_password', 'Current password', '', { type: 'password', required: true })}
+      <div class="form-grid">${input('new_password', 'New password', '', { type: 'password', required: true, hint: 'At least 8 characters.' })}${input('confirm', 'Confirm new password', '', { type: 'password', required: true })}</div>
+      <div><button class="btn tonal">Change password</button></div></form>
+
+    <div class="sec">App</div>
+    <div class="card flush"><a class="li" href="/app/whats-new" data-link><span class="bub sm grape">✨</span><span class="grow t">What's new</span>›</a>
+      <a class="li" href="/app/about" data-link><span class="bub sm royal">ℹ️</span><span class="grow t">About & credits</span>›</a>
+      <a class="li" href="#" data-logout><span class="bub sm rose">🚪</span><span class="grow t">Log out</span></a></div>`);
+
+  el.querySelectorAll('[data-theme-set]').forEach((b) => b.addEventListener('click', () => {
+    localStorage.setItem('lfa.theme', b.dataset.themeSet); applyTheme();
+    el.querySelectorAll('[data-theme-set]').forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-checked', String(x === b)); });
+  }));
+
+  const submitting = (form, fn) => form?.addEventListener('submit', async (e) => {
+    e.preventDefault(); clearFormErrors(form); $('.form-err', form) && ($('.form-err', form).innerHTML = '');
+    const btn = $('button:not([type=button])', form); btn.disabled = true;
+    try { await fn(new FormData(form), form); } catch (err) { if ($('.form-err', form)) showFormError(form, err); else toast(err.message, true); } finally { btn.disabled = false; }
+  });
+
+  submitting($('#profile', el), async (fd) => {
+    const body = {};
+    for (const [k, v] of fd) body[k] = k === 'experience_years' ? (v === '' ? null : Number(v)) : String(v).trim();
+    if (!body.whatsapp) delete body.whatsapp;
+    const me = await patch('/me', body);
+    state.user = { ...state.user, ...me, profile: { ...state.user.profile, ...Object.fromEntries(Object.entries(body).filter(([k]) => k !== 'name' && k !== 'whatsapp')) } };
+    session.setUser(state.user); toast('Profile saved');
+  });
+  submitting($('#privacy', el), async (fd) => {
+    const me = await patch('/me', { show_full_name: fd.get('show_full_name') === 'on', handle: String(fd.get('handle') || '').trim() || null });
+    state.user = { ...state.user, ...me }; session.setUser(state.user); toast('Privacy saved');
+  });
+  submitting($('#password', el), async (fd, form) => {
+    if (fd.get('new_password') !== fd.get('confirm')) { showFormError(form, { fields: { confirm: 'Passwords do not match.' } }); return; }
+    await post('/me/password', { current_password: fd.get('current_password'), new_password: fd.get('new_password') });
+    // The server signs every device out after a password change.
+    await signOut(); location.href = '/?msg=' + encodeURIComponent('Password changed. Please sign in with your new password.');
+  });
+}
+
+const LOG = [
+  ['Version 1.4', 'versionCode 4 · app and website', [
+    'New students go straight to their panel after sign-up. They see every class and course, and ask to join; the admin approves (with optional fee payment details) on one Requests screen.',
+    'Subject teachers: each subject has a usual teacher, and the admin picks the teacher of every subject for each student when approving. Teachers see only their own classes and students.',
+    'Paid courses: video lessons, books, notes and tests that unlock when a student enrols. Students pay by JazzCash, Easypaisa or bank and enter the transaction ID; the admin approves. Access can be lifetime or for a set number of days, with renewals.',
+    'Live online classes: teachers schedule a class or go live now; students press Join to enter the video room. Who joined is recorded.',
+    'Students see their next live class and their teachers (with WhatsApp, call and email buttons when the admin allows it) on the home page.',
+    "New admin access rules: show teachers' contact details to students, live classes on/off, and the website ad forms on/off.",
+    'Co-admins: the admin can give chosen teachers extended admin access (approvals, users, access rules and leads).',
+    'Website: new Find a tutor and Become a tutor pages for TikTok and other ads, with an Ad leads list in the admin panel and optional TikTok Pixel.']],
+  ['Web app', 'December 2026', [
+    'Learn Fast Academy now works in any browser at learnfastacademy.site — sign in or sign up on the home page.',
+    'Every screen has its own link (for example /app/tasks or /app/tests/12), so you can bookmark and share pages.',
+    'Everything from the Android app: library, videos, homework, tests, progress, discussion room, notices, attendance, fees and the admin panel.',
+    'Light and dark theme, works on phones, tablets and computers.']],
+  ['Version 1.3', 'versionCode 3', [
+    'Admin panel: approvals, all users, and on/off access rules.',
+    'Teacher sign-ups wait for the admin; teachers can approve student sign-ups when required.',
+    'Students discussion room for every batch, with replies and pinned messages.',
+    'Short but complete sign-up forms for students (class, subjects, timing, parent contact) and teachers (qualification, experience, subjects).',
+    'This change log, and the WhatsApp number in About & credits.']],
+  ['Version 1.2', 'versionCode 2', [
+    'New colourful design with gradient headers, animated tabs and skeleton loading.',
+    'Sync button on every main tab; better sync after logging out and in again.',
+    'Sign-in by email, phone number or roll number plus password (WhatsApp/SMS codes removed).',
+    'Fixes for the keyboard covering the login form, a crash on About & credits, and small screens.']],
+  ['Version 1.0', 'versionCode 1', ['First release: books, video lessons, homework, MCQ tests, scoreboards, progress, attendance, fees and notices.']],
+];
+
+export async function whatsNew({ el }) {
+  header({ title: "What's new", sub: 'Change log', back: session.get()?.refresh_token ? '/settings' : '/' });
+  mount(el, html`<div class="stack">${LOG.map(([v, sub, items], i) => html`<div class="card">
+    <div class="row"><span class="bub ${['rose', 'grape', 'ocean', 'mint', 'royal'][i % 5]}">${v === 'Web app' ? '🌐' : '✨'}</span><div class="grow"><div class="t">${v}</div><div class="small muted">${sub}</div></div>${i < 1 ? html`<span class="badge info">New</span>` : ''}</div>
+    <ul style="margin:12px 0 0;padding-left:20px;line-height:1.6">${items.map((t) => html`<li>${t}</li>`)}</ul></div>`)}</div>`);
+}
+
+export async function about({ el }) {
+  header({ title: 'About & credits', back: session.get()?.refresh_token ? '/settings' : '/' });
+  const row = (ic, label, value, href, act, g, ext = false) => html`<div class="li"><span class="bub sm ${g}">${ic}</span>
+    <span class="grow"><span class="small muted">${label}</span><br><span class="t">${value}</span></span>
+    <button class="btn ghost sm" data-copy="${value}" aria-label="Copy ${label}">Copy</button>
+    <a class="btn tonal sm" href="${href}" ${ext ? html`target="_blank" rel="noopener"` : ''}>${act}</a></div>`;
+  mount(el, html`<div class="hero-card" style="background:var(--hero);color:#fff;border-radius:var(--radius);padding:24px;text-align:center">
+      <div style="display:flex;justify-content:center">${logo()}</div>
+      <h2 style="margin:10px 0 4px">Learn Fast Academy</h2><div style="opacity:.9">Version ${VERSION} · learnfastacademy.site</div></div>
+    <p class="muted" style="text-align:center;margin:16px auto;max-width:520px">Home tuition, made smarter: study materials, video lessons, assignments, tests, scoreboards and progress tracking.</p>
+    <div class="card flush"><div class="li"><span class="bub sm royal">💡</span><span class="grow"><span class="small muted">Design and Coded By</span><br><span class="t" style="font-size:1.15rem">${CREDITS.by}</span></span></div>
+      ${row('📞', 'Phone', CREDITS.phone, `tel:${CREDITS.phoneDial}`, 'Call', 'ocean')}
+      ${row('💬', 'WhatsApp', CREDITS.whatsapp, `https://wa.me/${CREDITS.whatsappIntl}`, 'Open WhatsApp', 'mint', true)}
+      ${row('✉️', 'Email', CREDITS.email, `mailto:${CREDITS.email}`, 'Email', 'grape')}</div>
+    <div style="text-align:center;margin-top:16px"><a class="btn tonal" href="/app/whats-new" data-link>✨ What's new · change log</a></div>`);
+  el.querySelectorAll('[data-copy]').forEach((b) => b.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(b.dataset.copy); toast('Copied'); } catch { toast('Copy not available', true); }
+  }));
+}

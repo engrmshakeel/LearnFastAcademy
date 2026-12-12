@@ -1,0 +1,26 @@
+[
+ {
+  "student_id": 2,
+  "name": "Ali Khan",
+  "roll_no": "9-01",
+  "id": 1,
+  "amount": 3000.0,
+  "status": "paid",
+  "due_date": null,
+  "paid_at": "2026-12-11 20:04:11",
+  "note": null,
+  "expected_amount": 3000.0
+ },
+ {
+  "student_id": 3,
+  "name": "Sara Ahmed",
+  "roll_no": "9-02",
+  "id": null,
+  "amount": null,
+  "status": null,
+  "due_date": null,
+  "paid_at": null,
+  "note": null,
+  "expected_amount": 3000.0
+ }
+]

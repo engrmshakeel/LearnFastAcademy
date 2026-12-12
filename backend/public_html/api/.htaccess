@@ -1,0 +1,20 @@
+RewriteEngine On
+# Pass Authorization header through to PHP (needed on many shared hosts)
+RewriteCond %{HTTP:Authorization} .
+RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^ index.php [QSA,L]
+# Large uploads go through the chunked API; each chunk is <= 8 MB.
+# PHP limits are set in .user.ini (works with PHP-FPM/CGI/LSAPI); the block below
+# only applies where PHP runs as an Apache/LiteSpeed module.
+<IfModule mod_php.c>
+  php_value upload_max_filesize 16M
+  php_value post_max_size 20M
+  php_value max_execution_time 300
+</IfModule>
+<IfModule lsapi_module>
+  php_value upload_max_filesize 16M
+  php_value post_max_size 20M
+  php_value max_execution_time 300
+</IfModule>

@@ -1,0 +1,13 @@
+release-signing/
+*.jks
+*.keystore
+release/
+backend/config/config.php
+backend/storage/
+__pycache__/
+*.pyc
+local.properties
+.gradle/
+build/
+.kotlin/
+.idea/

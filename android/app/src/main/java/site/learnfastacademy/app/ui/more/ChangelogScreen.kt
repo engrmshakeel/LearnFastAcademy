@@ -1,0 +1,140 @@
+package site.learnfastacademy.app.ui.more
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import site.learnfastacademy.app.core.config.AppInfo
+import site.learnfastacademy.app.ui.components.*
+import site.learnfastacademy.app.ui.theme.LfaGradients
+
+/** One kind of change inside a release. */
+enum class ChangeKind(val label: String, val icon: ImageVector, val colors: List<Color>) {
+    NEW("New", Icons.Default.AutoAwesome, LfaGradients.Royal),
+    IMPROVED("Improved", Icons.Default.Upgrade, LfaGradients.Ocean),
+    FIXED("Fixed", Icons.Default.Build, LfaGradients.Mint),
+    REMOVED("Removed", Icons.Default.RemoveCircleOutline, LfaGradients.Rose),
+}
+
+data class Release(val version: String, val code: Int, val title: String, val changes: List<Pair<ChangeKind, String>>)
+
+/** In-app change log, newest first. Keep in step with CHANGELOG.md in the repository. */
+object Changelog {
+    val releases = listOf(
+        Release("1.4", 4, "Open sign-up, class requests, subject teachers, live classes & courses", listOf(
+            ChangeKind.NEW to "New students go straight to their panel after sign-up. They see every class and course and tap Request to join (fee payment details optional); the admin approves on the Requests screen.",
+            ChangeKind.NEW to "Subject teachers: each subject has a usual teacher, and the admin picks the teacher of every subject for each student when approving. Teachers see only their own classes and students.",
+            ChangeKind.NEW to "Live online classes: teachers go live or schedule a video class for a batch; students tap \"Join live class\" on the home screen. Teachers see who joined.",
+            ChangeKind.NEW to "Co-admins: the admin can give a teacher extended admin access (approvals, accounts and access rules). The main admin always keeps full control.",
+            ChangeKind.NEW to "My teacher card for students with WhatsApp, call and email buttons — the admin can switch teacher contacts on or off.",
+            ChangeKind.NEW to "Ad leads: requests from the website's Find a tutor and Become a tutor pages, with WhatsApp and call buttons, status and notes.",
+            ChangeKind.NEW to "Paid courses: video lessons, books, notes and tests that unlock after enrolment. Students pay by JazzCash, Easypaisa or bank and enter the transaction ID; the admin approves. Lifetime or limited-days access with renewals.",
+            ChangeKind.NEW to "New access rules: teacher contacts, live classes, paid courses and the website tutor forms.",
+            ChangeKind.IMPROVED to "Admin panel shows new ad leads and classes that are live now.",
+        )),
+        Release("1.3", 3, "Admin panel, discussion room & better sign-up", listOf(
+            ChangeKind.NEW to "Admin panel: academy summary, approve or reject sign-ups, manage every account (activate, deactivate, reset password, change role).",
+            ChangeKind.NEW to "Access rules with on/off switches: student and teacher sign-up, approval before sign-in, student access, discussion room and who can post.",
+            ChangeKind.NEW to "Teacher approval: new teacher accounts wait for the admin. Teachers can approve student sign-ups when that rule is on.",
+            ChangeKind.NEW to "Students discussion room for every batch: chat with classmates and teachers, reply to a message, teachers can pin or remove messages.",
+            ChangeKind.NEW to "Student sign-up asks for mobile number, class, subjects to study, feasible timing, parent name and phone / WhatsApp — mostly with one tap.",
+            ChangeKind.NEW to "Teacher sign-up asks for qualification, subjects taught, experience, available timing, WhatsApp, area and a short introduction.",
+            ChangeKind.NEW to "This change log, and a one-time \"What's new\" after every update.",
+            ChangeKind.IMPROVED to "About & credits now lists the WhatsApp number 0300-4097608 (tap to open WhatsApp or copy).",
+            ChangeKind.IMPROVED to "Paused or rejected accounts are signed out with a clear message.",
+        )),
+        Release("1.2", 2, "New look, tabs & sync button", listOf(
+            ChangeKind.NEW to "Colourful redesign with gradient headers, animated cards and smooth screen and tab transitions.",
+            ChangeKind.NEW to "Swipeable tabs in Library, Tasks, Content and Progress.",
+            ChangeKind.NEW to "Sync button on every main tab and \"Sync now\" in More.",
+            ChangeKind.FIXED to "Data now loads correctly after logging out and signing in again; each account sees only its own data.",
+            ChangeKind.FIXED to "The keyboard no longer covers the sign-in fields and button.",
+            ChangeKind.FIXED to "App crash when opening About & credits.",
+            ChangeKind.FIXED to "Layouts on small screens, large display size and large fonts.",
+            ChangeKind.REMOVED to "WhatsApp verification and SMS OTP sign-in.",
+        )),
+        Release("1.0", 1, "First release", listOf(
+            ChangeKind.NEW to "Batches, subjects and chapters with books (PDF) and video lessons, also offline.",
+            ChangeKind.NEW to "Assignments with photo submissions, tests and MCQs with instant results.",
+            ChangeKind.NEW to "Scoreboards, leaderboard, improvement dashboard and class insights.",
+            ChangeKind.NEW to "Attendance, fee records, notices and chapter doubts.",
+        )),
+    )
+}
+
+@Composable
+fun ChangelogScreen(onBack: () -> Unit) {
+    Scaffold(topBar = { AppTopBar("What's new", "Change log from version 1.0", onBack = onBack) }) { pad ->
+        LazyColumn(
+            Modifier.padding(pad).fillMaxSize(),
+            contentPadding = PaddingValues(vertical = 12.dp),
+        ) {
+            itemsIndexed(Changelog.releases) { i, r -> ReleaseCard(r, current = r.code == AppInfo.VERSION_CODE, index = i) }
+        }
+    }
+}
+
+@Composable
+private fun ReleaseCard(r: Release, current: Boolean, index: Int) {
+    SectionCard(Modifier.readableWidth(), index = index) {
+        Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier.clip(RoundedCornerShape(12.dp)).background(heroBrush()).padding(horizontal = 10.dp, vertical = 4.dp),
+            ) { Text("v${r.version}", color = Color.White, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold) }
+            Spacer(Modifier.width(10.dp))
+            Text(r.title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            if (current) AssistChip({}, label = { Text("Installed") })
+        }
+        ChangeList(r.changes, Modifier.padding(16.dp))
+    }
+}
+
+@Composable
+private fun ChangeList(changes: List<Pair<ChangeKind, String>>, modifier: Modifier = Modifier) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        changes.forEach { (kind, text) ->
+            Row {
+                IconBubble(kind.icon, kind.colors, size = 26.dp, iconSize = 14.dp)
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(kind.label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                    Text(text, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+        }
+    }
+}
+
+/** Shown once after an update (see AppViewModel.showWhatsNew). */
+@Composable
+fun WhatsNewDialog(onDismiss: () -> Unit, onOpenAll: () -> Unit) {
+    val latest = Changelog.releases.first()
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = { IconBubble(Icons.Default.NewReleases, LfaGradients.Grape, size = 48.dp, iconSize = 26.dp) },
+        title = { Text("What's new in ${latest.version}") },
+        text = {
+            Column(Modifier.heightIn(max = 380.dp).verticalScroll(rememberScrollState())) {
+                Text(latest.title, style = MaterialTheme.typography.titleSmall)
+                ChangeList(latest.changes, Modifier.padding(top = 12.dp))
+            }
+        },
+        confirmButton = { Button(onDismiss) { Text("Got it") } },
+        dismissButton = { TextButton({ onDismiss(); onOpenAll() }) { Text("Full change log") } },
+    )
+}

@@ -1,0 +1,16 @@
+{
+ "access_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOjEsInJvbGUiOiJ0ZWFjaGVyIiwidHlwIjoiYWNjZXNzIiwiaWF0IjoxNzk3MDAxNTgyLCJleHAiOjE3OTcwMDUxODJ9.wQ33nZL_LLcPOIJ94U_DRcIE4Va2xL4_wR2p6EaWbrA",
+ "refresh_token": "1073a6a6bd2e0db842fe623550cc85ddb17c4523c0045c0ffd3cb488a8910e8b",
+ "expires_in": 3600,
+ "user": {
+  "id": 1,
+  "role": "teacher",
+  "name": "Teacher T",
+  "email": "t@example.test",
+  "phone": null,
+  "roll_no": null,
+  "handle": null,
+  "show_full_name": true,
+  "avatar_file_id": null
+ }
+}

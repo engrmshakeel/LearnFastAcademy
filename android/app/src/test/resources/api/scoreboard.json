@@ -1,0 +1,27 @@
+{
+ "student_id": 2,
+ "tests_taken": 1,
+ "avg_percent": 100.0,
+ "best_percent": 100.0,
+ "total_xp": 130,
+ "accuracy": 100.0,
+ "passed": 1,
+ "failed": 0,
+ "batch_ranks": [
+  {
+   "batch_id": 1,
+   "batch_name": "Class 9 Evening",
+   "rank": 1,
+   "of": 2
+  }
+ ],
+ "rank_trend": [
+  {
+   "date": "2026-12-11 20:04:11",
+   "test_title": "Forces quiz",
+   "rank": 1,
+   "participants": 2,
+   "percent": 100.0
+  }
+ ]
+}

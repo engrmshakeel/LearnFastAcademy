@@ -1,0 +1,14 @@
+[
+ {
+  "id": 1,
+  "batch_id": 1,
+  "student_id": 2,
+  "period": "2026-12",
+  "amount": 3000.0,
+  "status": "paid",
+  "due_date": null,
+  "paid_at": "2026-12-11 20:04:11",
+  "note": null,
+  "batch_name": "Class 9 Evening"
+ }
+]

@@ -1,0 +1,48 @@
+{
+ "attempt_id": 3,
+ "test": {
+  "id": 2,
+  "batch_id": 1,
+  "subject_id": null,
+  "subject_name": null,
+  "chapter_id": null,
+  "chapter_title": null,
+  "title": "T2",
+  "instructions": null,
+  "duration_min": 5,
+  "negative_marking": false,
+  "negative_marks": 0.25,
+  "pass_percent": 40.0,
+  "available_from": null,
+  "available_until": null,
+  "shuffle_questions": false,
+  "is_published": true,
+  "show_answers_after": true,
+  "question_count": 1,
+  "total_marks": 1.0,
+  "attempt_count": 0,
+  "state": "open",
+  "my_attempt_id": null,
+  "my_status": null,
+  "my_percent": null
+ },
+ "server_time": "2026-12-11T20:06:22+05:00",
+ "deadline_at": "2026-12-11T20:11:22+05:00",
+ "remaining_sec": 300,
+ "questions": [
+  {
+   "id": 4,
+   "qtype": "mcq",
+   "body": "2+2",
+   "options": [
+    "3",
+    "4"
+   ],
+   "marks": 1.0,
+   "topic_tag": null,
+   "seq": 1,
+   "chapter_id": null
+  }
+ ],
+ "saved_answers": []
+}

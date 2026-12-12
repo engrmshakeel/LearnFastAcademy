@@ -1,0 +1,24 @@
+[
+ {
+  "student_id": 2,
+  "name": "Ali Khan",
+  "roll_no": "9-01",
+  "submission_id": 1,
+  "status": "reviewed",
+  "submitted_at": "2026-12-11 20:04:11",
+  "marks": 8.0,
+  "grade": null,
+  "file_count": 1
+ },
+ {
+  "student_id": 3,
+  "name": "Sara Ahmed",
+  "roll_no": "9-02",
+  "submission_id": null,
+  "status": "pending",
+  "submitted_at": null,
+  "marks": null,
+  "grade": null,
+  "file_count": 0
+ }
+]

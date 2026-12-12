@@ -1,0 +1,27 @@
+{
+ "scope": "test",
+ "metric": "points",
+ "batch_id": 1,
+ "entries": [
+  {
+   "rank": 1,
+   "student_id": 2,
+   "points": 130,
+   "avg_percent": 100.0,
+   "accuracy": 100.0,
+   "tests_taken": 1,
+   "display_name": "Ali Khan",
+   "is_me": true
+  },
+  {
+   "rank": 2,
+   "student_id": 3,
+   "points": 5,
+   "avg_percent": 0.0,
+   "accuracy": 0.0,
+   "tests_taken": 1,
+   "display_name": "StarS",
+   "is_me": false
+  }
+ ]
+}

@@ -1,0 +1,20 @@
+{
+ "id": 1,
+ "chapter_id": 1,
+ "title": "F=ma?",
+ "body": "Why mass?",
+ "is_resolved": true,
+ "created_at": "2026-12-11 20:04:11",
+ "author_name": "Ali Khan",
+ "author_role": "student",
+ "reply_count": 1,
+ "replies": [
+  {
+   "id": 1,
+   "body": "Inertia.",
+   "created_at": "2026-12-11 20:04:11",
+   "author_name": "Teacher T",
+   "author_role": "teacher"
+  }
+ ]
+}

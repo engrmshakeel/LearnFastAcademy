@@ -1,0 +1,4 @@
+type,question,option_a,option_b,option_c,option_d,option_e,correct,marks,explanation,topic,book_title,page
+mcq,What is the SI unit of force?,Joule,Newton,Watt,Pascal,,B,1,Force is measured in newtons (N).,units,Physics 9,45
+mcq,"Which law states F = ma?",Newton's first law,Newton's second law,Newton's third law,Law of gravitation,,B,2,The second law relates force to mass and acceleration.,newton-laws,Physics 9,48
+short,Chemical symbol of sodium?,,,,,,Na|na,1,From the Latin name natrium.,elements,Chemistry 9,12

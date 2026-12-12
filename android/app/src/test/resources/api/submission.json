@@ -1,0 +1,23 @@
+{
+ "id": 1,
+ "assignment_id": 1,
+ "assignment_title": "Exercise 3.1",
+ "student_id": 2,
+ "student_name": "Ali Khan",
+ "note": "done",
+ "status": "reviewed",
+ "submitted_at": "2026-12-11 20:04:11",
+ "marks": 8.0,
+ "max_marks": 10.0,
+ "grade": null,
+ "feedback": "Good",
+ "reviewed_at": "2026-12-11 20:04:11",
+ "files": [
+  {
+   "id": 3,
+   "name": "p1.png",
+   "mime": "image/png",
+   "size_bytes": 69
+  }
+ ]
+}

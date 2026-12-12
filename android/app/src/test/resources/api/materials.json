@@ -1,0 +1,36 @@
+[
+ {
+  "id": 1,
+  "batch_id": 1,
+  "subject_id": 1,
+  "subject_name": "Physics",
+  "chapter_id": 1,
+  "chapter_title": "Forces",
+  "kind": "book",
+  "title": "Physics 9",
+  "author": "PTB",
+  "publisher": null,
+  "edition": null,
+  "description": null,
+  "file_id": 1,
+  "size_bytes": 2045,
+  "sha256": "59abda8cad74eae3a1f3b4c52838b17166f74a20054ae41f137c55287ba00a9d",
+  "page_count": null,
+  "seq": 0,
+  "updated_at": "2026-12-11 20:04:11",
+  "citations": [
+   {
+    "id": 1,
+    "material_id": null,
+    "book_title": "Physics 9",
+    "author": null,
+    "publisher": null,
+    "chapter_label": "Ch 3",
+    "page": 45,
+    "video_id": null,
+    "timestamp_sec": null,
+    "note": null
+   }
+  ]
+ }
+]

@@ -1,0 +1,233 @@
+<?php
+declare(strict_types=1);
+
+namespace LFA;
+
+final class Auth
+{
+    public static function issueTokens(array $user, ?string $device = null): array
+    {
+        $ttl = (int) Config::get('access_ttl_sec', 3600);
+        $access = Jwt::encode([
+            'sub' => (int) $user['id'],
+            'role' => $user['role'],
+            'typ' => 'access',
+            'iat' => time(),
+            'exp' => time() + $ttl,
+        ]);
+        $refresh = bin2hex(random_bytes(32));
+        Db::insert('refresh_tokens', [
+            'user_id' => $user['id'],
+            'token_hash' => hash('sha256', $refresh),
+            'device' => $device ? mb_substr($device, 0, 120) : null,
+            'expires_at' => date('Y-m-d H:i:s', time() + 86400 * (int) Config::get('refresh_ttl_days', 60)),
+        ]);
+        return [
+            'access_token' => $access,
+            'refresh_token' => $refresh,
+            'expires_in' => $ttl,
+            'user' => self::publicUser($user),
+        ];
+    }
+
+    /** Resolve the bearer token, or a signed ?st= stream token for media URLs. */
+    public static function authenticate(Request $req): ?array
+    {
+        $hdr = $req->header('authorization') ?? '';
+        $claims = null;
+        if (preg_match('/^Bearer\s+(\S+)$/i', $hdr, $m)) {
+            $claims = Jwt::decode($m[1]);
+            if ($claims && ($claims['typ'] ?? '') !== 'access') $claims = null;
+        }
+        if (!$claims) return null;
+        $user = Db::one("SELECT * FROM users WHERE id = ? AND is_active = 1 AND approval_status = 'approved'", [$claims['sub']]);
+        return $user ? self::effective($user) : null;
+    }
+
+    /**
+     * The admin has every teacher permission ("all access") plus the admin panel:
+     * for permission checks the admin acts as a teacher, while 'real_role' keeps 'admin'.
+     */
+    public static function effective(array $user): array
+    {
+        $user['is_main_admin'] = $user['role'] === 'admin';
+        // v1.4: a teacher with extended access is a co-admin (admin panel), the main admin keeps full control.
+        $user['is_admin'] = $user['is_main_admin'] || ($user['role'] === 'teacher' && !empty($user['extended_access']));
+        $user['real_role'] = $user['role'];
+        if ($user['is_main_admin']) $user['role'] = 'teacher';
+        return $user;
+    }
+
+    /** Sign-in gate shared by login, refresh and every request. */
+    public static function assertCanSignIn(array $user): void
+    {
+        if (!$user['is_active']) throw HttpError::forbidden('This account has been deactivated. Contact your academy.');
+        if ($user['approval_status'] === 'pending') {
+            throw new HttpError(403, 'approval_pending', 'Your account is waiting for approval by the academy. Please try again later.');
+        }
+        if ($user['approval_status'] === 'rejected') {
+            throw new HttpError(403, 'approval_rejected', 'Your sign-up request was not approved. Please contact the academy.');
+        }
+        if ($user['role'] === 'student' && !Settings::on('students_access_enabled')) {
+            throw new HttpError(403, 'access_paused', 'Student access is paused by the academy right now. Please try again later.');
+        }
+    }
+
+    public static function require(Request $req, ?string $role = null): array
+    {
+        $user = $req->user ?? throw new HttpError(401, 'unauthenticated', 'Please sign in again.');
+        if ($user['role'] === 'student' && !Settings::on('students_access_enabled')) {
+            throw new HttpError(403, 'access_paused', 'Student access is paused by the academy right now. Please try again later.');
+        }
+        if ($role === 'admin') {
+            if (empty($user['is_admin'])) throw HttpError::forbidden('Only the academy admin can do this.');
+            return $user;
+        }
+        if ($role !== null && $user['role'] !== $role) {
+            throw HttpError::forbidden($role === 'teacher'
+                ? 'Only the teacher can do this.' : 'Only students can do this.');
+        }
+        return $user;
+    }
+
+    public static function publicUser(array $u): array
+    {
+        return [
+            'id' => (int) $u['id'],
+            'role' => $u['real_role'] ?? $u['role'],
+            'name' => $u['name'],
+            'email' => $u['email'],
+            'phone' => $u['phone'],
+            'roll_no' => $u['roll_no'],
+            'handle' => $u['handle'],
+            'show_full_name' => (bool) $u['show_full_name'],
+            'avatar_file_id' => $u['avatar_file_id'] !== null ? (int) $u['avatar_file_id'] : null,
+            'whatsapp' => $u['whatsapp'] ?? null,
+            'approval_status' => $u['approval_status'] ?? 'approved',
+            'is_admin' => ($u['real_role'] ?? $u['role']) === 'admin' || ($u['role'] === 'teacher' && !empty($u['extended_access'])),
+            'is_main_admin' => ($u['real_role'] ?? $u['role']) === 'admin',
+            'extended_access' => !empty($u['extended_access']),
+        ];
+    }
+
+    public const PROFILE_FIELDS = ['class_level', 'subjects', 'preferred_timing', 'parent_name', 'area', 'qualification', 'experience_years', 'bio'];
+
+    /** Sign-up details for a user (empty object when none). */
+    public static function profile(int $userId): array
+    {
+        $p = Db::one('SELECT * FROM user_profiles WHERE user_id = ?', [$userId]) ?? [];
+        $out = [];
+        foreach (self::PROFILE_FIELDS as $f) $out[$f] = $p[$f] ?? null;
+        if ($out['experience_years'] !== null) $out['experience_years'] = (int) $out['experience_years'];
+        return $out;
+    }
+
+    public static function saveProfile(int $userId, array $data): void
+    {
+        $fields = array_intersect_key($data, array_flip(self::PROFILE_FIELDS));
+        if (!$fields) return;
+        $cols = implode(', ', array_keys($fields));
+        $marks = implode(', ', array_fill(0, count($fields), '?'));
+        $upd = implode(', ', array_map(static fn ($c) => "$c = VALUES($c)", array_keys($fields)));
+        Db::exec("INSERT INTO user_profiles (user_id, $cols) VALUES (?, $marks) ON DUPLICATE KEY UPDATE $upd", [$userId, ...array_values($fields)]);
+    }
+
+    /** v1.4 rule: a teacher without admin access sees only the classes and students assigned to them. */
+    public static function isScopedTeacher(array $user): bool
+    {
+        return $user['role'] === 'teacher' && empty($user['is_admin']);
+    }
+
+    /**
+     * Batches a user can see: admin / co-admin → all; teacher → classes they created, teach a subject in
+     * (the subject's default teacher) or were assigned to for a student; student → approved memberships.
+     */
+    public static function batchIds(array $user): array
+    {
+        if ($user['role'] === 'teacher') {
+            if (!self::isScopedTeacher($user)) {
+                return array_map('intval', array_column(Db::all('SELECT id FROM batches'), 'id'));
+            }
+            $t = (int) $user['id'];
+            return array_map('intval', array_column(Db::all(
+                "SELECT id FROM batches WHERE created_by = $t
+                 UNION SELECT batch_id FROM subjects WHERE teacher_id = $t
+                 UNION SELECT batch_id FROM student_subject_teachers WHERE teacher_id = $t",
+            ), 'id'));
+        }
+        return array_map('intval', array_column(
+            Db::all('SELECT batch_id FROM batch_students WHERE student_id = ? AND (access_until IS NULL OR access_until > NOW())', [$user['id']]),
+            'batch_id',
+        ));
+    }
+
+    public static function assertBatchAccess(array $user, int $batchId): void
+    {
+        if ($user['role'] === 'teacher') {
+            if (!Db::value('SELECT 1 FROM batches WHERE id = ?', [$batchId])) throw HttpError::notFound('Batch');
+            if (self::isScopedTeacher($user) && !in_array($batchId, self::batchIds($user), true)) {
+                throw HttpError::forbidden('This class is not assigned to you. Ask the academy admin.');
+            }
+            return;
+        }
+        if (!in_array($batchId, self::batchIds($user), true)) {
+            throw HttpError::forbidden(Db::value('SELECT is_course FROM batches WHERE id = ?', [$batchId])
+                ? 'Enrol in this course to open its lessons.' : 'Your request to join this class has not been approved yet.');
+        }
+    }
+
+    /** Admins, co-admins and the class creator manage a class (details, subjects, members). */
+    public static function assertCanManageBatch(array $user, int $batchId): void
+    {
+        self::assertBatchAccess($user, $batchId);
+        if (self::isScopedTeacher($user) && (int) Db::value('SELECT created_by FROM batches WHERE id = ?', [$batchId]) !== (int) $user['id']) {
+            throw HttpError::forbidden('Only the academy admin can change this class.');
+        }
+    }
+
+    /**
+     * SQL condition limiting a student column to the students a scoped teacher teaches. A student is the teacher's
+     * when the teacher created the class or teaches at least one subject to that student: the per-student
+     * assignment if one exists, otherwise the subject's default teacher. Admins: no limit.
+     */
+    public static function studentScopeSql(array $user, string $studentCol, string $batchCol): string
+    {
+        if (!self::isScopedTeacher($user)) return '1 = 1';
+        $t = (int) $user['id'];
+        return "($batchCol IN (SELECT id FROM batches WHERE created_by = $t) OR EXISTS (
+                  SELECT 1 FROM subjects sx LEFT JOIN student_subject_teachers stx ON stx.subject_id = sx.id AND stx.student_id = $studentCol
+                  WHERE sx.batch_id = $batchCol AND COALESCE(stx.teacher_id, sx.teacher_id) = $t))";
+    }
+
+    /** For teacher-only edits of a row that belongs to a class (assignment, test, video, …). */
+    public static function guardRow(array $user, string $table, int $id): void
+    {
+        if (!self::isScopedTeacher($user)) return;
+        $batchId = Db::value("SELECT batch_id FROM $table WHERE id = ?", [$id]);
+        if ($batchId !== null) self::assertBatchAccess($user, (int) $batchId);
+    }
+
+    /** A scoped teacher may only open students they teach in some class. */
+    public static function assertStudentVisible(array $user, int $studentId): void
+    {
+        if (!self::isScopedTeacher($user)) return;
+        $ok = Db::value('SELECT 1 FROM batch_students bs WHERE bs.student_id = ? AND ' . self::studentScopeSql($user, 'bs.student_id', 'bs.batch_id') . ' LIMIT 1', [$studentId]);
+        if (!$ok) throw HttpError::forbidden('This student is not assigned to you.');
+    }
+
+    /** Short-lived HMAC token so ExoPlayer / DownloadManager can use plain URLs. */
+    public static function streamToken(int $fileId, int $userId): string
+    {
+        $exp = time() + (int) Config::get('stream_ttl_sec', 21600);
+        $sig = hash_hmac('sha256', "$fileId|$userId|$exp", Config::get('jwt_secret'));
+        return "$userId.$exp." . substr($sig, 0, 40);
+    }
+
+    public static function verifyStreamToken(int $fileId, string $token): ?int
+    {
+        $p = explode('.', $token);
+        if (count($p) !== 3 || (int) $p[1] < time()) return null;
+        $sig = substr(hash_hmac('sha256', "$fileId|{$p[0]}|{$p[1]}", Config::get('jwt_secret')), 0, 40);
+        return hash_equals($sig, $p[2]) ? (int) $p[0] : null;
+    }
+}

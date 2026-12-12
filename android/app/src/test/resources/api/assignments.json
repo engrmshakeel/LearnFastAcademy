@@ -1,0 +1,20 @@
+[
+ {
+  "id": 1,
+  "batch_id": 1,
+  "subject_id": 1,
+  "subject_name": "Physics",
+  "chapter_id": null,
+  "chapter_title": null,
+  "title": "Exercise 3.1",
+  "instructions": null,
+  "prompt_file_id": null,
+  "due_at": "2026-12-31 20:00:00",
+  "max_marks": 10.0,
+  "allow_late": true,
+  "citations": [],
+  "student_count": 2,
+  "submitted_count": 1,
+  "reviewed_count": 1
+ }
+]

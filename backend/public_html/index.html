@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Learn Fast Academy — home tuition, made smarter</title>
+<meta name="description" content="Learn Fast Academy: study materials, video lessons, assignments, tests, scoreboards, attendance, fees and a class discussion room — on the web and on Android.">
+<meta name="theme-color" content="#4F46E5">
+<link rel="icon" href="/assets/img/icon.svg" type="image/svg+xml">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="stylesheet" href="/assets/css/lfa.css?v=14">
+</head>
+<body>
+<div class="landing">
+  <span class="bubble" style="width:420px;height:420px;left:-140px;bottom:-160px"></span>
+  <span class="bubble" style="width:260px;height:260px;right:8%;top:-90px"></span>
+  <span class="bubble" style="width:120px;height:120px;left:42%;top:18%"></span>
+
+  <nav>
+    <a class="brand" href="/" aria-label="Learn Fast Academy home"><span id="navlogo"></span> <span class="brand-text">Learn Fast Academy</span></a>
+    <div class="row">
+      <a class="nav-link" href="/find-tutor">Find a tutor</a>
+      <a class="nav-link" href="/become-tutor">Become a tutor</a>
+      <button class="icon-btn" id="theme" title="Light / dark" aria-label="Switch light or dark mode" style="color:#fff"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
+      <a class="btn outline" id="continue" href="/app/home" style="color:#fff;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.6)" hidden>Open my classroom <span aria-hidden="true">→</span></a>
+    </div>
+  </nav>
+
+  <main class="hero">
+    <section class="hero-copy fade-up">
+      <div id="herologo" style="display:inline-block;margin-bottom:14px"></div>
+      <h1>Your home tuition classroom, <em>anywhere</em>.</h1>
+      <p class="lead">Books, video lessons, homework, tests and progress — together with your teacher and classmates. Sign in on the web or with the Android app; it's the same account.</p>
+      <div class="features">
+        <div class="feature"><span class="ic">📚</span> Books &amp; video lessons</div>
+        <div class="feature"><span class="ic">📝</span> Homework &amp; MCQ tests</div>
+        <div class="feature"><span class="ic">🏆</span> Scoreboards &amp; leaderboard</div>
+        <div class="feature"><span class="ic">💬</span> Class discussion room</div>
+        <div class="feature"><span class="ic">📅</span> Attendance &amp; fees</div>
+        <div class="feature"><span class="ic">📈</span> Weak-topic insights</div>
+        <div class="feature"><span class="ic">🎓</span> Paid video courses</div>
+        <div class="feature"><span class="ic">🎥</span> Live online classes</div>
+      </div>
+      <div class="cta-row"><a class="btn light" href="/find-tutor">🔎 Find a tutor</a><a class="btn glass" href="/become-tutor">🧑‍🏫 Become a tutor</a></div>
+      <div class="store"><span>📱 Android app available from your academy</span><span>·</span><a href="/app/whats-new" style="color:#fff;text-decoration:underline">What's new in 1.4</a></div>
+    </section>
+
+    <section class="auth-card fade-up" style="animation-delay:.1s" aria-label="Sign in or create an account">
+      <div class="tabs" role="tablist">
+        <button type="button" role="tab" data-tab="signin" class="on" aria-selected="true">Sign in</button>
+        <button type="button" role="tab" data-tab="signup" aria-selected="false">Create account</button>
+      </div>
+      <div id="authbody"></div>
+    </section>
+  </main>
+  <footer>Secured over HTTPS · learnfastacademy.site · Version 1.4</footer>
+</div>
+<noscript><p style="text-align:center;padding:16px">Please turn on JavaScript to use Learn Fast Academy.</p></noscript>
+<script type="module" src="/assets/js/landing.js?v=14"></script>
+</body>
+</html>

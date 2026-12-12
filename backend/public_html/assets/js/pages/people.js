@@ -1,0 +1,179 @@
+import { html, mount, $, $$, get, post, patch, put, del, modal, toast, confirmBox, fmtDate, pct, formJson } from '../core.js?v=14';
+import { header, batch, state, isTeacher, needBatch, empty, route, nav, loadSession } from '../app.js?v=14';
+import { input, onClick } from './_ui.js?v=14';
+
+const A = '/app';
+
+function tempPassword(name, pw) {
+  modal({ title: 'Temporary password', submit: 'Copy & close', cancel: null, body: html`<p>Share this with <b>${name}</b>. They sign in with their phone, email or roll number and can change it in Settings.</p>
+    <div class="card" style="font-size:1.5rem;font-weight:800;text-align:center;letter-spacing:.05em;background:var(--primary-c)">${pw}</div>`,
+    onSubmit: async () => { try { await navigator.clipboard.writeText(pw); toast('Copied'); } catch { /* ignore */ } } });
+}
+
+// ------------------------------------------------------------------ students
+export async function students({ el, query }) {
+  header({ title: 'Students', sub: 'Accounts, batches & passwords', batchPicker: true, actions: html`<button class="btn tonal sm" id="add">＋ Student</button>` });
+  const b = batch();
+  const list = await get('/students', { q: query.q });
+  const batchName = (id) => state.batches.find((x) => x.id === id)?.name;
+  mount(el, html`<form class="row" style="margin-bottom:12px" id="search"><input class="input grow" name="q" value="${query.q || ''}" placeholder="Search name, roll no, phone"><button class="btn outline">Search</button></form>
+    ${list.length ? html`<div class="card flush">${list.map((u) => html`<div class="li"><div class="bub ${u.is_active ? 'ocean' : 'rose'}">${u.name.slice(0, 1)}</div>
+      <div class="grow"><div class="t">${u.name}${u.roll_no ? html` <span class="small muted">#${u.roll_no}</span>` : ''}${u.is_active ? '' : html` <span class="badge bad">Off</span>`}</div>
+        <div class="s">${[u.phone || u.email, u.batch_ids.map(batchName).filter(Boolean).join(', ') || 'No batch'].filter(Boolean).join(' · ')}</div></div>
+      <button class="btn ghost sm" data-edit="${u.id}">Edit</button><button class="btn ghost sm" data-reset="${u.id}" data-name="${u.name}">Password</button>
+      <a class="btn ghost sm" href="${A}/progress/${u.id}?name=${encodeURIComponent(u.name)}" data-link>Progress</a></div>`)}</div>`
+    : empty('👥', 'No students yet', 'Add your home-tuition students; each gets a temporary password to sign in.')}`);
+  $('#search', el).addEventListener('submit', (e) => { e.preventDefault(); nav('/students?q=' + encodeURIComponent(e.target.q.value)); });
+  $('#add').addEventListener('click', () => modal({ title: 'New student', body: html`${input('name', 'Full name', '', { required: true })}
+      <div class="form-grid">${input('phone', 'Mobile number', '', { type: 'tel' })}${input('roll_no', 'Roll no.', '')}${input('email', 'Email (optional)', '', { type: 'email' })}${input('guardian_phone', 'Parent phone', '', { type: 'tel' })}</div>
+      <div class="field"><span>Batches</span><div class="chips">${state.batches.map((x) => html`<label class="chip"><input type="checkbox" name="batch" value="${x.id}" ${b && x.id === b.id ? 'checked' : ''}> ${x.name}</label>`)}</div></div>`,
+    onSubmit: async (fd) => {
+      const body = formJson(fd); delete body.batch; body.batch_ids = fd.getAll('batch').map(Number);
+      const u = await post('/students', body); route(); tempPassword(u.name, u.temporary_password);
+    } }));
+  onClick(el, '[data-edit]', (d) => {
+    const u = list.find((x) => x.id === Number(d.edit));
+    modal({ title: 'Edit student', body: html`${input('name', 'Full name', u.name, { required: true })}
+      <div class="form-grid">${input('phone', 'Mobile number', u.phone, { type: 'tel' })}${input('roll_no', 'Roll no.', u.roll_no)}${input('email', 'Email', u.email, { type: 'email' })}${input('guardian_phone', 'Parent phone', u.guardian_phone, { type: 'tel' })}</div>
+      <div class="field"><span>Batches</span><div class="chips">${state.batches.map((x) => html`<label class="chip"><input type="checkbox" name="batch" value="${x.id}" ${u.batch_ids.includes(x.id) ? 'checked' : ''}> ${x.name}</label>`)}</div></div>
+      <label class="check"><input type="checkbox" name="is_active" ${u.is_active ? 'checked' : ''}> Account active</label>`,
+      onSubmit: async (fd) => {
+        const body = formJson(fd, { drop: false }); delete body.batch; body.is_active = fd.get('is_active') === 'on';
+        for (const k of ['phone', 'email', 'guardian_phone', 'roll_no']) if (!body[k]) delete body[k];
+        await patch(`/students/${u.id}`, body);
+        const want = new Set(fd.getAll('batch').map(Number));
+        for (const x of state.batches) {
+          if (want.has(x.id) && !u.batch_ids.includes(x.id)) await post(`/batches/${x.id}/students`, { student_ids: [u.id] });
+          if (!want.has(x.id) && u.batch_ids.includes(x.id)) await del(`/batches/${x.id}/students/${u.id}`);
+        }
+        toast('Saved'); route();
+      } });
+  });
+  onClick(el, '[data-reset]', async (d) => {
+    if (!(await confirmBox(`Reset ${d.name}'s password?`, 'They will be signed out on every phone and need the new temporary password.', 'Reset', false))) return;
+    const r = await post(`/students/${d.reset}/reset-password`); tempPassword(d.name, r.temporary_password);
+  });
+}
+
+// ------------------------------------------------------------------ batches
+const batchFields = (b = {}) => html`${input('name', 'Batch name', b.name, { required: true, ph: 'Class 9 – Evening' })}
+  <div class="form-grid">${input('grade', 'Class / grade', b.grade)}${input('time_slot', 'Time', b.time_slot, { ph: '5–6 PM' })}${input('days', 'Days', b.days, { ph: 'Mon–Fri' })}
+  ${input('monthly_fee', 'Monthly fee (Rs)', b.monthly_fee, { type: 'number', min: 0 })}</div>${input('location_note', 'Location note', b.location_note)}`;
+
+export async function batches({ el }) {
+  header({ title: 'Batches', sub: 'Your tuition groups', actions: html`<button class="btn tonal sm" id="add">＋ Batch</button>` });
+  const list = await get('/batches'); state.batches = list;
+  mount(el, list.length ? html`<div class="grid">${list.map((b) => html`<a class="card" href="${A}/batches/${b.id}" data-link style="color:inherit;text-decoration:none">
+      <div class="row"><div class="bub ${b.is_archived ? 'rose' : 'royal'}">👥</div><div class="grow"><div class="t">${b.name}</div>
+      <div class="small muted">${[b.grade && 'Class ' + b.grade, b.days, b.time_slot].filter(Boolean).join(' · ')}</div></div></div>
+      <div class="small" style="margin-top:8px">${b.student_count} student(s)${b.monthly_fee ? ' · Rs ' + b.monthly_fee + '/month' : ''}${b.is_archived ? ' · archived' : ''}</div></a>`)}</div>`
+    : empty('🗂️', 'No batches yet', 'Create a batch for each class or time slot.'));
+  $('#add').addEventListener('click', () => modal({ title: 'New batch', body: batchFields(),
+    onSubmit: async (fd) => { const b = await post('/batches', formJson(fd, { numbers: ['monthly_fee'] })); await loadSession(true); toast('Batch created'); nav(`/batches/${b.id}`); } }));
+}
+
+export { batchDetail as batch };
+async function batchDetail({ el, params }) {
+  const [b, members, all] = await Promise.all([get(`/batches/${params.id}`), get(`/batches/${params.id}/students`), get('/students')]);
+  header({ title: b.name, sub: [b.grade && 'Class ' + b.grade, b.days, b.time_slot].filter(Boolean).join(' · '), back: '/batches',
+    actions: html`<button class="btn tonal sm" id="edit">Edit</button>` });
+  const inIds = new Set(members.map((m) => m.id));
+  mount(el, html`<div class="row wrap" style="margin-bottom:12px">
+      <a class="btn outline sm" href="${A}/attendance" data-link>📅 Attendance</a><a class="btn outline sm" href="${A}/fees" data-link>💳 Fees</a>
+      <a class="btn outline sm" href="${A}/content" data-link>📚 Syllabus</a><a class="btn outline sm" href="${A}/insights" data-link>📊 Insights</a></div>
+    <div class="sec">Students (${members.length}) <button class="btn tonal sm" id="addst">＋ Add students</button></div>
+    <div class="card flush">${members.map((m) => html`<div class="li"><div class="bub sm ocean">${m.name.slice(0, 1)}</div><div class="grow"><div class="t">${m.name}</div><div class="s">${[m.roll_no && '#' + m.roll_no, m.phone].filter(Boolean).join(' · ')}</div></div>
+      <button class="btn ghost sm" data-rm="${m.id}" data-name="${m.name}" style="color:var(--error)">Remove</button></div>`)}
+      ${members.length ? '' : html`<div class="li s">No students in this batch yet.</div>`}</div>`);
+  if (b.id !== state.batchId) { state.batchId = b.id; localStorage.setItem('lfa.batch', String(b.id)); }
+  $('#edit').addEventListener('click', () => modal({ title: 'Edit batch', body: html`${batchFields(b)}<label class="check"><input type="checkbox" name="is_archived" ${b.is_archived ? 'checked' : ''}> Archived (finished)</label>`,
+    onSubmit: async (fd) => { const body = formJson(fd, { numbers: ['monthly_fee'], drop: false }); body.is_archived = fd.get('is_archived') === 'on'; if (body.monthly_fee === 0 && !fd.get('monthly_fee')) body.monthly_fee = null;
+      await patch(`/batches/${b.id}`, body); await loadSession(true); toast('Saved'); route(); } }));
+  $('#addst').addEventListener('click', () => {
+    const others = all.filter((s) => !inIds.has(s.id) && s.is_active);
+    modal({ title: 'Add students', body: others.length ? html`<div class="stack" style="gap:6px">${others.map((s) => html`<label class="check"><input type="checkbox" name="sid" value="${s.id}"> ${s.name}${s.roll_no ? ' #' + s.roll_no : ''}</label>`)}</div>`
+      : html`<p class="muted">Every student is already in this batch. Create new students on the <a href="${A}/students" data-link>Students</a> page.</p>`,
+      submit: others.length ? 'Add' : null, onSubmit: async (fd) => { const ids = fd.getAll('sid').map(Number); if (ids.length) await post(`/batches/${b.id}/students`, { student_ids: ids }); toast('Added'); route(); } });
+  });
+  onClick(el, '[data-rm]', async (d) => { if (await confirmBox(`Remove ${d.name} from ${b.name}?`, 'Their account and results stay; they just leave this batch.', 'Remove')) { await del(`/batches/${b.id}/students/${d.rm}`); route(); } });
+}
+
+// ------------------------------------------------------------------ attendance
+const AT = { present: ['Present', 'ok'], late: ['Late', 'warn'], absent: ['Absent', 'bad'], excused: ['Excused', 'info'] };
+export async function attendance({ el }) {
+  if (!isTeacher()) {
+    header({ title: 'My attendance' });
+    const r = await get('/me/attendance');
+    mount(el, html`<div class="stats"><div class="stat mint"><div class="v">${pct(r.attendance_percent)}</div><div class="l">Attendance</div></div>
+        <div class="stat ocean"><div class="v">${r.sessions.length}</div><div class="l">Classes</div></div></div>
+      <div class="sec">Classes</div><div class="card flush">${r.sessions.map((s) => html`<div class="li"><div class="grow"><div class="t">${fmtDate(s.session_date)}</div><div class="s">${s.topic || ''}</div></div>
+        ${s.status ? html`<span class="badge ${AT[s.status][1]}">${AT[s.status][0]}</span>` : html`<span class="badge">Not marked</span>`}</div>`)}
+        ${r.sessions.length ? '' : html`<div class="li s">No classes recorded yet.</div>`}</div>`);
+    return;
+  }
+  const b = batch();
+  header({ title: 'Attendance', sub: 'Class sessions', batchPicker: true, actions: b ? html`<button class="btn tonal sm" id="add">＋ Class</button>` : '' });
+  if (!b) { mount(el, needBatch()); return; }
+  const list = await get(`/batches/${b.id}/sessions`);
+  mount(el, list.length ? html`<div class="card flush">${list.map((s) => html`<a class="li" href="${A}/attendance/${s.id}?title=${encodeURIComponent(fmtDate(s.session_date) + (s.topic ? ' · ' + s.topic : ''))}" data-link>
+      <div class="bub royal">📅</div><div class="grow"><div class="t">${fmtDate(s.session_date)}${s.start_time ? ' · ' + s.start_time.slice(0, 5) : ''}</div><div class="s">${[s.subject_name, s.topic].filter(Boolean).join(' · ') || 'Class'}</div></div>
+      <span class="badge ${s.marked_count ? 'ok' : ''}">${s.marked_count ? `${s.present_count}/${s.marked_count} present` : 'Not marked'}</span></a>`)}</div>`
+    : empty('📅', 'No classes yet', 'Add a class to take attendance.'));
+  $('#add')?.addEventListener('click', () => modal({ title: 'New class', body: html`<div class="form-grid">${input('session_date', 'Date', new Date().toISOString().slice(0, 10), { type: 'date', required: true })}
+      ${input('start_time', 'Start', '', { type: 'time' })}${input('end_time', 'End', '', { type: 'time' })}</div>${input('topic', 'Topic (optional)')}${input('notes', 'Notes', '', { textarea: true, rows: 2 })}`,
+    onSubmit: async (fd) => { const s = await post(`/batches/${b.id}/sessions`, formJson(fd)); toast('Class added'); nav(`/attendance/${s.id}?title=${encodeURIComponent(fmtDate(s.session_date))}`); } }));
+}
+
+export async function attendanceSheet({ el, params, query }) {
+  const rows = await get(`/sessions/${params.id}/attendance`);
+  header({ title: 'Take attendance', sub: query.title || '', back: '/attendance', actions: html`<button class="btn tonal sm" id="delete">Delete class</button>` });
+  const val = new Map(rows.map((r) => [Number(r.student_id), r.status || '']));
+  const draw = () => mount(el, html`<div class="row wrap" style="margin-bottom:12px"><button class="btn outline sm" id="allp">Everyone present</button><span class="small muted grow">${[...val.values()].filter((v) => v === 'present' || v === 'late').length} of ${rows.length} present</span></div>
+    <div class="card flush">${rows.map((r) => html`<div class="li"><div class="grow"><div class="t">${r.name}</div>${r.roll_no ? html`<div class="s">#${r.roll_no}</div>` : ''}</div>
+      <div class="chips">${Object.entries(AT).map(([k, [l]]) => html`<button class="chip ${val.get(Number(r.student_id)) === k ? 'on' : ''}" data-s="${r.student_id}" data-v="${k}">${l}</button>`)}</div></div>`)}
+      ${rows.length ? '' : html`<div class="li s">No students in this batch.</div>`}</div>
+    <div style="margin-top:14px;text-align:right"><button class="btn" id="save">Save attendance</button></div>`);
+  const wire = () => {
+    $$('[data-s]', el).forEach((c) => c.addEventListener('click', () => { val.set(Number(c.dataset.s), c.dataset.v); draw(); wire(); }));
+    $('#allp', el).addEventListener('click', () => { rows.forEach((r) => { if (!val.get(Number(r.student_id))) val.set(Number(r.student_id), 'present'); }); draw(); wire(); });
+    $('#save', el).addEventListener('click', async () => {
+      await put(`/sessions/${params.id}/attendance`, { records: [...val.entries()].filter(([, v]) => v).map(([student_id, status]) => ({ student_id, status })) });
+      toast('Attendance saved'); nav('/attendance');
+    });
+  };
+  draw(); wire();
+  $('#delete').addEventListener('click', async () => { if (await confirmBox('Delete this class?', 'Its attendance is deleted too.')) { await del(`/sessions/${params.id}`); nav('/attendance'); } });
+}
+
+// ------------------------------------------------------------------ fees
+const FEE = { paid: ['Paid', 'ok'], due: ['Due', 'bad'], waived: ['Waived', 'info'] };
+export async function fees({ el, query }) {
+  if (!isTeacher()) {
+    header({ title: 'My fees' });
+    const list = await get('/fees');
+    mount(el, list.length ? html`<div class="card flush">${list.map((f) => html`<div class="li"><div class="bub ${f.status === 'paid' ? 'mint' : 'rose'}">💳</div>
+      <div class="grow"><div class="t">${monthName(f.period)}</div><div class="s">${f.batch_name}${f.paid_at ? ' · paid ' + fmtDate(f.paid_at) : f.due_date ? ' · due ' + fmtDate(f.due_date) : ''}</div></div>
+      <b>Rs ${f.amount ?? '—'}</b> <span class="badge ${FEE[f.status]?.[1]}">${FEE[f.status]?.[0] || f.status}</span></div>`)}</div>` : empty('💳', 'No fee records yet'));
+    return;
+  }
+  const b = batch();
+  const period = /^\d{4}-\d{2}$/.test(query.period || '') ? query.period : new Date().toISOString().slice(0, 7);
+  header({ title: 'Fee records', sub: monthName(period), batchPicker: true });
+  if (!b) { mount(el, needBatch()); return; }
+  const rows = await get('/fees', { batch_id: b.id, period });
+  const paid = rows.filter((r) => r.status === 'paid');
+  mount(el, html`<div class="row wrap" style="margin-bottom:12px"><input class="input" type="month" id="period" value="${period}" style="width:auto"></div>
+    <div class="stats"><div class="stat mint"><div class="v">${paid.length}/${rows.length}</div><div class="l">Paid</div></div>
+      <div class="stat ocean"><div class="v">Rs ${paid.reduce((s, r) => s + (r.amount || 0), 0)}</div><div class="l">Collected</div></div></div>
+    <div class="card flush" style="margin-top:12px">${rows.map((r) => html`<div class="li"><div class="grow"><div class="t">${r.name}</div><div class="s">Rs ${r.amount ?? r.expected_amount ?? '—'}${r.paid_at ? ' · paid ' + fmtDate(r.paid_at) : ''}</div></div>
+      ${r.status ? html`<span class="badge ${FEE[r.status][1]}">${FEE[r.status][0]}</span>` : html`<span class="badge">No record</span>`}
+      <button class="btn ghost sm" data-fee="${r.student_id}">Update</button></div>`)}${rows.length ? '' : html`<div class="li s">No students in this batch.</div>`}</div>`);
+  $('#period', el).addEventListener('change', (e) => nav('/fees?period=' + e.target.value));
+  onClick(el, '[data-fee]', (d) => {
+    const r = rows.find((x) => String(x.student_id) === d.fee);
+    modal({ title: `${r.name} · ${monthName(period)}`, body: html`<div class="form-grid">${input('amount', 'Amount (Rs)', r.amount ?? r.expected_amount ?? '', { type: 'number', min: 0, required: true })}
+        ${input('status', 'Status', r.status || 'paid', { options: [['paid', 'Paid'], ['due', 'Due'], ['waived', 'Waived']] })}${input('due_date', 'Due date', r.due_date, { type: 'date' })}</div>${input('note', 'Note', r.note)}`,
+      onSubmit: async (fd) => { await put('/fees', { ...formJson(fd, { numbers: ['amount'] }), batch_id: b.id, student_id: r.student_id, period }); toast('Saved'); route(); } });
+  });
+}
+const monthName = (p) => { const [y, m] = String(p).split('-'); return new Date(Number(y), Number(m) - 1, 1).toLocaleDateString('en-PK', { month: 'long', year: 'numeric' }); };
