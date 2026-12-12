@@ -1,6 +1,6 @@
-import { html, mount, $, get, post, patch, del, modal, toast, confirmBox, ago, fmtDate } from '../core.js?v=17';
-import { header, batch, isTeacher, isAdmin, needBatch, empty, route, state } from '../app.js?v=17';
-import { onClick, input } from './_ui.js?v=17';
+import { html, mount, $, get, post, patch, del, modal, toast, confirmBox, ago, fmtDate } from '../core.js?v=18';
+import { header, batch, isTeacher, isAdmin, needBatch, empty, route, state } from '../app.js?v=18';
+import { onClick, input } from './_ui.js?v=18';
 
 const A = '/app';
 const COLORS = ['ocean', 'grape', 'sunset', 'mint', 'rose', 'royal'];

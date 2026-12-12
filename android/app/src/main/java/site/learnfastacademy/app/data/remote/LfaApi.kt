@@ -32,6 +32,12 @@ interface LfaApi {
 
     // ---- v1.6 lists, site settings, notification inbox --------------------------
     @GET("lookups") suspend fun lookups(): Lookups
+    // v1.6 stage 3: invoices and fee payments
+    @GET("me/fees") suspend fun myFeeOverview(): FeeOverview
+    @POST("payments") suspend fun submitPayment(@Body body: JsonObject): FeePayment
+    @GET("payments") suspend fun feePayments(@Query("status") status: String? = null, @Query("q") q: String? = null): List<FeePayment>
+    @POST("admin/payments/{id}/approve") suspend fun approvePayment(@Path("id") id: Long, @Body body: JsonObject): FeePayment
+    @POST("admin/payments/{id}/reject") suspend fun rejectPayment(@Path("id") id: Long, @Body body: JsonObject): FeePayment
     @GET("site/config") suspend fun siteConfig(): SiteConfig
     @GET("notifications") suspend fun notifications(@Query("limit") limit: Int = 100): NotificationPage
     @POST("notifications/read") suspend fun markNotificationsRead(@Body body: JsonObject): UnreadCount

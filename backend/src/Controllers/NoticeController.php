@@ -70,6 +70,7 @@ final class NoticeController
         $period = $r->query['period'] ?? date('Y-m');
         return array_map([self::class, 'fee'], Db::all(
             'SELECT u.id AS student_id, u.name, u.roll_no, f.id, f.amount, f.status, f.due_date, f.paid_at, f.note,
+                    f.invoice_no, f.paid_amount, f.last_payment_at, b.monthly_fee,
                     COALESCE(f.amount, b.monthly_fee) AS expected_amount
              FROM batch_students bs JOIN users u ON u.id = bs.student_id JOIN batches b ON b.id = bs.batch_id
              LEFT JOIN fee_records f ON f.student_id = u.id AND f.batch_id = bs.batch_id AND f.period = ?
@@ -81,7 +82,7 @@ final class NoticeController
     /** DECIMAL columns arrive as strings from PDO; send real numbers to the app. */
     private static function fee(array $f): array
     {
-        foreach (['amount', 'expected_amount'] as $k) {
+        foreach (['amount', 'expected_amount', 'paid_amount', 'monthly_fee'] as $k) {
             if (array_key_exists($k, $f)) $f[$k] = $f[$k] === null ? null : (float) $f[$k];
         }
         foreach (['id', 'batch_id', 'student_id'] as $k) {
@@ -110,6 +111,14 @@ final class NoticeController
             [$d['batch_id'], $d['student_id'], $d['period'], $d['amount'], $d['status'], $d['due_date'] ?? null,
              $d['status'] === 'paid' ? date('Y-m-d H:i:s') : null, $d['note'] ?? null],
         );
+        // v1.6 stage 3: keep the invoice number and paid amount in step when the admin edits a record directly
+        FeeController::numberInvoices();
+        try {
+            Db::exec("UPDATE fee_records SET paid_amount = IF(status = 'paid', GREATEST(paid_amount, amount), paid_amount),
+                      last_payment_at = IF(status = 'paid', COALESCE(last_payment_at, paid_at), last_payment_at)
+                      WHERE batch_id = ? AND student_id = ? AND period = ?", [$d['batch_id'], $d['student_id'], $d['period']]);
+        } catch (\PDOException) {
+        }
         Audit::log($r->user, 'fee.upsert', 'fee', null, $d);
         return self::fee(Db::one('SELECT * FROM fee_records WHERE batch_id = ? AND student_id = ? AND period = ?', [$d['batch_id'], $d['student_id'], $d['period']]));
     }

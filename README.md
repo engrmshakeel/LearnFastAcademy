@@ -116,6 +116,11 @@ Upload the changed `backend/src` files, `backend/cron/migrate_v16_2.php` and the
 `php _app/cron/migrate_v16_2.php`. It only creates `user_permissions`; everyone keeps today's access until the main admin switches
 something off on a teacher's page (Admin → user → Permissions).
 
+### Upgrading to 1.6 stage 3 (invoices and fee payments)
+Upload the changed `backend/src` files, `backend/cron/migrate_v16_3.php` and the web assets (now `?v=18`), then run once:
+`php _app/cron/migrate_v16_3.php`. It adds the invoice columns to `fee_records` (numbering existing records and setting
+`paid_amount` on those already paid) and creates the `payments` table. Then use Admin → Fee records → Generate invoices.
+
 `backend/public_html` also holds the website:
 
 | Path | What it is |

@@ -45,6 +45,7 @@ object Changelog {
             ChangeKind.IMPROVED to "\"Video courses\" are now called Paid Courses, with a course type, category and duration.",
             ChangeKind.IMPROVED to "Teachers see their students' fees read-only; only the admin changes fee records.",
             ChangeKind.IMPROVED to "Official academy number: 0300-4097608.",
+            ChangeKind.NEW to "Fees & Payments: see your invoices, submit a payment with the transaction ID, date and screenshot, and follow it from Pending Verification to Approved with a receipt.",
             ChangeKind.NEW to "Permissions: the main admin turns individual co-admin and teacher powers on or off (Admin → user → Permissions). Buttons you may not use are hidden.",
         )),
         Release("1.5", 5, "Payment screenshots, teacher requests & live classes inside the app", listOf(

@@ -135,6 +135,8 @@ class PaymentFormState(pending: Enrollment?, defaultAmount: Double?) {
     var reading by mutableStateOf(false)
     var error by mutableStateOf<String?>(null)
     var freeRequest by mutableStateOf(pending?.freeRequest == true)
+    /** v1.6 stage 3: payment date (YYYY-MM-DD) for fee payments, filled from the screenshot when it can be read. */
+    var paidOn by mutableStateOf(java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date()))
 
     val ready get() = freeRequest || (proof != null && !reading)
 
@@ -146,6 +148,7 @@ class PaymentFormState(pending: Enrollment?, defaultAmount: Double?) {
         f.txnRef?.let { ref = it.take(80) }
         f.amount?.takeIf { it > 0 }?.let { amount = it.toLong().toString() }
         f.method?.takeIf { m -> PAY_METHODS.any { it.first == m } }?.let { method = it }
+        f.date?.takeIf { it.matches(Regex("\\d{4}-\\d{2}-\\d{2}")) }?.let { paidOn = it }
     }
 }
 

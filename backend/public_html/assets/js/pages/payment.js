@@ -1,8 +1,8 @@
 // v1.5 payment screenshots: a paid join / enrolment request needs a picture of the payment. The browser reads the text
 // in the picture (Tesseract.js, on this device, nothing is sent to a third party) and the server turns it into fields:
 // method, amount, transaction ID, date. They fill the form; the admin sees the picture and the checks.
-import { html, $, $$, post, uploadFile, fmtDate, toast } from '../core.js?v=17';
-import { input } from './_ui.js?v=17';
+import { html, $, $$, post, uploadFile, fmtDate, toast } from '../core.js?v=18';
+import { input } from './_ui.js?v=18';
 
 // v1.6: the academy's official methods are JazzCash and Bank Al Habib. Older requests may still say Easypaisa / Other.
 export const PAY_METHODS = [['jazzcash', 'JazzCash'], ['bank', 'Bank Al Habib']];
@@ -127,7 +127,7 @@ export function wirePayment(form, expected) {
       if (text.trim()) { try { found = await post('/payments/read', { text: text.slice(0, 6000) }); } catch { /* reading is a help only */ } }
       status.textContent = 'Screenshot added ✓';
       showFound(read, found, expected);
-      if (found) { setField('method', found.method); setField('amount', found.amount); setField('txn_ref', found.txn_ref); }
+      if (found) { setField('method', found.method); setField('amount', found.amount); setField('txn_ref', found.txn_ref); setField('paid_on', found.date); }
     } catch (e) {
       status.textContent = e.message || 'Upload failed. Try again.';
       thumb.textContent = '⚠️';

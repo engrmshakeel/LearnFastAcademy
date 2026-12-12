@@ -1,8 +1,9 @@
-import { html, mount, $, $$, get, post, patch, put, del, modal, toast, confirmBox, fmtDate, pct, formJson } from '../core.js?v=17';
-import { header, batch, state, isTeacher, isAdmin, needBatch, empty, route, nav, loadSession, can, canCreateClass } from '../app.js?v=17';
-import { input, onClick } from './_ui.js?v=17';
-import { pickStudents, askRemove } from './requests.js?v=17';
-import { payAccounts, wireCopy } from './payment.js?v=17';
+import { html, mount, $, $$, get, post, patch, put, del, modal, toast, confirmBox, fmtDate, pct, formJson } from '../core.js?v=18';
+import { header, batch, state, isTeacher, isAdmin, needBatch, empty, route, nav, loadSession, can, canCreateClass } from '../app.js?v=18';
+import { input, onClick } from './_ui.js?v=18';
+import { pickStudents, askRemove } from './requests.js?v=18';
+import { payAccounts, wireCopy } from './payment.js?v=18';
+import { studentFees } from './fees.js?v=18';
 
 // v1.5: a teacher without admin rights adds or removes students through requests the admin approves.
 const scoped = () => isTeacher() && !isAdmin();
@@ -161,6 +162,7 @@ export async function attendanceSheet({ el, params, query }) {
 // ------------------------------------------------------------------ fees
 const FEE = { paid: ['Paid', 'ok'], due: ['Due', 'bad'], waived: ['Waived', 'info'] };
 export async function fees({ el, query }) {
+  if (!isTeacher()) return studentFees({ el }); // v1.6 stage 3: invoices, payment form and history
   if (!isTeacher()) {
     header({ title: 'Fees & Payments' });
     const [list, site] = await Promise.all([get('/fees'), get('/site/config').catch(() => ({}))]);
@@ -177,7 +179,8 @@ export async function fees({ el, query }) {
   }
   const b = batch();
   const period = /^\d{4}-\d{2}$/.test(query.period || '') ? query.period : new Date().toISOString().slice(0, 7);
-  header({ title: 'Fee records', sub: monthName(period) + (isAdmin() ? '' : ' · view only'), batchPicker: true });
+  header({ title: 'Fee records', sub: monthName(period) + (isAdmin() && can('fees.manage') ? '' : ' · view only'), batchPicker: true,
+    actions: isAdmin() && can('fees.manage') ? html`<button class="btn tonal sm" id="gen">🧾 Generate invoices</button><a class="btn ghost sm" href="${A}/admin?tab=payments" data-link>💳 Payments</a>` : '' });
   if (!b) { mount(el, needBatch()); return; }
   const rows = await get('/fees', { batch_id: b.id, period });
   const paid = rows.filter((r) => r.status === 'paid');
@@ -185,10 +188,18 @@ export async function fees({ el, query }) {
     <div class="row wrap" style="margin-bottom:12px"><input class="input" type="month" id="period" value="${period}" style="width:auto"></div>
     <div class="stats"><div class="stat mint"><div class="v">${paid.length}/${rows.length}</div><div class="l">Paid</div></div>
       <div class="stat ocean"><div class="v">Rs ${paid.reduce((s, r) => s + (r.amount || 0), 0)}</div><div class="l">Collected</div></div></div>
-    <div class="card flush" style="margin-top:12px">${rows.map((r) => html`<div class="li"><div class="grow"><div class="t">${r.name}</div><div class="s">Rs ${r.amount ?? r.expected_amount ?? '—'}${r.paid_at ? ' · paid ' + fmtDate(r.paid_at) : ''}</div></div>
+    <div class="card flush" style="margin-top:12px">${rows.map((r) => html`<div class="li"><div class="grow"><div class="t">${r.name}${r.roll_no ? html` <span class="small muted">· Roll ${r.roll_no}</span>` : ''}</div>
+      <div class="s">Rs ${r.amount ?? r.expected_amount ?? '—'}${r.monthly_fee ? ' · monthly fee Rs ' + r.monthly_fee : ''}${r.paid_amount > 0 && r.status === 'due' ? ' · paid Rs ' + r.paid_amount : ''}${r.last_payment_at ? ' · last payment ' + fmtDate(r.last_payment_at) : r.paid_at ? ' · paid ' + fmtDate(r.paid_at) : ''}${r.invoice_no ? ' · ' + r.invoice_no : ''}</div></div>
       ${r.status ? html`<span class="badge ${FEE[r.status][1]}">${FEE[r.status][0]}</span>` : html`<span class="badge">No record</span>`}
       ${isAdmin() && can('fees.manage') ? html`<button class="btn ghost sm" data-fee="${r.student_id}">Update</button>` : ''}</div>`)}${rows.length ? '' : html`<div class="li s">No students in this batch.</div>`}</div>`);
   $('#period', el).addEventListener('change', (e) => nav('/fees?period=' + e.target.value));
+  $('#gen')?.addEventListener('click', () => modal({ title: `Generate invoices · ${monthName(period)}`, submit: 'Generate',
+    body: html`<p class="muted" style="margin:0">One invoice for every active student of ${b.name}${b.monthly_fee ? ` at Rs ${b.monthly_fee}` : ''}. Students who already have this month's invoice are skipped.</p>
+      ${input('amount', 'Amount (Rs)', b.monthly_fee ?? '', { type: 'number', min: 1, hint: "Empty = the class's monthly fee" })}${input('due_date', 'Due date (optional)', '', { type: 'date' })}`,
+    onSubmit: async (fd) => {
+      const r = await post('/admin/invoices/generate', { batch_id: b.id, period, amount: fd.get('amount') ? Number(fd.get('amount')) : null, due_date: fd.get('due_date') || null });
+      toast(`${r.created} invoice(s) created${r.skipped ? `, ${r.skipped} already had one` : ''}`); route();
+    } }));
   onClick(el, '[data-fee]', (d) => {
     const r = rows.find((x) => String(x.student_id) === d.fee);
     modal({ title: `${r.name} · ${monthName(period)}`, body: html`<div class="form-grid">${input('amount', 'Amount (Rs)', r.amount ?? r.expected_amount ?? '', { type: 'number', min: 0, required: true })}

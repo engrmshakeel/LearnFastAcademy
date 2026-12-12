@@ -1,6 +1,6 @@
-import { html, mount, $, get, fmtDate, pct, ago } from '../core.js?v=17';
-import { state, header, batch, isTeacher, isAdmin, needBatch, empty } from '../app.js?v=17';
-import { liveCard, wireJoin } from './live.js?v=17';
+import { html, mount, $, get, fmtDate, pct, ago } from '../core.js?v=18';
+import { state, header, batch, isTeacher, isAdmin, needBatch, empty } from '../app.js?v=18';
+import { liveCard, wireJoin } from './live.js?v=18';
 
 /** Live class that is on now, else the next one (v1.4). */
 const nextLive = (list) => (list || []).find((l) => l.status === 'live') || (list || [])[0] || null;
@@ -38,8 +38,12 @@ async function studentHome(el, b, u) {
   const due = tasks.filter((a) => ['pending', 'overdue'].includes(a.my_status || 'pending')).slice(0, 5);
   const discussionOn = u.settings?.discussion_enabled !== false;
   const tl = teachers?.teachers || [];
+  const fee = await get('/me/fees').catch(() => null); // v1.6 stage 3: fee status on the dashboard
   mount(el, html`
     ${idCard(u, b)}
+    ${fee && fee.outstanding > 0 ? html`<a class="card row" href="${A}/fees" data-link style="color:inherit;text-decoration:none;margin-bottom:12px">
+      <div class="bub rose">💳</div><div class="grow"><div class="t">Fee pending: Rs ${Number(fee.outstanding).toLocaleString('en-PK')}</div>
+      <div class="small muted">${fee.payments.some((p) => p.status === 'pending') ? 'Your payment is waiting for verification' : 'Pay by JazzCash or Bank Al Habib and submit your receipt'}</div></div>›</a>` : ''}
     ${liveCard(nextLive(lives))}
     <div class="card row"><div class="bub ocean">🕒</div><div class="grow"><div class="small muted">Next class at teacher's home</div>
       <div class="t">${[b.days, b.time_slot].filter(Boolean).join(' · ') || 'Timing will be announced'}</div>

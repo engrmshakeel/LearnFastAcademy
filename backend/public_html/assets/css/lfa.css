@@ -395,3 +395,12 @@ button.li { width: 100%; background: none; border: 0; font: inherit; color: inhe
   font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; }
 .li.unread .t { font-weight: 700; }
 .pro-hero { background: linear-gradient(135deg, var(--primary-c), var(--secondary-c)); }
+
+/* ---- v1.6 stage 3: printable invoice / receipt ------------------------------------------------ */
+.print-sheet { max-width: 720px; }
+@media print {
+  .side, .bottom-nav, .topbar, .no-print, .toasts { display: none !important; }
+  .main, .content { margin: 0 !important; padding: 0 !important; }
+  .print-sheet { box-shadow: none; border: 1px solid #999; max-width: none; }
+  body { background: #fff !important; color: #000 !important; }
+}

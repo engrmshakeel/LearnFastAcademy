@@ -86,6 +86,9 @@ fun MoreTab(app: AppViewModel, user: User, nav: NavHostController) {
                 }
                 if (user.admin) {
                     MoreItem(Icons.Default.ReceiptLong, "Requests", "Approve class join requests and course payments", LfaGradients.Mint) { nav.navigate(EnrollmentsRoute) }
+                    if (user.can("fees.manage")) MoreItem(Icons.Default.Payments, "Fee payments", "Verify payments students submitted", LfaGradients.Rose) {
+                        nav.navigate(site.learnfastacademy.app.ui.navigation.AdminPaymentsRoute)
+                    }
                     MoreItem(Icons.Default.Campaign, "Ad leads", "Find a tutor / become a tutor requests", LfaGradients.Sunset) { nav.navigate(LeadsRoute) }
                 }
                 if (user.admin) {

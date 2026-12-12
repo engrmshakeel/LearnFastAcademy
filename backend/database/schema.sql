@@ -461,7 +461,12 @@ CREATE TABLE IF NOT EXISTS fee_records (
   due_date    DATE NULL,
   paid_at     DATETIME NULL,
   note        VARCHAR(255) NULL,
+  invoice_no  VARCHAR(30) NULL,                  -- v1.6 stage 3: fee_records is the invoice ledger
+  paid_amount DECIMAL(10,2) NOT NULL DEFAULT 0,  -- sum of approved payments (partial payments)
+  issued_at   DATETIME NULL,
+  last_payment_at DATETIME NULL,
   UNIQUE KEY uq_fee (student_id, batch_id, period),
+  UNIQUE KEY uq_fee_invoice (invoice_no),
   FOREIGN KEY (batch_id)   REFERENCES batches(id) ON DELETE CASCADE,
   FOREIGN KEY (student_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
@@ -669,3 +674,20 @@ CREATE TABLE IF NOT EXISTS user_permissions (
   PRIMARY KEY (user_id, perm),
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- v1.6 stage 3: fee payments submitted by students (Pending Verification until an admin decides)
+CREATE TABLE IF NOT EXISTS payments (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  ref VARCHAR(30) NOT NULL UNIQUE,
+  student_id BIGINT UNSIGNED NOT NULL, fee_id BIGINT UNSIGNED NULL, batch_id BIGINT UNSIGNED NULL,
+  amount DECIMAL(10,2) NOT NULL, method VARCHAR(20) NOT NULL, txn_ref VARCHAR(80) NOT NULL, paid_on DATE NOT NULL,
+  proof_file_id BIGINT UNSIGNED NULL, ocr_json TEXT NULL, note VARCHAR(500) NULL,
+  status ENUM('pending','approved','rejected') NOT NULL DEFAULT 'pending',
+  admin_note VARCHAR(500) NULL, decided_by BIGINT UNSIGNED NULL, decided_at DATETIME NULL, receipt_no VARCHAR(30) NULL UNIQUE,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_pay_status (status, created_at), INDEX idx_pay_student (student_id, created_at), INDEX idx_pay_txn (txn_ref),
+  FOREIGN KEY (student_id) REFERENCES users(id) ON DELETE CASCADE,
+  FOREIGN KEY (fee_id) REFERENCES fee_records(id) ON DELETE SET NULL,
+  FOREIGN KEY (batch_id) REFERENCES batches(id) ON DELETE SET NULL,
+  FOREIGN KEY (proof_file_id) REFERENCES files(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

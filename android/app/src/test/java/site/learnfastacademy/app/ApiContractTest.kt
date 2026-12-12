@@ -44,6 +44,15 @@ class ApiContractTest {
         assertTrue(me.isCoAdmin && me.permissions != null && !me.can("leads.manage") && me.can("academics.manage"))
     }
 
+    /** v1.6 stage 3: invoices and fee payments. */
+    @Test fun v16Fees() {
+        val o = decode("v16_me_fees", FeeOverview.serializer())
+        assertTrue(o.invoices.isNotEmpty() && o.payments.isNotEmpty() && o.student.studentCode!!.startsWith("LFA-"))
+        assertTrue(o.payments.any { it.status == "approved" && it.receiptNo != null })
+        val l = decode("v16_payments_admin", list(FeePayment.serializer()))
+        assertTrue(l.isNotEmpty() && l.all { it.ref.startsWith("PAY-") })
+    }
+
     @Test fun authAndProfile() {
         val t = decode("login", AuthTokens.serializer())
         assertEquals(Role.teacher, t.user.role)

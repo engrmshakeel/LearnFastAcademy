@@ -1,5 +1,22 @@
 # Changelog
 
+## Version 1.6 (versionCode 6) — stage 3: invoices and fee payments
+
+- **Invoices**: `fee_records` is now the invoice ledger (`invoice_no` INV-YYYYMM-00042, `paid_amount`, `issued_at`,
+  `last_payment_at`; `cron/migrate_v16_3.php` numbers existing records and balances paid ones). Admin → Fee records →
+  **Generate invoices** creates one per active student at the class's monthly fee, never twice (`POST /admin/invoices/generate`).
+- **Payment submission** (`POST /payments`, students): invoice (or general payment), amount, JazzCash / Bank Al Habib,
+  transaction ID, payment date and the required screenshot (read on the device to fill the form). Student details are filled in
+  from the account. Saved as **Pending Verification** with a unique reference (PAY-YYMMDD-XXXXXX). The same transaction ID or
+  screenshot cannot be sent twice; a rejected payment can be corrected and sent again.
+- **Verification** (Admin → Fee payments, app More → Fee payments; needs `fees.manage`): screenshot, invoice balance and hints
+  (amount matches, academy account on the receipt, transaction ID on the receipt, duplicates). **Approve** adds the amount to the
+  invoice (partial payments add up; the invoice turns Paid when covered) and issues a receipt number (RCT-YYMM-00042).
+  **Reject** needs a reason; the payment and screenshot are kept. Nothing is ever confirmed from a screenshot alone.
+- **Student dashboard**: pending fee on the home page; Fees & Payments page with invoices, payment options, the form and history.
+- Printable **invoice** and **receipt** pages on the website (Print / save as PDF). Teachers' fee list shows paid amount, last payment
+  date and invoice number (read only). Notifications for new invoices, submissions, approvals and rejections; all decisions logged.
+
 ## Version 1.6 (versionCode 6) — stage 2: permissions
 
 - **Per-user permissions** (`user_permissions`, `cron/migrate_v16_2.php`). Co-admins: create/edit batches, classes and subjects;

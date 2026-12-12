@@ -370,3 +370,19 @@ is_professional`). Course and class details, and `GET /site/config`, include `pa
 Keys: `academics.manage, assign.teachers, assign.students, enrollments.approve, courses.manage, users.manage, teacher_requests.approve,
 fees.manage, settings.manage, leads.manage, audit.view` (co-admins) and `teacher.create_classes, teacher.create_students,
 teacher.live_classes` (all teachers). Missing = default (on). The main admin always has all.
+
+## v1.6 (stage 3: invoices and fee payments)
+
+| Method | Path | Who | Notes |
+|---|---|---|---|
+| GET | /me/fees | student | `{student:{id, student_code, name, roll_no, phone, parent_name, class, batch}, outstanding, invoices:[…], payments:[…]}` |
+| POST | /payments | student | `{fee_id?, amount, method: jazzcash|bank, txn_ref, paid_on: YYYY-MM-DD, proof_file_id, ocr_text?, note?}` → payment (status `pending`, `status_label` "Pending Verification", `ref`). 409 `duplicate_payment` for a reused transaction ID or screenshot |
+| GET | /payments?status=&q=&student_id= | student (own) / admin | admins also get `student_phone, invoice_amount, invoice_balance, checks` |
+| GET | /payments/{id} | payer / admin | adds `student`, `academy`; `receipt_no`, `decided_at`, `decided_by_name` once approved |
+| GET | /invoices/{id} | student (own) / admin / teacher of the student | invoice + `student`, `payments`, `academy` |
+| POST | /admin/payments/{id}/approve | admin + fees.manage | `{fee_id?, admin_note?}`; adds to the invoice's `paid_amount`, marks it paid when covered, issues `receipt_no` |
+| POST | /admin/payments/{id}/reject | admin + fees.manage | `{admin_note}` (required) |
+| POST | /admin/invoices/generate | admin + fees.manage | `{batch_id, period: YYYY-MM, amount?, due_date?}` → `{created, skipped, students}` |
+
+Invoice: `{id, invoice_no, period, batch_id, batch_name, student_id, amount, paid_amount, balance, status: due|paid|waived, due_date, paid_at,
+issued_at, last_payment_at, note, pending_payment}`. `GET /fees?batch_id=` rows add `invoice_no, paid_amount, last_payment_at, monthly_fee`.

@@ -77,6 +77,38 @@ data class UserProfile(
     val otherSkills: String? = null,
 )
 
+// ---------------------------------------------------------------- v1.6 stage 3: invoices and fee payments
+@Serializable
+data class StudentInfo(val id: Long, val studentCode: String? = null, val name: String? = null, val rollNo: String? = null,
+                       val phone: String? = null, val parentName: String? = null, val `class`: String? = null, val batch: String? = null)
+
+@Serializable
+data class Invoice(
+    val id: Long, val invoiceNo: String? = null, val period: String, val batchId: Long = 0, val batchName: String? = null,
+    val amount: Double = 0.0, val paidAmount: Double = 0.0, val balance: Double = 0.0, val status: String = "due",
+    val dueDate: String? = null, val paidAt: String? = null, val pendingPayment: Boolean = false,
+)
+
+@Serializable
+data class FeePaymentChecks(
+    val amountMatches: Boolean? = null, val receiptAmountMatches: Boolean? = null, val accountMatches: Boolean? = null,
+    val refOnReceipt: Boolean? = null, val duplicateRef: Boolean = false, val duplicateImage: Boolean = false,
+)
+
+@Serializable
+data class FeePayment(
+    val id: Long, val ref: String, val studentId: Long = 0, val studentName: String? = null, val rollNo: String? = null,
+    val feeId: Long? = null, val invoiceNo: String? = null, val period: String? = null, val batchName: String? = null,
+    val amount: Double = 0.0, val method: String = "", val methodLabel: String? = null, val txnRef: String = "", val paidOn: String? = null,
+    val proofFileId: Long? = null, val note: String? = null, val status: String = "pending", val statusLabel: String? = null,
+    val adminNote: String? = null, val decidedAt: String? = null, val receiptNo: String? = null, val createdAt: String? = null,
+    val studentPhone: String? = null, val invoiceBalance: Double? = null, val checks: FeePaymentChecks? = null,
+)
+
+@Serializable
+data class FeeOverview(val student: StudentInfo, val outstanding: Double = 0.0, val invoices: List<Invoice> = emptyList(),
+                       val payments: List<FeePayment> = emptyList())
+
 /** v1.6 stage 2: one permission as the admin's permission screen shows it. */
 @Serializable
 data class PermissionItem(val key: String, val group: String, val label: String, val hint: String? = null,

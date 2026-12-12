@@ -33,6 +33,7 @@ final class AdminController
             'enrollments_pending' => self::safeCount("SELECT COUNT(*) FROM course_enrollments WHERE status = 'pending'"),
             'courses' => self::safeCount('SELECT COUNT(*) FROM batches WHERE is_course = 1 AND is_archived = 0'),
             'teacher_requests_pending' => self::safeCount("SELECT COUNT(*) FROM teacher_requests WHERE status = 'pending'"), // v1.5
+            'payments_pending' => self::safeCount("SELECT COUNT(*) FROM payments WHERE status = 'pending'"),                  // v1.6 stage 3
             'settings' => Settings::all(),
         ];
     }
