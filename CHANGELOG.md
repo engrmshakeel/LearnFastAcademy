@@ -1,5 +1,28 @@
 # Changelog
 
+## Version 1.8 (versionCode 8)
+
+- **WhatsApp to parents (free "one tap", no WhatsApp API)**: `POST /admin/whatsapp/prepare {kind: invoice|receipt|report, id}`
+  returns the parent's number (Parent / Guardian WhatsApp, else parent phone, as 92…), the message and `wa_url` / `app_url`.
+  The app and website open WhatsApp with the chat and text ready; the admin presses Send. Every prepared message is logged
+  (`whatsapp_log`, `GET /admin/whatsapp/log`). Buttons: fee records, invoice page, approved payments (receipt), student
+  (progress report: attendance last 30 days, recent tests, fee balance). Invoice / receipt need `fees.manage`.
+- **Share links**: `https://learnfastacademy.site/share/?k=…&id=…&e=…&t=…` (HMAC-signed, 60 days) open a printable copy
+  (Print / save as PDF) without signing in, via public `GET /share/{kind}/{id}`. No phone numbers are shown; receipts only
+  after approval.
+- **Live classes (Android)**: the JaaS room now loads directly in the WebView (no iframe on a learnfastacademy.site page,
+  which needed third-party cookies and stayed blank on many phones). Loading screen, "still loading" hint after 20 s,
+  "Open in browser" fallback, leaving after hang-up, and recovery if the WebView renderer stops. Website: loading
+  indicator behind the room and an "Open the class in a new tab" link if it takes long.
+- **Integrations (main admin only)**: Admin → Integrations (web) / Admin → Access → Integrations & API keys (app) for JaaS,
+  WhatsApp Business Cloud API (stored only — automatic sending stays off until approved), Zoom, Google and SMTP.
+  Values are encrypted (AES-256-GCM, key derived from `jwt_secret`) in `integration_keys`; secrets are never returned (masked
+  only); the audit log records field names only. JaaS keys saved here win over `config/jaas.php`; "Test keys" signs a token.
+- **Academy WhatsApp number** (`academy_whatsapp` site setting) is editable on the website and in the app (Admin → Access →
+  Academy WhatsApp & payment accounts, which also edits JazzCash and bank details); `/site/config` returns
+  `academy_whatsapp` and `academy_whatsapp_intl`, used by payment screens and parent messages.
+- Upgrade: run `cron/migrate_v18.php` once (adds `integration_keys`, `whatsapp_log`).
+
 ## Version 1.7 (versionCode 7)
 
 - **In-app updates (Android)**: More → App → **Check for updates**, plus a quiet check when the app opens. The app reads

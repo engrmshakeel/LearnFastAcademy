@@ -1,9 +1,10 @@
-import { html, mount, $, $$, get, post, patch, put, del, modal, toast, confirmBox, fmtDate, pct, formJson } from '../core.js?v=19';
-import { header, batch, state, isTeacher, isAdmin, needBatch, empty, route, nav, loadSession, can, canCreateClass } from '../app.js?v=19';
-import { input, onClick } from './_ui.js?v=19';
-import { pickStudents, askRemove } from './requests.js?v=19';
-import { payAccounts, wireCopy } from './payment.js?v=19';
-import { studentFees } from './fees.js?v=19';
+import { html, mount, $, $$, get, post, patch, put, del, modal, toast, confirmBox, fmtDate, pct, formJson } from '../core.js?v=20';
+import { header, batch, state, isTeacher, isAdmin, needBatch, empty, route, nav, loadSession, can, canCreateClass } from '../app.js?v=20';
+import { input, onClick } from './_ui.js?v=20';
+import { pickStudents, askRemove } from './requests.js?v=20';
+import { payAccounts, wireCopy } from './payment.js?v=20';
+import { studentFees } from './fees.js?v=20';
+import { waBtn, wireWhatsApp } from './whatsapp.js?v=20';
 
 // v1.5: a teacher without admin rights adds or removes students through requests the admin approves.
 const scoped = () => isTeacher() && !isAdmin();
@@ -29,9 +30,11 @@ export async function students({ el, query }) {
       <div class="grow"><div class="t">${u.name}${u.roll_no ? html` <span class="small muted">#${u.roll_no}</span>` : ''}${u.is_active ? '' : html` <span class="badge bad">Off</span>`}</div>
         <div class="s">${[u.phone || u.email, u.batch_ids.map(batchName).filter(Boolean).join(', ') || 'No batch'].filter(Boolean).join(' · ')}</div></div>
       <button class="btn ghost sm" data-edit="${u.id}">Edit</button><button class="btn ghost sm" data-reset="${u.id}" data-name="${u.name}">Password</button>
-      <a class="btn ghost sm" href="${A}/progress/${u.id}?name=${encodeURIComponent(u.name)}" data-link>Progress</a></div>`)}</div>`
+      <a class="btn ghost sm" href="${A}/progress/${u.id}?name=${encodeURIComponent(u.name)}" data-link>Progress</a>
+      ${isAdmin() ? waBtn('report', u.id, 'Report') : ''}</div>`)}</div>`
     : empty('👥', 'No students yet', 'Add your home-tuition students; each gets a temporary password to sign in.')}`);
   $('#search', el).addEventListener('submit', (e) => { e.preventDefault(); nav('/students?q=' + encodeURIComponent(e.target.q.value)); });
+  wireWhatsApp(el);
   $('#add')?.addEventListener('click', () => modal({ title: 'New student', body: html`${input('name', 'Full name', '', { required: true })}
       <div class="form-grid">${input('phone', 'Mobile number', '', { type: 'tel' })}${input('roll_no', 'Roll no.', '')}${input('email', 'Email (optional)', '', { type: 'email' })}${input('guardian_phone', 'Parent phone', '', { type: 'tel' })}</div>
       <div class="field"><span>Batches</span><div class="chips">${classChoices().map((x) => html`<label class="chip"><input type="checkbox" name="batch" value="${x.id}" ${b && x.id === b.id ? 'checked' : ''}> ${x.name}</label>`)}</div></div>
@@ -191,7 +194,9 @@ export async function fees({ el, query }) {
     <div class="card flush" style="margin-top:12px">${rows.map((r) => html`<div class="li"><div class="grow"><div class="t">${r.name}${r.roll_no ? html` <span class="small muted">· Roll ${r.roll_no}</span>` : ''}</div>
       <div class="s">Rs ${r.amount ?? r.expected_amount ?? '—'}${r.monthly_fee ? ' · monthly fee Rs ' + r.monthly_fee : ''}${r.paid_amount > 0 && r.status === 'due' ? ' · paid Rs ' + r.paid_amount : ''}${r.last_payment_at ? ' · last payment ' + fmtDate(r.last_payment_at) : r.paid_at ? ' · paid ' + fmtDate(r.paid_at) : ''}${r.invoice_no ? ' · ' + r.invoice_no : ''}</div></div>
       ${r.status ? html`<span class="badge ${FEE[r.status][1]}">${FEE[r.status][0]}</span>` : html`<span class="badge">No record</span>`}
+      ${isAdmin() && can('fees.manage') && r.id && r.invoice_no ? html`<a class="btn ghost sm" href="${A}/invoice/${r.id}" data-link>Invoice</a>${waBtn('invoice', r.id)}` : ''}
       ${isAdmin() && can('fees.manage') ? html`<button class="btn ghost sm" data-fee="${r.student_id}">Update</button>` : ''}</div>`)}${rows.length ? '' : html`<div class="li s">No students in this batch.</div>`}</div>`);
+  wireWhatsApp(el);
   $('#period', el).addEventListener('change', (e) => nav('/fees?period=' + e.target.value));
   $('#gen')?.addEventListener('click', () => modal({ title: `Generate invoices · ${monthName(period)}`, submit: 'Generate',
     body: html`<p class="muted" style="margin:0">One invoice for every active student of ${b.name}${b.monthly_fee ? ` at Rs ${b.monthly_fee}` : ''}. Students who already have this month's invoice are skipped.</p>

@@ -1,7 +1,7 @@
 // v1.4 live online classes: teachers schedule or start a class, students join the video room.
-import { html, mount, $, get, post, patch, del, modal, toast, confirmBox, fmtDate, fmtTime, toLocalInput, fromLocalInput } from '../core.js?v=19';
-import { header, state, batch, isTeacher, needBatch, empty, route, nav, can } from '../app.js?v=19';
-import { input, onClick, toggle, urlTabs } from './_ui.js?v=19';
+import { html, mount, $, get, post, patch, del, modal, toast, confirmBox, fmtDate, fmtTime, toLocalInput, fromLocalInput } from '../core.js?v=20';
+import { header, state, batch, isTeacher, needBatch, empty, route, nav, can } from '../app.js?v=20';
+import { input, onClick, toggle, urlTabs } from './_ui.js?v=20';
 
 const A = '/app';
 const when = (l) => {
@@ -51,11 +51,14 @@ async function openRoom(r) {
   ov.className = 'meet-overlay';
   ov.innerHTML = String(html`<div class="meet-bar"><span class="live-dot" style="color:#f87171">●</span><span class="t">${r.live_class?.title || 'Live class'}</span>
     <a class="btn ghost sm" style="color:#fff" href="${e.url}" target="_blank" rel="noopener" title="Open in a new tab">↗</a>
-    <button class="btn danger sm" data-leave>Leave</button></div><div class="meet-frame" id="meetFrame"></div>`);
+    <button class="btn danger sm" data-leave>Leave</button></div><div class="meet-frame" id="meetFrame">
+    <div class="meet-wait"><div class="spin"></div><div>Opening the class room…</div>
+      <div class="small" data-slow hidden>Taking long? <a href="${e.url}" target="_blank" rel="noopener">Open the class in a new tab</a></div></div></div>`);
   document.body.append(ov);
   document.body.style.overflow = 'hidden';
   let api = null;
-  const close = () => { try { api?.dispose(); } catch { /* ignore */ } ov.remove(); document.body.style.overflow = ''; route(); };
+  const slow = setTimeout(() => { const s = ov.querySelector('[data-slow]'); if (s) s.hidden = false; }, 15000);
+  const close = () => { clearTimeout(slow); try { api?.dispose(); } catch { /* ignore */ } ov.remove(); document.body.style.overflow = ''; route(); };
   ov.querySelector('[data-leave]').addEventListener('click', () => { if (api) api.executeCommand('hangup'); close(); });
   try {
     await loadJitsi(e.script_url);
@@ -66,6 +69,7 @@ async function openRoom(r) {
       interfaceConfigOverwrite: { MOBILE_APP_PROMO: false, SHOW_JITSI_WATERMARK: false },
     });
     api.addListener('readyToClose', close);
+    api.addListener('videoConferenceJoined', () => clearTimeout(slow));
     toast(e.is_moderator ? 'Your class room is open. Students can join now.' : 'Joining the class…');
   } catch (err) {
     close(); toast(err.message, true);

@@ -39,6 +39,14 @@ interface LfaApi {
     @POST("admin/payments/{id}/approve") suspend fun approvePayment(@Path("id") id: Long, @Body body: JsonObject): FeePayment
     @POST("admin/payments/{id}/reject") suspend fun rejectPayment(@Path("id") id: Long, @Body body: JsonObject): FeePayment
     @GET("site/config") suspend fun siteConfig(): SiteConfig
+    // v1.8 academy contact / payment accounts, API keys and WhatsApp to parents
+    @GET("admin/site-settings") suspend fun siteSettings(): Map<String, String>
+    @PUT("admin/site-settings") suspend fun saveSiteSettings(@Body body: JsonObject): Map<String, String>
+    @GET("admin/integrations") suspend fun integrations(): IntegrationList
+    @PUT("admin/integrations/{name}") suspend fun saveIntegration(@Path("name") name: String, @Body body: JsonObject): IntegrationList
+    @DELETE("admin/integrations/{name}") suspend fun clearIntegration(@Path("name") name: String): IntegrationList
+    @POST("admin/integrations/{name}/test") suspend fun testIntegration(@Path("name") name: String): IntegrationTest
+    @POST("admin/whatsapp/prepare") suspend fun prepareWhatsApp(@Body body: JsonObject): WhatsAppShare
     @GET("notifications") suspend fun notifications(@Query("limit") limit: Int = 100): NotificationPage
     @POST("notifications/read") suspend fun markNotificationsRead(@Body body: JsonObject): UnreadCount
 

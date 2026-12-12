@@ -36,6 +36,12 @@ data class Release(val version: String, val code: Int, val title: String, val ch
 /** In-app change log, newest first. Keep in step with CHANGELOG.md in the repository. */
 object Changelog {
     val releases = listOf(
+        Release("1.8", 8, "WhatsApp to parents, live class fix and Integrations", listOf(
+            ChangeKind.NEW to "Send invoices, receipts and progress reports to parents on WhatsApp with one tap (free). WhatsApp opens with the parent's number and the message ready; the parent gets a link to a printable copy.",
+            ChangeKind.FIXED to "Live classes no longer stay on a blank screen: the class room now opens directly, with a loading screen and an \"Open in browser\" button on slow connections.",
+            ChangeKind.NEW to "Admin → Access → Integrations & API keys (main admin): paste keys for live classes, WhatsApp Business, Zoom, Google and email. They are stored encrypted and never shown again in full.",
+            ChangeKind.NEW to "Admin → Access → Academy WhatsApp & payment accounts: change the WhatsApp number, JazzCash and bank details from the app.",
+        )),
         Release("1.7", 7, "In-app updates and one Paid Courses section", listOf(
             ChangeKind.NEW to "Check for updates (More → App): new versions download from learnfastacademy.site, are checked, and install over this app. The app also checks when it opens.",
             ChangeKind.IMPROVED to "Freelancing & Skills is now part of Paid Courses: filter All, Academic or Freelancing & Skills, then pick a skill.",

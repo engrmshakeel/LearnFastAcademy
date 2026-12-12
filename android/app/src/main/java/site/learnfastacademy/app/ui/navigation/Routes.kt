@@ -77,3 +77,6 @@ import kotlinx.serialization.Serializable
 @Serializable object FreelancingRoute
 @Serializable object NotificationsRoute
 @Serializable object AdminPaymentsRoute
+// v1.8
+@Serializable object IntegrationsRoute
+@Serializable object AcademyContactRoute

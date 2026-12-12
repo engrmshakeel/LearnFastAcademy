@@ -161,7 +161,13 @@ fun AdminTab(app: AppViewModel, nav: NavHostController, vm: AdminViewModel = hil
                 when (p) {
                     0 -> ApprovalsList(approvals, onChanged = { vm.summary.refresh(); vm.users.refresh() }) { nav.navigate(AdminUserRoute(it.id)) }
                     1 -> UsersPage(vm) { nav.navigate(AdminUserRoute(it.id)) }
-                    else -> AccessRulesPage(vm) { nav.navigate(LeadsRoute) }
+                    else -> {
+                        val session by app.session.collectAsStateWithLifecycle()
+                        val me = (session as? site.learnfastacademy.app.ui.SessionState.SignedIn)?.user
+                        AccessRulesPage(vm, onLeads = { nav.navigate(LeadsRoute) },
+                            onContact = if (me?.can("settings.manage") != false) ({ nav.navigate(site.learnfastacademy.app.ui.navigation.AcademyContactRoute) }) else null,
+                            onKeys = if (me?.mainAdmin == true) ({ nav.navigate(site.learnfastacademy.app.ui.navigation.IntegrationsRoute) }) else null)
+                    }
                 }
             }
         }
@@ -311,7 +317,7 @@ private val RULES = listOf(
 )
 
 @Composable
-private fun AccessRulesPage(vm: AdminViewModel, onLeads: () -> Unit) {
+private fun AccessRulesPage(vm: AdminViewModel, onLeads: () -> Unit, onContact: (() -> Unit)? = null, onKeys: (() -> Unit)? = null) {
     val s by vm.settings.collectAsStateWithLifecycle()
     val settings = s
     if (settings == null) { LoadingSkeleton(4); return }
@@ -333,8 +339,11 @@ private fun AccessRulesPage(vm: AdminViewModel, onLeads: () -> Unit) {
             }
         }
         ActionRow(Icons.Default.Campaign, "Ad leads", "Find a tutor / become a tutor requests from the website", LfaGradients.Sunset) { onLeads() }
+        // v1.8
+        onContact?.let { ActionRow(Icons.Default.Phone, "Academy WhatsApp & payment accounts", "Change the WhatsApp number, JazzCash and bank details", LfaGradients.Mint) { it() } }
+        onKeys?.let { ActionRow(Icons.Default.Key, "Integrations & API keys", "Live classes (JaaS), WhatsApp Business, Zoom, Google, email", LfaGradients.Royal) { it() } }
         Text("Changes apply immediately for everyone. The admin account always keeps full access. " +
-            "The TikTok Pixel ID and course payment details are set on the website admin panel (Admin → Access rules).",
+            "The TikTok Pixel ID and extra payment instructions are set on the website admin panel (Admin → Access rules).",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(16.dp))
     }
@@ -350,6 +359,7 @@ fun AdminUserScreen(me: User, onBack: () -> Unit, vm: AdminUserViewModel = hiltV
     MessageEffect(msg, snack, vm::clearMessage)
     var confirm by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
     val ctx = LocalContext.current
+    val sendWhatsApp = rememberWhatsAppSender("user")
 
     Scaffold(topBar = { AppTopBar(s.data?.name ?: "Account", s.data?.roleLabel, onBack = onBack) }, snackbarHost = { SnackbarHost(snack) }) { pad ->
         StateContent(s, vm.user::refresh, Modifier.padding(pad)) { u ->
@@ -368,6 +378,9 @@ fun AdminUserScreen(me: User, onBack: () -> Unit, vm: AdminUserViewModel = hiltV
                         } + (u.createdAt?.let { " · joined ${it.take(10)}" } ?: ""))
                     }
                     ProfileLines(u, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                    // v1.8: progress report (attendance, tests, fees) to the parent on WhatsApp
+                    if (u.role == Role.student) WhatsAppButton("Send progress report to parent", { sendWhatsApp("report", u.id) },
+                        Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
                 }
                 if (u.role == Role.admin) {
                     Text("This is the academy admin account. Change its password from Settings.",

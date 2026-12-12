@@ -133,6 +133,8 @@ private fun SessionGraph(app: AppViewModel, session: SessionState) {
                 composable<MyAttendanceRoute> { MyAttendanceScreen(onBack = { nav.popBackStack() }) }
                 composable<MyFeesRoute> { site.learnfastacademy.app.ui.payment.StudentFeesScreen(onBack = { nav.popBackStack() }) }
                 composable<AdminPaymentsRoute> { site.learnfastacademy.app.ui.payment.AdminPaymentsScreen(onBack = { nav.popBackStack() }) }
+                composable<IntegrationsRoute> { site.learnfastacademy.app.ui.admin.IntegrationsScreen(onBack = { nav.popBackStack() }) }
+                composable<AcademyContactRoute> { site.learnfastacademy.app.ui.admin.AcademyContactScreen(onBack = { nav.popBackStack() }) }
 
                 composable<AssignmentDetailRoute> { AssignmentDetailScreen(nav, user) }
                 composable<AssignmentEditorRoute> { AssignmentEditorScreen(app, onBack = { nav.popBackStack() }) }

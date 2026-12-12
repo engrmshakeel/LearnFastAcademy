@@ -1,9 +1,11 @@
-import { html, mount, $, get, post, put, patch, del, modal, toast, confirmBox, ago, fmtDate, session, showFormError, clearFormErrors } from '../core.js?v=19';
-import { header, isAdmin, isMainAdmin, empty, route, roleLabel, nav, loadSession, state, can } from '../app.js?v=19';
-import { urlTabs, onClick } from './_ui.js?v=19';
-import { enrolmentsTab } from './courses.js?v=19';
-import { requestsTab } from './requests.js?v=19';
-import { paymentsTab } from './fees.js?v=19';
+import { html, mount, $, get, post, put, patch, del, modal, toast, confirmBox, ago, fmtDate, session, showFormError, clearFormErrors } from '../core.js?v=20';
+import { header, isAdmin, isMainAdmin, empty, route, roleLabel, nav, loadSession, state, can } from '../app.js?v=20';
+import { urlTabs, onClick } from './_ui.js?v=20';
+import { enrolmentsTab } from './courses.js?v=20';
+import { loadAcademy } from './payment.js?v=20';
+import { requestsTab } from './requests.js?v=20';
+import { paymentsTab } from './fees.js?v=20';
+import { integrationsTab } from './integrations.js?v=20';
 
 const RULES = [
   ['student_signup_enabled', 'Student sign-up', 'New students can create an account on the website and app.'],
@@ -76,14 +78,14 @@ export async function approvals({ el }) {
 export async function admin({ el, query }) {
   if (!isAdmin()) { header({ title: 'Admin panel' }); mount(el, empty('🔒', 'Admins only', 'This page is for the academy admin.')); return; }
   // v1.6: a co-admin sees only the tabs their permissions allow
-  const allowed = { access: can('settings.manage'), lists: can('settings.manage'), leads: can('leads.manage'), audit: can('audit.view'), payments: can('fees.manage') };
-  const tab = ['approvals', 'users', 'access', 'leads', 'enrolments', 'payments', 'teachers', 'lists', 'audit'].includes(query.tab) && allowed[query.tab] !== false ? query.tab : 'approvals';
+  const allowed = { access: can('settings.manage'), lists: can('settings.manage'), leads: can('leads.manage'), audit: can('audit.view'), payments: can('fees.manage'), keys: isMainAdmin() };
+  const tab = ['approvals', 'users', 'access', 'leads', 'enrolments', 'payments', 'teachers', 'lists', 'audit', 'keys'].includes(query.tab) && allowed[query.tab] !== false ? query.tab : 'approvals';
   header({ title: 'Admin panel', sub: isMainAdmin() ? 'Approvals, accounts, access rules and ad leads' : 'Co-admin · approvals, accounts, access rules and ad leads' });
   const s = await get('/admin/summary');
   const stat = (ic, v, l, g) => html`<div class="stat ${g}"><div class="ic">${ic}</div><div class="v">${v}</div><div class="l">${l}</div></div>`;
   mount(el, html`<div class="stats" style="margin-bottom:16px">${stat('🎓', s.students, 'Students', 'ocean')}${stat('🧑‍🏫', s.teachers, 'Teachers', 'grape')}
       ${stat('⏳', s.pending, 'Waiting', 'sunset')}${stat('👥', s.batches, 'Batches', 'mint')}${stat('💬', s.messages_today, 'Messages today', 'royal')}${stat('📈', s.leads_new ?? 0, 'New ad leads', 'rose')}${stat('🎥', s.live_now ?? 0, 'Live now', 'ocean')}${stat('✋', s.enrollments_pending ?? 0, 'Join requests', 'grape')}${stat('🧑‍🏫', s.teacher_requests_pending ?? 0, 'Teacher requests', 'sunset')}${can('fees.manage') ? stat('💳', s.payments_pending ?? 0, 'Fee payments', 'mint') : ''}</div>
-    ${urlTabs([['approvals', `Approvals${s.pending ? ' (' + s.pending + ')' : ''}`], ['users', 'All users'], ['access', 'Access rules'], ['leads', `Ad leads${s.leads_new ? ' (' + s.leads_new + ')' : ''}`], ['enrolments', `Requests${s.enrollments_pending ? ' (' + s.enrollments_pending + ')' : ''}`], ['payments', `Fee payments${s.payments_pending ? ' (' + s.payments_pending + ')' : ''}`], ['teachers', `Teacher requests${s.teacher_requests_pending ? ' (' + s.teacher_requests_pending + ')' : ''}`], ['lists', 'Lists'], ['audit', 'Activity log']].filter(([k]) => allowed[k] !== false), tab)}<div id="tab"></div>`);
+    ${urlTabs([['approvals', `Approvals${s.pending ? ' (' + s.pending + ')' : ''}`], ['users', 'All users'], ['access', 'Access rules'], ['leads', `Ad leads${s.leads_new ? ' (' + s.leads_new + ')' : ''}`], ['enrolments', `Requests${s.enrollments_pending ? ' (' + s.enrollments_pending + ')' : ''}`], ['payments', `Fee payments${s.payments_pending ? ' (' + s.payments_pending + ')' : ''}`], ['teachers', `Teacher requests${s.teacher_requests_pending ? ' (' + s.teacher_requests_pending + ')' : ''}`], ['lists', 'Lists'], ['audit', 'Activity log'], ['keys', '🔐 Integrations']].filter(([k]) => allowed[k] !== false), tab)}<div id="tab"></div>`);
   const box = $('#tab', el);
   if (tab === 'approvals') return approvalList(box);
   if (tab === 'access') return accessRules(box, s.settings);
@@ -93,6 +95,7 @@ export async function admin({ el, query }) {
   if (tab === 'lists') return listsTab(box, query);
   if (tab === 'payments') return paymentsTab(box, query);
   if (tab === 'audit') return auditTab(box, query);
+  if (tab === 'keys') return integrationsTab(box);
   return users(box, query);
 }
 
@@ -183,7 +186,8 @@ async function accessRules(el, settings) {
       <div class="form-grid">${field('jazzcash_number', 'JazzCash account / mobile number', site.jazzcash_number)}${field('jazzcash_title', 'JazzCash account holder', site.jazzcash_title)}</div>
       <div class="form-grid">${field('bank_name', 'Bank name', site.bank_name)}${field('bank_title', 'Bank account title', site.bank_title)}</div>
       ${field('bank_account', 'Bank account number', site.bank_account)}
-      ${field('academy_phone', 'Official academy contact number', site.academy_phone)}
+      <div class="form-grid">${field('academy_phone', 'Official academy contact number', site.academy_phone)}${field('academy_whatsapp', 'Academy WhatsApp number', site.academy_whatsapp)}</div>
+      <div class="small muted">The WhatsApp number is shown on the website and in the app, and is added to messages sent to parents.</div>
       <div class="row wrap"><button class="btn tonal">Save payment accounts</button></div></form>
     <div class="sec">Extra payment instructions (optional)</div>
     <form class="card stack" id="payinfo" novalidate><div class="form-err"></div>
@@ -203,8 +207,8 @@ async function accessRules(el, settings) {
   });
   $('#accounts', el).addEventListener('submit', async (e) => {
     e.preventDefault(); const f = e.target; clearFormErrors(f); $('.form-err', f).innerHTML = '';
-    const body = {}; for (const k of ['jazzcash_number', 'jazzcash_title', 'bank_name', 'bank_title', 'bank_account', 'academy_phone']) body[k] = f[k].value.trim();
-    try { await put('/admin/site-settings', body); toast('Payment accounts saved'); }
+    const body = {}; for (const k of ['jazzcash_number', 'jazzcash_title', 'bank_name', 'bank_title', 'bank_account', 'academy_phone', 'academy_whatsapp']) body[k] = f[k].value.trim();
+    try { await put('/admin/site-settings', body); toast('Payment accounts saved'); loadAcademy(true); }
     catch (err) { showFormError(f, err); }
   });
   $('#payinfo', el).addEventListener('submit', async (e) => {

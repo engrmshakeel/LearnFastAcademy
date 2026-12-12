@@ -1,9 +1,10 @@
 // v1.6 stage 3: Fees & Payments for students (invoices, payment form with screenshot, history), printable invoice and
 // receipt pages, and the admin's payment verification list. Only an admin approval marks an invoice paid.
-import { html, mount, $, get, post, modal, toast, fmtDate, ago, fileUrl } from '../core.js?v=19';
-import { header, state, isAdmin, empty, route, nav, can } from '../app.js?v=19';
-import { input, onClick } from './_ui.js?v=19';
-import { payAccounts, wireCopy, paymentFields, wirePayment, PAY_METHODS } from './payment.js?v=19';
+import { html, mount, $, get, post, modal, toast, fmtDate, ago, fileUrl } from '../core.js?v=20';
+import { header, state, isAdmin, empty, route, nav, can } from '../app.js?v=20';
+import { input, onClick } from './_ui.js?v=20';
+import { payAccounts, wireCopy, paymentFields, wirePayment, PAY_METHODS, academy } from './payment.js?v=20';
+import { waBtn, wireWhatsApp } from './whatsapp.js?v=20';
 
 const A = '/app';
 export const rs = (n) => 'Rs ' + Number(n || 0).toLocaleString('en-PK', { maximumFractionDigits: 2 });
@@ -85,11 +86,11 @@ function payForm(m, inv) {
 }
 
 // ------------------------------------------------------------------ printable invoice and receipt
-const sheet = (title, rows, extra = '') => html`<div class="card print-sheet">
+const sheet = (title, rows, extra = '', wa = '') => html`<div class="card print-sheet">
   <div class="spread" style="align-items:flex-start"><div><div class="t" style="font-size:1.3rem">Learn Fast Academy</div>
-    <div class="small muted">learnfastacademy.site · 0300-4097608</div></div><div style="text-align:right"><div class="t">${title}</div></div></div>
+    <div class="small muted">learnfastacademy.site · ${academy.whatsapp}</div></div><div style="text-align:right"><div class="t">${title}</div></div></div>
   <dl class="kv">${rows.filter(([, v]) => v != null && v !== '').map(([k, v]) => html`<dt>${k}</dt><dd>${v}</dd>`)}</dl>${extra}
-  <div class="row no-print" style="justify-content:flex-end;margin-top:16px"><button class="btn tonal" onclick="window.print()">🖨 Print / save as PDF</button></div></div>`;
+  <div class="row wrap no-print" style="justify-content:flex-end;margin-top:16px">${wa}<button class="btn tonal" onclick="window.print()">🖨 Print / save as PDF</button></div></div>`;
 
 /** /app/invoice/:id */
 export async function invoicePage({ el, params }) {
@@ -100,7 +101,9 @@ export async function invoicePage({ el, params }) {
   mount(el, sheet('FEE INVOICE', [['Invoice no.', i.invoice_no], ['Issued', i.issued_at ? fmtDate(i.issued_at) : ''], ['Student', s.name], ['Student ID', s.student_code],
     ['Roll no.', s.roll_no], ['Class', s.class], ['Batch', i.batch_name], ['Parent / Guardian', s.parent_name], ['Month', monthName(i.period)],
     ['Amount', rs(i.amount)], ['Paid', rs(i.paid_amount)], ['Balance', rs(i.balance)], ['Due date', i.due_date ? fmtDate(i.due_date) : ''], ['Status', INV[i.status][0]]],
-    i.payments.length ? html`<div class="sec">Payments</div><div class="small">${i.payments.map((p) => html`<div>${fmtDate(p.paid_on)} · ${rs(p.amount)} · ${p.method_label} · ${p.ref} · ${PAY[p.status][0]}${p.receipt_no ? ' · ' + p.receipt_no : ''}</div>`)}</div>` : ''));
+    i.payments.length ? html`<div class="sec">Payments</div><div class="small">${i.payments.map((p) => html`<div>${fmtDate(p.paid_on)} · ${rs(p.amount)} · ${p.method_label} · ${p.ref} · ${PAY[p.status][0]}${p.receipt_no ? ' · ' + p.receipt_no : ''}</div>`)}</div>` : '',
+    isAdmin() && can('fees.manage') ? waBtn('invoice', i.id, 'Send to parent on WhatsApp') : ''));
+  wireWhatsApp(el);
 }
 
 /** /app/receipt/:id */
@@ -113,7 +116,9 @@ export async function receiptPage({ el, params }) {
   mount(el, sheet('PAYMENT RECEIPT', [['Receipt no.', p.receipt_no], ['Payment reference', p.ref], ['Date verified', fmtDate(p.decided_at)], ['Student', s.name],
     ['Student ID', s.student_code], ['Roll no.', s.roll_no], ['Class', s.class], ['Batch', p.batch_name || s.batch], ['Parent / Guardian', s.parent_name],
     ['Invoice', p.invoice_no], ['Month', p.period ? monthName(p.period) : ''], ['Amount received', rs(p.amount)], ['Payment method', p.method_label],
-    ['Transaction ID', p.txn_ref], ['Payment date', fmtDate(p.paid_on)], ['Verified by', p.decided_by_name]]));
+    ['Transaction ID', p.txn_ref], ['Payment date', fmtDate(p.paid_on)], ['Verified by', p.decided_by_name]], '',
+    isAdmin() && can('fees.manage') ? waBtn('receipt', p.id, 'Send receipt on WhatsApp') : ''));
+  wireWhatsApp(el);
 }
 
 // ------------------------------------------------------------------ admin: payment verification
@@ -151,12 +156,13 @@ export async function paymentsTab(box, query) {
         ${p.proof_file_id ? html`<div style="margin-top:8px"><img class="proof-img" data-proof-img="${p.proof_file_id}" alt="Payment screenshot" title="Open full size"></div>` : ''}
         ${chips(p.checks)}
         <div class="row wrap" style="justify-content:flex-end;margin-top:10px">
-          ${p.status === 'approved' ? html`<a class="btn ghost sm" href="${A}/receipt/${p.id}" data-link>Receipt</a>` : ''}
+          ${p.status === 'approved' ? html`${waBtn('receipt', p.id, 'Send receipt')}<a class="btn ghost sm" href="${A}/receipt/${p.id}" data-link>Receipt</a>` : ''}
           ${p.status === 'pending' ? html`<button class="btn ghost sm" data-prej="${p.id}" style="color:var(--error)">Reject</button><button class="btn sm" data-pok="${p.id}">✓ Verify &amp; approve</button>` : ''}</div></div></div></div>`)}</div>`);
   el.querySelectorAll('[data-proof-img]').forEach(async (img) => {
     try { const u = await fileUrl(img.dataset.proofImg); img.src = u; img.addEventListener('click', () => window.open(u, '_blank', 'noopener')); }
     catch { img.replaceWith(Object.assign(document.createElement('span'), { className: 'small muted', textContent: 'Screenshot unavailable' })); }
   });
+  wireWhatsApp(el);
   const find = (id) => list.find((x) => String(x.id) === String(id));
   onClick(el, '[data-pok]', async (d) => {
     const p = find(d.pok);

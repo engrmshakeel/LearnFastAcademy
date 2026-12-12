@@ -1,12 +1,27 @@
 // v1.5 payment screenshots: a paid join / enrolment request needs a picture of the payment. The browser reads the text
 // in the picture (Tesseract.js, on this device, nothing is sent to a third party) and the server turns it into fields:
 // method, amount, transaction ID, date. They fill the form; the admin sees the picture and the checks.
-import { html, $, $$, post, uploadFile, fmtDate, toast } from '../core.js?v=19';
-import { input } from './_ui.js?v=19';
+import { html, $, $$, get, post, uploadFile, fmtDate, toast } from '../core.js?v=20';
+import { input } from './_ui.js?v=20';
 
 // v1.6: the academy's official methods are JazzCash and Bank Al Habib. Older requests may still say Easypaisa / Other.
 export const PAY_METHODS = [['jazzcash', 'JazzCash'], ['bank', 'Bank Al Habib']];
 const OLD_METHODS = [['easypaisa', 'Easypaisa'], ['other', 'Other']];
+
+// v1.8: the academy's WhatsApp number is set by the admin (Admin → Access rules → Payment accounts).
+export const academy = { whatsapp: '0300-4097608', intl: '923004097608' };
+let academyLoad = null;
+export function loadAcademy(force = false) {
+  if (force || !academyLoad) {
+    academyLoad = get('/site/config').then((c) => {
+      if (c.academy_whatsapp) academy.whatsapp = c.academy_whatsapp;
+      if (c.academy_whatsapp_intl) academy.intl = c.academy_whatsapp_intl;
+      return academy;
+    }).catch(() => academy);
+  }
+  return academyLoad;
+}
+loadAcademy();
 
 /** Copies text; works on desktop browsers and Android Chrome / WebView (falls back to a hidden textarea). */
 export async function copyText(text) {
@@ -34,11 +49,11 @@ export const payAccounts = (accounts = [], extra = '', formBelow = true) => html
       <button type="button" class="btn tonal sm" data-copy="${a.number}">📋 Copy ${a.method === 'jazzcash' ? 'JazzCash number' : 'account number'}</button>
       ${a.method === 'bank' ? html`<button type="button" class="btn ghost sm" data-copy="${a.title}">📋 Copy account title</button>` : ''}
     </div></div>`)}
-  ${!accounts.length ? html`<div class="small muted">Ask the academy for payment details on WhatsApp 0300-4097608.</div>` : ''}
+  ${!accounts.length ? html`<div class="small muted">Ask the academy for payment details on WhatsApp ${academy.whatsapp}.</div>` : ''}
   ${extra ? html`<div class="pay-box">${extra}</div>` : ''}
   <ol class="pay-steps small">
     <li>Select your preferred payment method.</li><li>Transfer the fee to the account shown above.</li>
-    <li>Save the payment receipt or screenshot.</li><li>${formBelow ? 'Submit your payment information below.' : html`Send the screenshot to the academy on WhatsApp <a href="https://wa.me/923004097608" target="_blank" rel="noopener">0300-4097608</a>.`}</li><li>Wait for the admin to verify it.</li>
+    <li>Save the payment receipt or screenshot.</li><li>${formBelow ? 'Submit your payment information below.' : html`Send the screenshot to the academy on WhatsApp <a href="https://wa.me/${academy.intl}" target="_blank" rel="noopener">${academy.whatsapp}</a>.`}</li><li>Wait for the admin to verify it.</li>
   </ol></div>`;
 
 /** Wires every [data-copy] button inside root: copies and shows "Copied Successfully!". */

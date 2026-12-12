@@ -183,6 +183,8 @@ final class AdminController
             'student_signup_enabled' => Settings::on('student_signup_enabled'),
             'teacher_signup_enabled' => Settings::on('teacher_signup_enabled'),
             'academy_phone' => Settings::text('academy_phone'), // v1.6 official contact number
+            'academy_whatsapp' => Settings::text('academy_whatsapp') ?: Settings::text('academy_phone'), // v1.8 editable by the admin
+            'academy_whatsapp_intl' => WhatsAppController::waNumber(Settings::text('academy_whatsapp') ?: Settings::text('academy_phone')),
             'payment_accounts' => Settings::paymentAccounts(),   // v1.6 JazzCash / Bank Al Habib (public, shown with copy buttons)
             'payment_instructions' => Settings::text('course_payment_instructions') ?: null,
         ];

@@ -61,6 +61,25 @@ class ApiContractTest {
         assertTrue(v.releaseNotes.isNotEmpty())
     }
 
+    /** v1.8: API keys (secrets come back masked only), editable academy WhatsApp number, WhatsApp to parents. */
+    @Test fun v18() {
+        val l = decode("v18_integrations", IntegrationList.serializer()).integrations
+        assertEquals(listOf("jaas", "whatsapp_cloud", "zoom", "google", "smtp"), l.map { it.name })
+        val wa = l.first { it.name == "whatsapp_cloud" }
+        val token = wa.fields.first { it.key == "access_token" }
+        assertTrue(wa.configured && token.secret && token.isSet && token.value == null && token.masked == "••••1234")
+        assertTrue(l.first { it.name == "jaas" }.fields.first { it.key == "private_key" }.multiline)
+        val site = decode("v18_site_config", SiteConfig.serializer())
+        assertTrue(site.academyWhatsapp!!.isNotBlank() && site.academyWhatsappIntl!!.startsWith("92"))
+        val s = decode("v18_whatsapp", WhatsAppShare.serializer())
+        assertTrue(s.kind == "receipt" && s.to!!.startsWith("92") && s.waUrl.startsWith("https://wa.me/") && s.appUrl.startsWith("whatsapp://send?"))
+        assertTrue(s.message.contains(s.link) && s.link.startsWith("https://learnfastacademy.site/share/"))
+        val f = decode("v18_fees_batch", list(FeeRecord.serializer()))
+        assertTrue(f.any { it.id != null && it.invoiceNo!!.startsWith("INV-") })
+        val texts = NetworkModule.json().decodeFromString<Map<String, String>>(javaClass.classLoader!!.getResource("api/v18_site_settings.json")!!.readText())
+        assertTrue(texts.containsKey("academy_whatsapp") && texts.containsKey("jazzcash_number"))
+    }
+
     @Test fun authAndProfile() {
         val t = decode("login", AuthTokens.serializer())
         assertEquals(Role.teacher, t.user.role)

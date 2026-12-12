@@ -69,7 +69,8 @@ fun copyToClipboard(ctx: Context, label: String, text: String) {
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun PaymentAccounts(accounts: List<site.learnfastacademy.app.domain.model.PaymentAccount>, extra: String?, formBelow: Boolean = true) {
+fun PaymentAccounts(accounts: List<site.learnfastacademy.app.domain.model.PaymentAccount>, extra: String?, formBelow: Boolean = true, whatsapp: String? = null) {
+    val wa = whatsapp?.takeIf { it.isNotBlank() } ?: "0300-4097608" // v1.8: the admin's academy WhatsApp number
     val ctx = LocalContext.current
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         accounts.forEach { a ->
@@ -95,14 +96,14 @@ fun PaymentAccounts(accounts: List<site.learnfastacademy.app.domain.model.Paymen
                 }
             }
         }
-        if (accounts.isEmpty()) Text("Ask the academy for payment details on WhatsApp 0300-4097608.", style = MaterialTheme.typography.bodySmall)
+        if (accounts.isEmpty()) Text("Ask the academy for payment details on WhatsApp $wa.", style = MaterialTheme.typography.bodySmall)
         extra?.takeIf { it.isNotBlank() }?.let {
             Surface(color = MaterialTheme.colorScheme.surfaceContainerHighest, shape = MaterialTheme.shapes.medium) {
                 Text(it, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, modifier = Modifier.fillMaxWidth().padding(12.dp))
             }
         }
         val steps = listOf("Select your preferred payment method.", "Transfer the fee to the account shown above.", "Save the payment receipt or screenshot.",
-            if (formBelow) "Submit your payment information below." else "Send the screenshot to the academy on WhatsApp 0300-4097608.",
+            if (formBelow) "Submit your payment information below." else "Send the screenshot to the academy on WhatsApp $wa.",
             "Wait for the admin to verify it.")
         steps.forEachIndexed { i, t ->
             Text("${i + 1}. $t", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

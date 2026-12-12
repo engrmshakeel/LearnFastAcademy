@@ -15,20 +15,20 @@ final class Jaas
 
     public static function enabled(): bool
     {
-        return self::appId() !== '' && (string) Config::get('jaas_key_id', '') !== '' && (string) Config::get('jaas_private_key', '') !== '';
+        return self::appId() !== '' && self::keyId() !== '' && self::privateKey() !== '';
     }
 
-    public static function appId(): string
-    {
-        return (string) Config::get('jaas_app_id', '');
-    }
+    // v1.8: keys pasted by the admin (Admin → Integrations) win over the server's jaas.php.
+    public static function appId(): string { return Integrations::get('jaas', 'app_id'); }
+    private static function keyId(): string { return Integrations::get('jaas', 'key_id'); }
+    private static function privateKey(): string { return Integrations::get('jaas', 'private_key'); }
 
     /** RS256 token for one room; the teacher is moderator, everyone else joins as a participant. */
     public static function token(string $room, array $user, string $displayName, bool $moderator, int $ttlSec = 4 * 3600): string
     {
         $app = self::appId();
         $now = time();
-        $header = ['alg' => 'RS256', 'typ' => 'JWT', 'kid' => Config::get('jaas_key_id')];
+        $header = ['alg' => 'RS256', 'typ' => 'JWT', 'kid' => self::keyId()];
         $payload = [
             'aud' => 'jitsi', 'iss' => 'chat', 'sub' => $app, 'room' => $room,
             'iat' => $now, 'nbf' => $now - 10, 'exp' => $now + $ttlSec,
@@ -42,7 +42,7 @@ final class Jaas
         ];
         $b64 = static fn (string $s) => rtrim(strtr(base64_encode($s), '+/', '-_'), '=');
         $input = $b64(json_encode($header)) . '.' . $b64(json_encode($payload, JSON_UNESCAPED_UNICODE));
-        $key = openssl_pkey_get_private((string) Config::get('jaas_private_key'));
+        $key = openssl_pkey_get_private(self::privateKey());
         if (!$key || !openssl_sign($input, $sig, $key, OPENSSL_ALGO_SHA256)) {
             throw new HttpError(500, 'live_setup', 'Live classes are not set up correctly on the server. Ask the academy admin.');
         }

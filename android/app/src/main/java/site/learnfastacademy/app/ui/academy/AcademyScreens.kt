@@ -10,6 +10,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Assignment
 import androidx.compose.material.icons.automirrored.filled.MenuBook
+import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -455,6 +456,7 @@ fun FeesScreen(user: site.learnfastacademy.app.domain.model.User, onBack: () -> 
     val msg by vm.message.collectAsStateWithLifecycle()
     val snack = remember { SnackbarHostState() }
     MessageEffect(msg, snack, vm::clearMessage)
+    val sendWhatsApp = site.learnfastacademy.app.ui.admin.rememberWhatsAppSender("fees")
     Scaffold(topBar = { AppTopBar("Tuition fees", period, onBack = onBack) {
         IconButton({ vm.setPeriod(shiftMonth(period, -1)) }) { Icon(Icons.Default.ChevronLeft, "Previous month") }
         IconButton({ vm.setPeriod(shiftMonth(period, 1)) }) { Icon(Icons.Default.ChevronRight, "Next month") }
@@ -473,8 +475,13 @@ fun FeesScreen(user: site.learnfastacademy.app.domain.model.User, onBack: () -> 
                         headlineContent = { Text(r.name.orEmpty()) },
                         supportingContent = { Text("PKR %.0f".format(r.amount ?: r.expectedAmount ?: 0.0) + (r.paidAt?.let { " · paid ${Dates.day(it)}" } ?: "")) },
                         trailingContent = {
-                            if (r.status == "paid" || !user.admin || !user.can("fees.manage")) StatusChip(r.status ?: "due")
-                            else FilledTonalButton({ vm.mark(r, "paid") }) { Text("Mark paid") }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                // v1.8: send the invoice to the parent on WhatsApp (opens WhatsApp with the message ready)
+                                if (user.admin && user.can("fees.manage") && r.id != null && r.invoiceNo != null)
+                                    IconButton({ sendWhatsApp("invoice", r.id) }) { Icon(Icons.AutoMirrored.Filled.Send, "Send invoice to parent on WhatsApp", tint = androidx.compose.ui.graphics.Color(0xFF16A34A)) }
+                                if (r.status == "paid" || !user.admin || !user.can("fees.manage")) StatusChip(r.status ?: "due")
+                                else FilledTonalButton({ vm.mark(r, "paid") }) { Text("Mark paid") }
+                            }
                         },
                     )
                 }
@@ -520,7 +527,7 @@ fun MyFeesScreen(onBack: () -> Unit, vm: MyRecordsViewModel = hiltViewModel()) {
                         if (due.isNotEmpty()) Text("${due.size} unpaid month(s) · PKR %.0f pending".format(due.sumOf { it.amount ?: 0.0 }),
                             color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.titleSmall)
                         Text("How to pay", style = MaterialTheme.typography.titleMedium)
-                        site.learnfastacademy.app.ui.payment.PaymentAccounts(cfg?.paymentAccounts.orEmpty(), cfg?.paymentInstructions, formBelow = false)
+                        site.learnfastacademy.app.ui.payment.PaymentAccounts(cfg?.paymentAccounts.orEmpty(), cfg?.paymentInstructions, formBelow = false, whatsapp = cfg?.academyWhatsapp)
                         Text("Payment history", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
                         if (list.isEmpty()) Text("No fee records yet.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }

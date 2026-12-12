@@ -30,6 +30,7 @@ final class Settings
         'course_payment_instructions' => '', // shown to students before they pay for a course (JazzCash / Easypaisa / bank)
         // v1.6 official academy contact and the two payment accounts shown on Fees & Payments (with copy buttons)
         'academy_phone'   => '0300-4097608',
+        'academy_whatsapp' => '0300-4097608', // v1.8: the academy's WhatsApp number (website button, app contact, messages)
         'jazzcash_title'  => 'Muhammad Shakeel',
         'jazzcash_number' => '03004097608',
         'bank_name'       => 'Bank Al Habib',
@@ -89,6 +90,9 @@ final class Settings
             }
             if (in_array($k, ['jazzcash_number', 'bank_account'], true) && $v !== '' && !preg_match('/^[0-9 \-]{6,34}$/', $v)) {
                 $errors[$k] = 'Use digits only (spaces and dashes are allowed).';
+            }
+            if ($k === 'academy_whatsapp' && $v !== '' && (!preg_match('/^\+?[0-9 \-]{10,20}$/', $v) || strlen(preg_replace('/\D/', '', $v)) < 10)) {
+                $errors[$k] = 'Enter a mobile number such as 0300-4097608 or +923004097608.';
             }
             if (in_array($k, ['academy_phone', 'jazzcash_title', 'bank_name', 'bank_title'], true) && mb_strlen($v) > 120) {
                 $errors[$k] = 'Must be at most 120 characters.';

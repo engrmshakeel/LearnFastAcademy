@@ -691,3 +691,26 @@ CREATE TABLE IF NOT EXISTS payments (
   FOREIGN KEY (batch_id) REFERENCES batches(id) ON DELETE SET NULL,
   FOREIGN KEY (proof_file_id) REFERENCES files(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- v1.8 third-party API keys (encrypted, see LFA\Integrations) and WhatsApp messages prepared for parents
+CREATE TABLE IF NOT EXISTS integration_keys (
+  integration VARCHAR(40) NOT NULL,
+  field       VARCHAR(40) NOT NULL,
+  value_enc   TEXT NOT NULL,
+  updated_by  BIGINT UNSIGNED NULL,
+  updated_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (integration, field)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS whatsapp_log (
+  id         BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  kind       VARCHAR(20) NOT NULL,
+  ref_id     BIGINT UNSIGNED NOT NULL,
+  student_id BIGINT UNSIGNED NULL,
+  to_phone   VARCHAR(20) NULL,
+  sent_by    BIGINT UNSIGNED NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_wa_student (student_id, created_at),
+  FOREIGN KEY (student_id) REFERENCES users(id) ON DELETE SET NULL,
+  FOREIGN KEY (sent_by) REFERENCES users(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

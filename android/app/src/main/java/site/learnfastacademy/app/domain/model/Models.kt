@@ -139,6 +139,8 @@ data class PaymentAccount(val method: String, val label: String, val title: Stri
 @Serializable
 data class SiteConfig(
     val academyPhone: String? = null,
+    val academyWhatsapp: String? = null,       // v1.8: set by the admin
+    val academyWhatsappIntl: String? = null,
     val paymentAccounts: List<PaymentAccount> = emptyList(),
     val paymentInstructions: String? = null,
     val studentSignupEnabled: Boolean = true,
@@ -894,6 +896,7 @@ data class FeeRecord(
     val dueDate: String? = null,
     val paidAt: String? = null,
     val note: String? = null,
+    val invoiceNo: String? = null,   // v1.8: WhatsApp the invoice to the parent
 )
 
 @Serializable
@@ -933,4 +936,31 @@ data class AppVersionInfo(
     val apkSha256: String? = null,
     val apkSize: Long? = null,
     val releaseNotes: List<String> = emptyList(),
+)
+
+// ---------------------------------------------------------------- v1.8 integrations (API keys) and WhatsApp to parents
+@Serializable
+data class IntegrationList(val integrations: List<Integration> = emptyList(), val changed: List<String> = emptyList())
+
+@Serializable
+data class Integration(
+    val name: String, val label: String, val hint: String = "", val configured: Boolean = false,
+    val fields: List<IntegrationField> = emptyList(), val updatedAt: String? = null, val updatedByName: String? = null, val testable: Boolean = false,
+)
+
+/** A secret's value never comes back: only [masked] ("••••1234") and [isSet]. */
+@Serializable
+data class IntegrationField(
+    val key: String, val label: String, val secret: Boolean = false, val multiline: Boolean = false, val placeholder: String = "",
+    val isSet: Boolean = false, val source: String? = null, val value: String? = null, val masked: String? = null,
+)
+
+@Serializable
+data class IntegrationTest(val ok: Boolean = false, val message: String = "")
+
+/** The message the server prepared for a parent; the app opens WhatsApp with it (nothing is sent automatically). */
+@Serializable
+data class WhatsAppShare(
+    val kind: String, val id: Long, val studentName: String? = null, val to: String? = null, val toLabel: String? = null,
+    val message: String = "", val link: String = "", val waUrl: String = "", val appUrl: String = "",
 )

@@ -1,6 +1,6 @@
-import { html, mount, $, post, patch, toast, session, signOut, applyTheme, showFormError, clearFormErrors, logo, VERSION } from '../core.js?v=19';
-import { header, state, isTeacher, roleLabel } from '../app.js?v=19';
-import { input } from './_ui.js?v=19';
+import { html, mount, $, post, patch, toast, session, signOut, applyTheme, showFormError, clearFormErrors, logo, VERSION } from '../core.js?v=20';
+import { header, state, isTeacher, roleLabel } from '../app.js?v=20';
+import { input } from './_ui.js?v=20';
 
 const CREDITS = { by: 'Muhammad Shakeel', phone: '0300-4097608', phoneDial: '+923004097608', whatsapp: '0300-4097608', whatsappIntl: '923004097608', email: 'engrshakeel78@gmail.com' };
 
@@ -78,6 +78,11 @@ export async function settings({ el }) {
 }
 
 const LOG = [
+  ['Version 1.8', 'versionCode 8 · app and website', [
+    'Send invoices, receipts and progress reports to parents on WhatsApp with one tap (free). WhatsApp opens with the parent\'s number and the message ready; the parent gets a link to a printable copy.',
+    'Live classes in the Android app now open the class room directly, so they no longer stay on a blank screen. A loading screen and an "Open in browser" button help on slow connections.',
+    'Admin → Integrations: the main admin pastes API keys of other services (live classes, WhatsApp Business, Zoom, Google, email). Keys are stored encrypted and never shown again in full.',
+    'The academy WhatsApp number can be changed by the admin in Payment accounts; the website, the app and parent messages use it at once.']],
   ['Version 1.7', 'versionCode 7 · app and website', [
     'Android: Check for updates in More → App. New versions download from learnfastacademy.site, are verified and install over the app; the app also checks when it opens.',
     'Website: Download the Android app from the home page (always the latest signed version).',

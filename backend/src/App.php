@@ -86,6 +86,15 @@ final class App
         $r->post('/admin/payments/{id}/approve', [C\FeeController::class, 'approve'], 'admin:fees.manage');
         $r->post('/admin/payments/{id}/reject', [C\FeeController::class, 'reject'], 'admin:fees.manage');
         $r->post('/admin/invoices/generate', [C\FeeController::class, 'generate'], 'admin:fees.manage');
+        // v1.8 WhatsApp to parents (free, one tap) and public share links for invoices / receipts / reports
+        $r->post('/admin/whatsapp/prepare', [C\WhatsAppController::class, 'prepare'], 'admin');
+        $r->get('/admin/whatsapp/log', [C\WhatsAppController::class, 'log'], 'admin');
+        $r->get('/share/{kind}/{id}', [C\WhatsAppController::class, 'shared'], null);
+        // v1.8 third-party API keys (main admin only, checked inside)
+        $r->get('/admin/integrations', [C\IntegrationController::class, 'index'], 'admin');
+        $r->put('/admin/integrations/{name}', [C\IntegrationController::class, 'save'], 'admin');
+        $r->delete('/admin/integrations/{name}', [C\IntegrationController::class, 'clear'], 'admin');
+        $r->post('/admin/integrations/{name}/test', [C\IntegrationController::class, 'test'], 'admin');
         // v1.5 teacher requests: add / remove a student, teach a subject (approved by the admin)
         $r->get('/teacher-requests', [C\TeacherRequestController::class, 'index'], 'teacher');
         $r->post('/teacher-requests', [C\TeacherRequestController::class, 'create'], 'teacher');

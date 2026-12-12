@@ -101,7 +101,7 @@ fun StudentFeesScreen(onBack: () -> Unit, vm: StudentFeesViewModel = hiltViewMod
                     }
                 }
                 item { Text("Payment options", style = MaterialTheme.typography.titleMedium) }
-                item { PaymentAccounts(cfg?.paymentAccounts.orEmpty(), cfg?.paymentInstructions) }
+                item { PaymentAccounts(cfg?.paymentAccounts.orEmpty(), cfg?.paymentInstructions, whatsapp = cfg?.academyWhatsapp) }
                 item { Text("My payments", style = MaterialTheme.typography.titleMedium) }
                 if (o.payments.isEmpty()) item { Text("No payments yet.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 items(o.payments, key = { "p${it.id}" }) { p -> PaymentCard(p) }
@@ -112,7 +112,7 @@ fun StudentFeesScreen(onBack: () -> Unit, vm: StudentFeesViewModel = hiltViewMod
 }
 
 @Composable
-private fun PaymentCard(p: FeePayment, admin: Boolean = false, onApprove: (() -> Unit)? = null, onReject: (() -> Unit)? = null) {
+private fun PaymentCard(p: FeePayment, admin: Boolean = false, onApprove: (() -> Unit)? = null, onReject: (() -> Unit)? = null, onWhatsApp: (() -> Unit)? = null) {
     OutlinedCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row {
@@ -138,6 +138,10 @@ private fun PaymentCard(p: FeePayment, admin: Boolean = false, onApprove: (() ->
                 p.proofFileId?.let { id ->
                     val pv: PaymentProofViewModel = hiltViewModel()
                     AsyncImage("${AppInfo.API_BASE_URL}files/$id/content", "Payment screenshot", pv.imageLoader, Modifier.fillMaxWidth().heightIn(max = 220.dp))
+                }
+                // v1.8: send the receipt to the parent on WhatsApp
+                if (admin && p.status == "approved" && onWhatsApp != null) Row {
+                    Spacer(Modifier.weight(1f)); site.learnfastacademy.app.ui.admin.WhatsAppButton("Send receipt on WhatsApp", onWhatsApp)
                 }
                 if (p.status == "pending") Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Spacer(Modifier.weight(1f))
@@ -203,6 +207,7 @@ fun AdminPaymentsScreen(onBack: () -> Unit, vm: AdminPaymentsViewModel = hiltVie
     MessageEffect(msg, snack, vm::clearMessage)
     var approving by remember { mutableStateOf<FeePayment?>(null) }
     var rejecting by remember { mutableStateOf<FeePayment?>(null) }
+    val sendWhatsApp = site.learnfastacademy.app.ui.admin.rememberWhatsAppSender("payments")
     Scaffold(topBar = { AppTopBar("Fee payments", "Verify student payments", onBack = onBack) }, snackbarHost = { SnackbarHost(snack) }) { pad ->
         Column(Modifier.padding(pad).fillMaxSize()) {
             LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -213,7 +218,7 @@ fun AdminPaymentsScreen(onBack: () -> Unit, vm: AdminPaymentsViewModel = hiltVie
             StateContent(s, vm.list::refresh, emptyIcon = Icons.Default.Payments, emptyTitle = "No payments here",
                 emptyMessage = "Fee payments students submit appear here for you to verify.") { list ->
                 LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(list, key = { it.id }) { p -> PaymentCard(p, admin = true, onApprove = { approving = p }, onReject = { rejecting = p }) }
+                    items(list, key = { it.id }) { p -> PaymentCard(p, admin = true, onApprove = { approving = p }, onReject = { rejecting = p }, onWhatsApp = { sendWhatsApp("receipt", p.id) }) }
                 }
             }
         }

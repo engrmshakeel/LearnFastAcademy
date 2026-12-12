@@ -1,6 +1,6 @@
-import { html, mount, $, get, fmtDate, pct, ago } from '../core.js?v=19';
-import { state, header, batch, isTeacher, isAdmin, needBatch, empty } from '../app.js?v=19';
-import { liveCard, wireJoin } from './live.js?v=19';
+import { html, mount, $, get, fmtDate, pct, ago } from '../core.js?v=20';
+import { state, header, batch, isTeacher, isAdmin, needBatch, empty } from '../app.js?v=20';
+import { liveCard, wireJoin } from './live.js?v=20';
 
 /** Live class that is on now, else the next one (v1.4). */
 const nextLive = (list) => (list || []).find((l) => l.status === 'live') || (list || [])[0] || null;
