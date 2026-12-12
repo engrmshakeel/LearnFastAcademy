@@ -1,6 +1,6 @@
-import { html, mount, $, post, patch, toast, session, signOut, applyTheme, showFormError, clearFormErrors, logo, VERSION } from '../core.js?v=18';
-import { header, state, isTeacher, roleLabel } from '../app.js?v=18';
-import { input } from './_ui.js?v=18';
+import { html, mount, $, post, patch, toast, session, signOut, applyTheme, showFormError, clearFormErrors, logo, VERSION } from '../core.js?v=19';
+import { header, state, isTeacher, roleLabel } from '../app.js?v=19';
+import { input } from './_ui.js?v=19';
 
 const CREDITS = { by: 'Muhammad Shakeel', phone: '0300-4097608', phoneDial: '+923004097608', whatsapp: '0300-4097608', whatsappIntl: '923004097608', email: 'engrshakeel78@gmail.com' };
 
@@ -78,6 +78,11 @@ export async function settings({ el }) {
 }
 
 const LOG = [
+  ['Version 1.7', 'versionCode 7 · app and website', [
+    'Android: Check for updates in More → App. New versions download from learnfastacademy.site, are verified and install over the app; the app also checks when it opens.',
+    'Website: Download the Android app from the home page (always the latest signed version).',
+    'Freelancing & Skills is now part of Paid Courses: filter All, Academic or Freelancing & Skills, then choose a skill.',
+    'Android admin panel: the header and the numbers slide away while you scroll, so the list uses the whole screen.']],
   ['Version 1.6', 'versionCode 6 · app and website', [
     '"Video courses" are now called Paid Courses. Admins give each course a type and, for professional courses, a category.',
     'New Freelancing & Professional Skills section: graphic design, web and app development, video editing, AI tools, digital marketing and more.',

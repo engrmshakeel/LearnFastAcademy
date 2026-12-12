@@ -44,6 +44,7 @@ private data class Tab(val label: String, val icon: ImageVector, val selectedIco
  */
 @Composable
 fun MainShell(app: AppViewModel, user: User, nav: NavHostController) {
+    site.learnfastacademy.app.ui.more.AutoUpdateCheck() // v1.7: quiet check once per app start
     val tabs = if (user.admin) listOf(
         Tab("Home", Icons.Outlined.Dashboard, Icons.Filled.Dashboard),
         Tab("Content", Icons.AutoMirrored.Outlined.LibraryBooks, Icons.AutoMirrored.Filled.LibraryBooks),

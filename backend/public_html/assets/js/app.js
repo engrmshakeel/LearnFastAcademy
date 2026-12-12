@@ -1,5 +1,5 @@
 // Learn Fast Academy web app: shell, router (real URLs under /app/…), session and batch state.
-import { html, raw, mount, $, $$, get, session, signOut, setSignedOutHandler, toast, logo, APP, applyTheme } from './core.js?v=18';
+import { html, raw, mount, $, $$, get, session, signOut, setSignedOutHandler, toast, logo, APP, applyTheme } from './core.js?v=19';
 
 // ------------------------------------------------------------------ routes
 // [pattern, module, export]. :name matches one path segment.
@@ -101,7 +101,6 @@ const sideLinks = () => {
   const academy = [
     ['classes', '🏫', t ? 'Classes' : 'Join a class'],
     (t || s.courses_enabled !== false) && ['courses', '🎓', 'Paid Courses'],
-    (t || s.courses_enabled !== false) && ['freelancing', '💼', 'Freelancing & Skills'],
     ['notifications', '🔔', 'Notifications'],
     (t || s.live_classes_enabled !== false) && ['live', '🎥', 'Live classes'],
     ['notices', '📣', 'Notices'],
@@ -199,7 +198,7 @@ export async function route() {
   if (!m) { header({ title: 'Page not found' }); mount(el, empty('🧭', 'Page not found', 'This link does not exist.', html`<a class="btn" href="${APP}/home" data-link>Go home</a>`)); return; }
   mount(el, loading());
   try {
-    const mod = await import(`./pages/${m.mod}.js?v=18`);
+    const mod = await import(`./pages/${m.mod}.js?v=19`);
     if (id !== current) return;
     el.className = 'content enter';
     await mod[m.fn]({ el, params: m.params, query: Object.fromEntries(new URLSearchParams(location.search)), isCurrent: () => id === current });

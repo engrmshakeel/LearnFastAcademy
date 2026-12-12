@@ -53,6 +53,14 @@ class ApiContractTest {
         assertTrue(l.isNotEmpty() && l.all { it.ref.startsWith("PAY-") })
     }
 
+    /** v1.7: the version check carries the signed APK's address, SHA-256, size and notes for the in-app updater. */
+    @Test fun v17Version() {
+        val v = decode("v17_version", AppVersionInfo.serializer())
+        assertEquals(7, v.latestVersionCode)
+        assertTrue(v.downloadUrl!!.startsWith("https://learnfastacademy.site/download/") && v.apkSha256!!.length == 64 && (v.apkSize ?: 0) > 0)
+        assertTrue(v.releaseNotes.isNotEmpty())
+    }
+
     @Test fun authAndProfile() {
         val t = decode("login", AuthTokens.serializer())
         assertEquals(Role.teacher, t.user.role)

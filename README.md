@@ -121,6 +121,14 @@ Upload the changed `backend/src` files, `backend/cron/migrate_v16_3.php` and the
 `php _app/cron/migrate_v16_3.php`. It adds the invoice columns to `fee_records` (numbering existing records and setting
 `paid_amount` on those already paid) and creates the `payments` table. Then use Admin → Fee records → Generate invoices.
 
+### Publishing a new Android version (1.7+)
+1. Raise `versionCode` / `versionName` in `android/app/build.gradle.kts` and build the signed APK
+   (`./gradlew :app:assembleRelease` with the `LFA_KEYSTORE…` lines in `~/.gradle/gradle.properties`).
+2. Upload it to `public_html/download/LearnFastAcademy-<version>.apk` (a new file name each time, so the CDN never serves an old copy).
+3. Upload `public_html/download/latest.json`:
+   `{"version_name":"1.7","version_code":7,"file":"LearnFastAcademy-1.7.apk","sha256":"<sha256sum of the APK>","size":<bytes>,"notes":["…"]}`.
+   Phones see the update at once (More → Check for updates, or when the app opens); the website's download link follows it.
+
 `backend/public_html` also holds the website:
 
 | Path | What it is |

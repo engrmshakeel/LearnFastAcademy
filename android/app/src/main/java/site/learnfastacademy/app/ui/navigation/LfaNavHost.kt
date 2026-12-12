@@ -166,7 +166,7 @@ private fun SessionGraph(app: AppViewModel, session: SessionState) {
                 composable<LiveClassRoute> { LiveClassScreen(nav) }
                 composable<LeadsRoute> { LeadsScreen(onBack = { nav.popBackStack() }) }
                 composable<CoursesRoute> { CoursesScreen(user, nav) }
-                composable<FreelancingRoute> { site.learnfastacademy.app.ui.courses.FreelancingScreen(user, nav) }
+                composable<FreelancingRoute> { CoursesScreen(user, nav, initialKind = "skills") } // v1.7: part of Paid Courses
                 composable<NotificationsRoute> { site.learnfastacademy.app.ui.notices.NotificationsScreen(nav) }
                 composable<CourseRoute> { CourseScreen(app, user, nav) }
                 composable<EnrollmentsRoute> { EnrollmentsScreen(onBack = { nav.popBackStack() }) }

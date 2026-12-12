@@ -260,7 +260,7 @@ if call("GET", "/site/config").get("tiktok_pixel_id") != "CQ1A2B3C4D5E6F7G": fai
 call("PUT", "/admin/settings", A, json={"lead_forms_enabled": False})
 call("POST", "/leads", json=dict(FT, phone="03004444444"), expect=403)
 call("PUT", "/admin/settings", A, json={"lead_forms_enabled": True})
-if call("GET", "/app/version").get("latest_version_code") != 5: fails.append("version")
+if call("GET", "/app/version").get("latest_version_code", 0) < 7: fails.append("version")  # v1.7+
 # ---- v1.4: paid courses ----
 call("POST", "/courses", T, json={"name": "x"}, expect=403)                      # teachers cannot create courses
 call("POST", "/courses", A, json={"name": "Bad", "price": -5}, expect=422)

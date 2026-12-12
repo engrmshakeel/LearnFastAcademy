@@ -138,11 +138,12 @@ fun AdminTab(app: AppViewModel, nav: NavHostController, vm: AdminViewModel = hil
     MessageEffect(msg, snack, vm::clearMessage)
     MessageEffect(msg2, snack, approvals::clearMessage)
     Scaffold(
-        topBar = { TabHeader("Admin panel", app, subtitle = "Approvals, accounts & access rules") },
         snackbarHost = { SnackbarHost(snack) },
         contentWindowInsets = WindowInsets(0),
     ) { pad ->
-        Column(Modifier.padding(pad).fillMaxSize()) {
+        // v1.7: the header and the stat tiles slide away while the list below is scrolled, and come back at its top
+        CollapsingHeaderLayout(modifier = Modifier.padding(pad), header = {
+            GradientHeader("Admin panel", app, subtitle = "Approvals, accounts & access rules", showBatch = false) // the class picker has no use here
             summary.data?.let { s ->
                 StatGrid(Modifier.padding(horizontal = 16.dp, vertical = 10.dp).readableWidth(), minItemWidth = 80.dp) { m ->
                     GradientStat("Students", s.students.toString(), Icons.Default.School, LfaGradients.Ocean, m, 0)
@@ -155,6 +156,7 @@ fun AdminTab(app: AppViewModel, nav: NavHostController, vm: AdminViewModel = hil
                     if (s.liveNow > 0) GradientStat("Live now", s.liveNow.toString(), Icons.Default.Videocam, LfaGradients.Mint, m, 6)
                 }
             }
+        }) {
             LfaTabs(listOf(TabSpec("Approvals", Icons.Default.HowToReg), TabSpec("Users", Icons.Default.Groups), TabSpec("Access", Icons.Default.ToggleOn))) { p ->
                 when (p) {
                     0 -> ApprovalsList(approvals, onChanged = { vm.summary.refresh(); vm.users.refresh() }) { nav.navigate(AdminUserRoute(it.id)) }

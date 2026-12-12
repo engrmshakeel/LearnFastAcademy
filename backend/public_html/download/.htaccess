@@ -1,0 +1,8 @@
+# v1.7 signed Android APKs for the in-app updater and the website's download link
+AddType application/vnd.android.package-archive .apk
+Options -Indexes
+<IfModule mod_headers.c>
+  <FilesMatch "\.apk$">
+    Header set Content-Disposition "attachment"
+  </FilesMatch>
+</IfModule>

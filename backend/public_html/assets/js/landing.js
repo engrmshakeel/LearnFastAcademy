@@ -1,5 +1,12 @@
 // Landing page: sign in / sign up in one hero card. Signing in opens the web app at /app/home.
-import { html, mount, $, $$, api, session, signIn, logo, showFormError, clearFormErrors, applyTheme } from './core.js?v=18';
+import { html, mount, $, $$, api, session, signIn, logo, showFormError, clearFormErrors, applyTheme, VERSION } from './core.js?v=19';
+
+// v1.7: the version shown on the page comes from the app itself, and the Android link points to the latest signed APK.
+$$('[data-version]').forEach((e) => { e.textContent = VERSION; });
+api('GET', '/app/version').then((v) => {
+  const a = $('#apk');
+  if (a && v.download_url) { a.href = v.download_url; a.textContent = `📱 Download the Android app (${v.latest_version_name})`; }
+}).catch(() => {});
 
 mount($('#navlogo'), logo(true));
 mount($('#herologo'), logo());

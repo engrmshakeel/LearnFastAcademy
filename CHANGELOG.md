@@ -1,5 +1,19 @@
 # Changelog
 
+## Version 1.7 (versionCode 7)
+
+- **In-app updates (Android)**: More → App → **Check for updates**, plus a quiet check when the app opens. The app reads
+  `GET /app/version` (now with `download_url`, `apk_sha256`, `apk_size`, `release_notes`), downloads the signed APK from
+  `learnfastacademy.site/download/`, verifies its SHA-256 and opens Android's installer (asks once for "Install unknown apps").
+  Android accepts it only when it is signed with the academy's release key.
+- **Release files**: `public_html/download/LearnFastAcademy-<version>.apk` and `download/latest.json`
+  (`{version_name, version_code, file, sha256, size, notes}`) drive the update check; no code change per release.
+- **Website**: the home page shows the real version (was stuck at 1.4) and a **Download the Android app** link to the latest APK.
+- **Paid Courses** now include Freelancing & Skills: filters All / Academic / Freelancing & Skills with skill chips (web and app).
+  The separate Freelancing menu item and home card are gone; old `/app/freelancing` links open the filter.
+- **Android admin panel**: the header and the stat tiles slide away while the list scrolls (and return at its top); the class picker
+  that had no use there is removed.
+
 ## Version 1.6 (versionCode 6) — stage 3: invoices and fee payments
 
 - **Invoices**: `fee_records` is now the invoice ledger (`invoice_no` INV-YYYYMM-00042, `paid_amount`, `issued_at`,

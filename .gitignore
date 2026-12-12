@@ -14,3 +14,7 @@ build/
 backend/config/jaas.php
 *.pem
 *.pk
+
+# v1.7 release files are uploaded to the server, not committed
+backend/public_html/download/*.apk
+backend/public_html/download/latest.json

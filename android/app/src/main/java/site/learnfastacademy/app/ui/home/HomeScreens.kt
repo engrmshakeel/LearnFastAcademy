@@ -212,26 +212,7 @@ fun StudentHomeTab(app: AppViewModel, user: User, nav: NavHostController, vm: Ho
                         Spacer(Modifier.width(14.dp))
                         Column(Modifier.weight(1f)) {
                             Text("Paid Courses", style = MaterialTheme.typography.titleMedium)
-                            Text("Recorded lessons, books and tests — enrol and learn at your own pace", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null)
-                    }
-                }
-            }
-            // v1.6 Freelancing & Professional Skills
-            item {
-                Card(
-                    onClick = { nav.navigate(site.learnfastacademy.app.ui.navigation.FreelancingRoute) },
-                    modifier = Modifier.readableWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp).enterAnimation(3),
-                    shape = MaterialTheme.shapes.large,
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest), elevation = CardDefaults.cardElevation(2.dp),
-                ) {
-                    Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        IconBubble(Icons.Default.Work, LfaGradients.Grape, size = 48.dp)
-                        Spacer(Modifier.width(14.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text("Freelancing & Professional Skills", style = MaterialTheme.typography.titleMedium)
-                            Text("Graphic design, web & app development, video editing, AI tools, digital marketing", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("Academic courses plus Freelancing & Skills: design, web & app development, video editing, AI tools", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null)
                     }
@@ -396,7 +377,6 @@ fun TeacherHomeTab(app: AppViewModel, user: User, nav: NavHostController, vm: Ho
                 batch?.let { b -> item { QuickAction("Attendance", Icons.Default.HowToReg, LfaGradients.Royal, 5) { nav.navigate(SessionsRoute(b.id)) } } }
                 item { QuickAction("Live class", Icons.Default.Videocam, LfaGradients.Rose, 6) { nav.navigate(LiveClassesRoute) } }
                 item { QuickAction("Paid Courses", Icons.Default.School, LfaGradients.Grape, 6) { nav.navigate(CoursesRoute) } }
-                item { QuickAction("Freelancing", Icons.Default.Work, LfaGradients.Sunset, 6) { nav.navigate(site.learnfastacademy.app.ui.navigation.FreelancingRoute) } }
                 item { QuickAction("Discussion", Icons.Default.Forum, LfaGradients.Ocean, 7) { nav.navigate(DiscussionRoute) } }
                 if (user.admin) item { QuickAction("Ad leads", Icons.Default.Campaign, LfaGradients.Sunset, 8) { nav.navigate(LeadsRoute) } }
             }

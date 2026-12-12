@@ -36,6 +36,11 @@ data class Release(val version: String, val code: Int, val title: String, val ch
 /** In-app change log, newest first. Keep in step with CHANGELOG.md in the repository. */
 object Changelog {
     val releases = listOf(
+        Release("1.7", 7, "In-app updates and one Paid Courses section", listOf(
+            ChangeKind.NEW to "Check for updates (More → App): new versions download from learnfastacademy.site, are checked, and install over this app. The app also checks when it opens.",
+            ChangeKind.IMPROVED to "Freelancing & Skills is now part of Paid Courses: filter All, Academic or Freelancing & Skills, then pick a skill.",
+            ChangeKind.IMPROVED to "Admin panel: the header and the numbers slide away while you scroll the list, so the list uses the whole screen.",
+        )),
         Release("1.6", 6, "Paid Courses, Freelancing & Skills, payment accounts and notifications", listOf(
             ChangeKind.NEW to "Freelancing & Professional Skills: graphic design, web and app development, video editing, AI tools, digital marketing and more.",
             ChangeKind.NEW to "Fees & Payments shows the academy JazzCash and Bank Al Habib accounts with Copy buttons (\"Copied Successfully!\").",

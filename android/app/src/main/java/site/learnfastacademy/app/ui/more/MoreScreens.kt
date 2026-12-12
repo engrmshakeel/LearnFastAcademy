@@ -56,8 +56,9 @@ import javax.inject.Inject
 
 // ============================================================ More tab
 @Composable
-fun MoreTab(app: AppViewModel, user: User, nav: NavHostController) {
+fun MoreTab(app: AppViewModel, user: User, nav: NavHostController, updates: UpdateViewModel = androidx.hilt.navigation.compose.hiltViewModel(key = "more-updates")) {
     var confirmLogout by remember { mutableStateOf(false) }
+    UpdateDialog(updates) // v1.7
     val batch by app.selectedBatch.collectAsStateWithLifecycle()
     val sync by app.syncStatus.collectAsStateWithLifecycle()
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
@@ -79,10 +80,7 @@ fun MoreTab(app: AppViewModel, user: User, nav: NavHostController) {
                     nav.navigate(site.learnfastacademy.app.ui.navigation.TeacherRequestsRoute)
                 }
                 if (user.isTeacher || user.settings?.coursesEnabled != false) {
-                    MoreItem(Icons.Default.School, "Paid Courses", if (user.isTeacher) "Courses for enrolled students" else "Enrol and learn at your own pace", LfaGradients.Grape) { nav.navigate(CoursesRoute) }
-                    MoreItem(Icons.Default.Work, "Freelancing & Professional Skills", "Design, web & app development, video editing, AI tools and more", LfaGradients.Sunset) {
-                        nav.navigate(site.learnfastacademy.app.ui.navigation.FreelancingRoute)
-                    }
+                    MoreItem(Icons.Default.School, "Paid Courses", "Academic courses and Freelancing & Skills", LfaGradients.Grape) { nav.navigate(CoursesRoute) }
                 }
                 if (user.admin) {
                     MoreItem(Icons.Default.ReceiptLong, "Requests", "Approve class join requests and course payments", LfaGradients.Mint) { nav.navigate(EnrollmentsRoute) }
@@ -119,6 +117,7 @@ fun MoreTab(app: AppViewModel, user: User, nav: NavHostController) {
                     LfaGradients.Mint,
                 ) { app.syncNow() }
                 MoreItem(Icons.Default.Settings, "Settings", "Theme, downloads, privacy, password", LfaGradients.Ocean) { nav.navigate(SettingsRoute) }
+                MoreItem(Icons.Default.SystemUpdate, "Check for updates", "You have version ${AppInfo.VERSION_NAME}", LfaGradients.Royal) { updates.check() }
                 MoreItem(Icons.Default.NewReleases, "What's new", "Change log from version 1.0", LfaGradients.Sunset) { nav.navigate(ChangelogRoute) }
                 MoreItem(Icons.Default.Info, "About & credits", "${AppInfo.NAME} (Version ${AppInfo.VERSION_NAME})", LfaGradients.Grape) { nav.navigate(CreditsRoute) }
                 MoreItem(Icons.AutoMirrored.Filled.Logout, "Log out", null, LfaGradients.Rose) { confirmLogout = true }

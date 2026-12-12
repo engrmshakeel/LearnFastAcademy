@@ -928,4 +928,9 @@ data class AppVersionInfo(
     val latestVersionCode: Int,
     val minSupportedVersionCode: Int,
     val domain: String,
+    // v1.7 in-app update: the signed APK on learnfastacademy.site and its SHA-256 (checked before installing)
+    val downloadUrl: String? = null,
+    val apkSha256: String? = null,
+    val apkSize: Long? = null,
+    val releaseNotes: List<String> = emptyList(),
 )

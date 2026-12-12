@@ -1,9 +1,9 @@
-import { html, mount, $, get, post, put, patch, del, modal, toast, confirmBox, ago, fmtDate, session, showFormError, clearFormErrors } from '../core.js?v=18';
-import { header, isAdmin, isMainAdmin, empty, route, roleLabel, nav, loadSession, state, can } from '../app.js?v=18';
-import { urlTabs, onClick } from './_ui.js?v=18';
-import { enrolmentsTab } from './courses.js?v=18';
-import { requestsTab } from './requests.js?v=18';
-import { paymentsTab } from './fees.js?v=18';
+import { html, mount, $, get, post, put, patch, del, modal, toast, confirmBox, ago, fmtDate, session, showFormError, clearFormErrors } from '../core.js?v=19';
+import { header, isAdmin, isMainAdmin, empty, route, roleLabel, nav, loadSession, state, can } from '../app.js?v=19';
+import { urlTabs, onClick } from './_ui.js?v=19';
+import { enrolmentsTab } from './courses.js?v=19';
+import { requestsTab } from './requests.js?v=19';
+import { paymentsTab } from './fees.js?v=19';
 
 const RULES = [
   ['student_signup_enabled', 'Student sign-up', 'New students can create an account on the website and app.'],

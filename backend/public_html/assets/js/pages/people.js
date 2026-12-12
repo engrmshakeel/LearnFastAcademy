@@ -1,9 +1,9 @@
-import { html, mount, $, $$, get, post, patch, put, del, modal, toast, confirmBox, fmtDate, pct, formJson } from '../core.js?v=18';
-import { header, batch, state, isTeacher, isAdmin, needBatch, empty, route, nav, loadSession, can, canCreateClass } from '../app.js?v=18';
-import { input, onClick } from './_ui.js?v=18';
-import { pickStudents, askRemove } from './requests.js?v=18';
-import { payAccounts, wireCopy } from './payment.js?v=18';
-import { studentFees } from './fees.js?v=18';
+import { html, mount, $, $$, get, post, patch, put, del, modal, toast, confirmBox, fmtDate, pct, formJson } from '../core.js?v=19';
+import { header, batch, state, isTeacher, isAdmin, needBatch, empty, route, nav, loadSession, can, canCreateClass } from '../app.js?v=19';
+import { input, onClick } from './_ui.js?v=19';
+import { pickStudents, askRemove } from './requests.js?v=19';
+import { payAccounts, wireCopy } from './payment.js?v=19';
+import { studentFees } from './fees.js?v=19';
 
 // v1.5: a teacher without admin rights adds or removes students through requests the admin approves.
 const scoped = () => isTeacher() && !isAdmin();

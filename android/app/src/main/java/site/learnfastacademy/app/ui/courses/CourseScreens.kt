@@ -134,8 +134,11 @@ class EnrollmentsViewModel @Inject constructor(private val repo: CourseRepositor
 // ============================================================ catalog
 /** Paid courses. Students: catalog and "My courses". Teachers: every course. Admins also create courses. */
 @Composable
-fun CoursesScreen(user: User, nav: NavHostController, vm: CoursesViewModel = hiltViewModel()) {
+fun CoursesScreen(user: User, nav: NavHostController, initialKind: String = "all", vm: CoursesViewModel = hiltViewModel()) {
     val s by vm.courses.state.collectAsStateWithLifecycle()
+    // v1.7: one Paid Courses section — All / Academic / Freelancing & Skills (courses with a professional category)
+    var kind by rememberSaveable { mutableStateOf(initialKind) }
+    var cat by rememberSaveable { mutableStateOf<Long?>(null) }
     val msg by vm.message.collectAsStateWithLifecycle()
     val snack = remember { SnackbarHostState() }
     MessageEffect(msg, snack, vm::clearMessage)
@@ -160,8 +163,31 @@ fun CoursesScreen(user: User, nav: NavHostController, vm: CoursesViewModel = hil
                         mine -> "Open a course from All courses and tap Enrol."
                         else -> "New courses will appear here."
                     }) { all ->
-                    val shown = if (mine) all.filter { it.myStatus in listOf("active", "pending", "expired") } else all
+                    val base = if (mine) all.filter { it.myStatus in listOf("active", "pending", "expired") } else all
+                    val shown = when (kind) {
+                        "skills" -> base.filter { it.categoryId != null && (cat == null || it.categoryId == cat) }
+                        "academic" -> base.filter { it.categoryId == null }
+                        else -> base
+                    }
+                    val cats = all.filter { it.categoryId != null }.distinctBy { it.categoryId }.map { it.categoryId!! to (it.categoryName ?: "") }
                     LazyColumn(contentPadding = PaddingValues(top = 8.dp, bottom = 96.dp)) {
+                        item {
+                            LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                items(listOf("all" to "All courses", "academic" to "Academic", "skills" to "Freelancing & Skills")) { (k, l) ->
+                                    FilterChip(kind == k, { kind = k; cat = null }, label = { Text(l) })
+                                }
+                            }
+                        }
+                        if (kind == "skills" && cats.isNotEmpty()) item {
+                            LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                item { FilterChip(cat == null, { cat = null }, label = { Text("All skills") }) }
+                                items(cats, key = { it.first }) { (id, n) -> FilterChip(cat == id, { cat = id }, label = { Text(n) }) }
+                            }
+                        }
+                        if (shown.isEmpty()) item {
+                            Text(if (kind == "skills") "Freelancing and professional skill courses will appear here." else "No courses here yet.",
+                                Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                         itemsIndexed(shown, key = { _, c -> c.id }) { i, c -> CourseCard(c, user, i) { nav.navigate(CourseRoute(c.id)) } }
                     }
                 }
@@ -432,43 +458,6 @@ private fun LookupPicker(label: String, items: List<site.learnfastacademy.app.do
         ExposedDropdownMenu(open, { open = false }) {
             DropdownMenuItem({ Text("— None —") }, { onPick(null); open = false })
             items.forEach { i -> DropdownMenuItem({ Text(i.name) }, { onPick(i.id); open = false }) }
-        }
-    }
-}
-
-// ============================================================ v1.6 Freelancing & Professional Skills
-/** Paid courses that have a professional category, filtered by category chips. */
-@Composable
-fun FreelancingScreen(user: User, nav: NavHostController, vm: CoursesViewModel = hiltViewModel()) {
-    val s by vm.courses.state.collectAsStateWithLifecycle()
-    val lists by vm.lists.collectAsStateWithLifecycle()
-    var cat by rememberSaveable { mutableStateOf<Long?>(null) }
-    Scaffold(topBar = { AppTopBar("Freelancing & Skills", "Earn online with practical, job-ready skills", onBack = { nav.popBackStack() }) }) { pad ->
-        StateContent(s, vm.courses::refresh, Modifier.padding(pad), isEmpty = { l -> l.none { it.categoryId != null } },
-            emptyIcon = Icons.Default.Work, emptyTitle = "Courses coming soon",
-            emptyMessage = if (user.admin) "Create a paid course and choose a Freelancing / professional category. It appears here."
-                else "New freelancing and professional courses will appear here.") { all ->
-            val pro = all.filter { it.categoryId != null }
-            val cats = lists?.freelanceCategory.orEmpty().filter { c -> pro.any { it.categoryId == c.id } }
-            val shown = cat?.let { id -> pro.filter { it.categoryId == id } } ?: pro
-            LazyColumn(contentPadding = PaddingValues(top = 8.dp, bottom = 32.dp)) {
-                item {
-                    Card(Modifier.readableWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
-                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text("Skills that pay", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                            Text("Freelancing, design, web and app development, video editing, AI tools, digital marketing and more. Enrol like any paid course; the admin unlocks it after your payment is verified.",
-                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    }
-                }
-                if (cats.isNotEmpty()) item {
-                    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        item { FilterChip(cat == null, { cat = null }, label = { Text("All skills") }) }
-                        items(cats, key = { it.id }) { c -> FilterChip(cat == c.id, { cat = c.id }, label = { Text(c.name) }) }
-                    }
-                }
-                itemsIndexed(shown, key = { _, c -> c.id }) { i, c -> CourseCard(c, user, i) { nav.navigate(CourseRoute(c.id)) } }
-            }
         }
     }
 }

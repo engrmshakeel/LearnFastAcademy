@@ -1,11 +1,11 @@
 // v1.4 paid courses: catalog, course page with enrolment (manual payment approval), admin course editor.
 // v1.6: "Paid Courses" name, course types and freelancing / professional categories from the admin's lists,
 // Freelancing & Professional Skills page, JazzCash / Bank Al Habib accounts with copy buttons.
-import { html, mount, $, get, post, patch, del, modal, toast, confirmBox, fmtDate, ago, fileUrl } from '../core.js?v=18';
-import { header, state, isTeacher, isAdmin, empty, route, nav, loadSession, can } from '../app.js?v=18';
-import { input, onClick, toggle, urlTabs } from './_ui.js?v=18';
-import { approveClass } from './classes.js?v=18';
-import { payAccounts, wireCopy, paymentFields, wirePayment, paymentBody, checkChips } from './payment.js?v=18';
+import { html, mount, $, get, post, patch, del, modal, toast, confirmBox, fmtDate, ago, fileUrl } from '../core.js?v=19';
+import { header, state, isTeacher, isAdmin, empty, route, nav, loadSession, can } from '../app.js?v=19';
+import { input, onClick, toggle, urlTabs } from './_ui.js?v=19';
+import { approveClass } from './classes.js?v=19';
+import { payAccounts, wireCopy, paymentFields, wirePayment, paymentBody, checkChips } from './payment.js?v=19';
 
 const A = '/app';
 export const rs = (n) => !n ? 'Free' : 'Rs ' + Number(n).toLocaleString('en-PK', { maximumFractionDigits: 0 });
@@ -47,15 +47,23 @@ export async function courses({ el, query }) {
   let list;
   try { list = await get('/courses'); } catch (e) { mount(el, empty('🔒', e.message)); return; }
   const tab = !isAdmin() && query.tab === 'mine' ? 'mine' : 'all';
-  const type = Number(query.type) || null;
+  // v1.7: one Paid Courses section — All / Academic / Freelancing & Skills (courses with a professional category)
+  const kind = ['academic', 'skills'].includes(query.kind) ? query.kind : 'all';
+  const cat = Number(query.cat) || null;
   let shown = tab === 'mine' ? list.filter((c) => ['active', 'pending', 'expired'].includes(c.my_status)) : list;
-  if (type) shown = shown.filter((c) => c.course_type_id === type);
-  const types = [...new Map(list.filter((c) => c.course_type_id).map((c) => [c.course_type_id, c.course_type_name])).entries()];
+  if (kind === 'skills') shown = shown.filter((c) => c.category_id);
+  if (kind === 'academic') shown = shown.filter((c) => !c.category_id);
+  if (kind === 'skills' && cat) shown = shown.filter((c) => c.category_id === cat);
+  const cats = [...new Map(list.filter((c) => c.category_id).map((c) => [c.category_id, c.category_name])).entries()];
+  const link = (k, c = null) => `${A}/courses?${new URLSearchParams({ ...(tab === 'mine' ? { tab: 'mine' } : {}), ...(k !== 'all' ? { kind: k } : {}), ...(c ? { cat: c } : {}) })}`;
   const off = isTeacher() && state.user?.settings?.courses_enabled === false;
   mount(el, html`${off ? html`<div class="banner error" style="margin-bottom:12px">⚠️ <span>Courses are turned off for students in the access rules. Students cannot see the catalog.</span></div>` : ''}
     ${!isAdmin() ? urlTabs([['all', 'All courses'], ['mine', 'My courses']], tab) : ''}
-    ${types.length > 1 ? html`<div class="chips" style="margin-bottom:12px"><a class="chip ${type ? '' : 'on'}" href="${A}/courses${tab === 'mine' ? '?tab=mine' : ''}" data-link>All types</a>
-      ${types.map(([id, n]) => html`<a class="chip ${type === id ? 'on' : ''}" href="${A}/courses?${tab === 'mine' ? 'tab=mine&' : ''}type=${id}" data-link>${n}</a>`)}</div>` : ''}
+    <div class="chips" style="margin-bottom:10px">${[['all', '🎓 All courses'], ['academic', '📘 Academic'], ['skills', '💼 Freelancing & Skills']].map(([k, l]) =>
+      html`<a class="chip ${kind === k ? 'on' : ''}" href="${link(k)}" data-link>${l}</a>`)}</div>
+    ${kind === 'skills' && cats.length ? html`<div class="chips" style="margin-bottom:12px"><a class="chip ${cat ? '' : 'on'}" href="${link('skills')}" data-link>All skills</a>
+      ${cats.map(([id, n]) => html`<a class="chip ${cat === id ? 'on' : ''}" href="${link('skills', id)}" data-link>${n}</a>`)}</div>` : ''}
+    ${kind === 'skills' ? html`<div class="banner info" style="margin-bottom:12px">💼 <span>Freelancing, design, web and app development, video editing, AI tools, digital marketing and more — enrol like any paid course.</span></div>` : ''}
     ${isTeacher() && !isAdmin() && tab === 'all' ? html`<div class="banner info" style="margin-bottom:12px">🎓 <span>You can open a course after the admin approves: pay the fee with a screenshot, or ask for free access.</span></div>` : ''}
     ${shown.length ? html`<div class="course-grid">${shown.map(courseCard)}</div>`
       : empty('🎓', tab === 'mine' ? 'You have not enrolled yet' : 'No courses yet',
@@ -65,26 +73,9 @@ export async function courses({ el, query }) {
     ${isAdmin() ? howTo() : ''}`);
 }
 
-/** v1.6 /app/freelancing — Freelancing & Professional Skills: paid courses that have a professional category. */
-export async function freelancing({ el, query }) {
-  header({ title: 'Freelancing & Professional Skills', sub: 'Earn online with practical, job-ready skills',
-    actions: isAdmin() && can('courses.manage') ? html`<button class="btn sm" id="new">＋ New course</button>` : '' });
-  $('#new')?.addEventListener('click', () => editor(null, true));
-  let list, l;
-  try { [list, l] = await Promise.all([get('/courses'), lists()]); } catch (e) { mount(el, empty('🔒', e.message)); return; }
-  const pro = list.filter((c) => c.category_id);
-  const cats = (l.freelance_category || []).filter((x) => pro.some((c) => c.category_id === x.id));
-  const cat = Number(query.cat) || null;
-  const shown = cat ? pro.filter((c) => c.category_id === cat) : pro;
-  mount(el, html`<div class="card pro-hero"><div class="row" style="align-items:flex-start"><div class="bub grape">💼</div>
-      <div class="grow"><div class="t">Skills that pay</div><div class="small muted">Freelancing, design, web and app development, video editing, AI tools, digital marketing and more —
-        taught by the academy's professional teachers. Enrol like any paid course; the admin unlocks it after your payment is verified.</div></div></div></div>
-    ${cats.length ? html`<div class="chips" style="margin:12px 0"><a class="chip ${cat ? '' : 'on'}" href="${A}/freelancing" data-link>All skills</a>
-      ${cats.map((x) => html`<a class="chip ${cat === x.id ? 'on' : ''}" href="${A}/freelancing?cat=${x.id}" data-link>${x.name}</a>`)}</div>` : ''}
-    ${shown.length ? html`<div class="course-grid">${shown.map(courseCard)}</div>`
-      : empty('💼', 'Courses coming soon', isAdmin() ? 'Create a paid course and choose a Freelancing / professional category. It appears here.'
-        : 'New freelancing and professional courses will appear here.')}
-    ${!cat && (l.freelance_category || []).length ? html`<div class="sec">Skill areas</div><div class="chips">${l.freelance_category.map((x) => html`<span class="chip">${x.name}</span>`)}</div>` : ''}`);
+/** v1.7: Freelancing & Skills is part of Paid Courses; the old /app/freelancing link opens that filter. */
+export async function freelancing({ query }) {
+  nav('/courses?' + new URLSearchParams({ kind: 'skills', ...(query.cat ? { cat: query.cat } : {}) }), true);
 }
 
 const howTo = () => html`<details class="card" style="margin-top:14px"><summary class="t" style="cursor:pointer">How paid courses work</summary>
@@ -101,7 +92,7 @@ export async function course({ el, params }) {
   header({ title: 'Course', back: '/courses' });
   const c = await get(`/courses/${params.id}`);
   header({ title: c.name, sub: [c.category_name || c.course_type_name, c.grade && 'Class ' + c.grade, c.teacher_name, c.duration_text].filter(Boolean).join(' · '),
-    back: c.category_id ? '/freelancing' : '/courses',
+    back: c.category_id ? '/courses?kind=skills' : '/courses',
     actions: isAdmin() && can('courses.manage') ? html`<button class="btn tonal sm" id="edit">Edit</button>` : '' });
   const lessons = c.outline.reduce((n, s) => n + s.chapters.length, 0);
   const st = c.my_status;
