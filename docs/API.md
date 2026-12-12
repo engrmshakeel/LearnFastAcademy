@@ -338,3 +338,23 @@ Classes and subjects return `i_teach` and `my_teach_request`; courses return `ca
 `{provider: "jaas", domain: "8x8.vc", room, jwt, script_url, display_name, subject, is_moderator, url}`.
 Open it with Jitsi's `JitsiMeetExternalAPI(domain, {roomName: room, jwt})`. `embed` is null without keys.
 
+
+
+## v1.6 (stage 1)
+
+| Method | Path | Who | Notes |
+|---|---|---|---|
+| GET | /lookups?kind= | public | `{class_level:[], subject:[], course_type:[], freelance_category:[], teacher_skill:[]}`; items `{id, kind, name, group, seq, is_active}`, active only |
+| GET | /admin/lookups | admin | every item, including switched-off ones |
+| POST | /admin/lookups | admin | `{kind, name, group?, seq?}` |
+| PATCH | /admin/lookups/{id} | admin | `{name?, group?, seq?, is_active?}` |
+| DELETE | /admin/lookups/{id} | admin | deleted when unused, otherwise switched off: `{deleted, deactivated, message?}` |
+| GET | /notifications?limit=&offset= | any | `{unread, items:[{id, kind, title, body, link, read, created_at}]}` |
+| POST | /notifications/read | any | `{ids?: [..]}` (no ids = all) → `{unread}` |
+| GET | /admin/audit?action= | admin | `[{id, user_id, user_name, action, target_type, target_id, details, created_at}]` |
+
+Also: `POST /auth/register` and `PATCH /me` accept `username, father_name, dob (YYYY-MM-DD), gender (male|female|other), school,
+guardian_whatsapp, skills, other_skills`; `POST /auth/login` accepts a username as `identifier`; users carry `username` and
+`student_code`. Courses accept and return `course_type_id, category_id, duration_text` (+ `course_type_name, category_name,
+is_professional`). Course and class details, and `GET /site/config`, include `payment_accounts:[{method, label, title, number, bank}]`.
+`PUT /fees` is admin-only. `DELETE /batches/{id}` is admin-only and needs `confirm_name` equal to the class name (409 otherwise).

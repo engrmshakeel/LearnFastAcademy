@@ -1,6 +1,6 @@
-import { html, mount, $, get, fmtDate, pct, ago } from '../core.js?v=15';
-import { state, header, batch, isTeacher, isAdmin, needBatch, empty } from '../app.js?v=15';
-import { liveCard, wireJoin } from './live.js?v=15';
+import { html, mount, $, get, fmtDate, pct, ago } from '../core.js?v=16';
+import { state, header, batch, isTeacher, isAdmin, needBatch, empty } from '../app.js?v=16';
+import { liveCard, wireJoin } from './live.js?v=16';
 
 /** Live class that is on now, else the next one (v1.4). */
 const nextLive = (list) => (list || []).find((l) => l.status === 'live') || (list || [])[0] || null;
@@ -9,11 +9,18 @@ const waLink = (n) => 'https://wa.me/' + String(n || '').replace(/\D/g, '').repl
 const A = '/app';
 const stat = (label, value, ic, g, i = 0) => html`<div class="stat ${g}" style="animation-delay:${i * 60}ms"><div class="ic">${ic}</div><div class="v">${value}</div><div class="l">${label}</div></div>`;
 
+/** v1.6 student ID card: assigned academic details are shown read-only (only the admin changes them). */
+const idCard = (u, b) => html`<div class="card id-card" style="margin-bottom:12px"><div class="row" style="align-items:flex-start"><div class="bub royal">🪪</div><div class="grow">
+    <div class="t">${u.name}</div>
+    <dl class="kv" style="margin-top:6px"><dt>Student ID</dt><dd>${u.student_code || '—'}</dd>${u.roll_no ? html`<dt>Roll no.</dt><dd>${u.roll_no}</dd>` : ''}
+      <dt>Class / batch</dt><dd>${b ? [b.grade && (/^\d+$/.test(b.grade) ? 'Class ' + b.grade : b.grade), b.name].filter(Boolean).join(' · ') : 'Not assigned yet'}</dd>
+      ${u.profile?.subjects ? html`<dt>Subjects</dt><dd>${u.profile.subjects}</dd>` : ''}</dl></div></div></div>`;
+
 export async function home({ el }) {
   const u = state.user, b = batch();
   const first = (u?.name || '').split(' ')[0];
   header({ title: `Assalam-o-Alaikum, ${first} 👋`, sub: isTeacher() ? 'Here is your academy today' : 'Ready to learn something new today?', batchPicker: true });
-  if (!b) { mount(el, html`${needBatch()}${!isTeacher() ? html`${await myRequests()}${coursesCard(u)}` : ''}`); return; }
+  if (!b) { mount(el, html`${!isTeacher() ? idCard(u, null) : ''}${needBatch()}${!isTeacher() ? html`${await myRequests()}${coursesCard(u)}` : ''}`); return; }
   return isTeacher() ? teacherHome(el, b) : studentHome(el, b, u);
 }
 
@@ -32,6 +39,7 @@ async function studentHome(el, b, u) {
   const discussionOn = u.settings?.discussion_enabled !== false;
   const tl = teachers?.teachers || [];
   mount(el, html`
+    ${idCard(u, b)}
     ${liveCard(nextLive(lives))}
     <div class="card row"><div class="bub ocean">🕒</div><div class="grow"><div class="small muted">Next class at teacher's home</div>
       <div class="t">${[b.days, b.time_slot].filter(Boolean).join(' · ') || 'Timing will be announced'}</div>
@@ -76,7 +84,9 @@ async function myRequests() {
 
 /** v1.4: link to the paid course catalog (also shown to students who are not in a batch yet). */
 const coursesCard = (u) => u.settings?.courses_enabled === false ? '' : html`<a class="card row" href="${A}/courses" data-link style="color:inherit;text-decoration:none;margin-top:12px">
-  <div class="bub sunset">🎓</div><div class="grow"><div class="t">Video courses</div><div class="small muted">Recorded lessons, books and tests — enrol and learn at your own pace</div></div>›</a>`;
+  <div class="bub sunset">🎓</div><div class="grow"><div class="t">Paid Courses</div><div class="small muted">Recorded lessons, books and tests — enrol and learn at your own pace</div></div>›</a>
+  <a class="card row" href="${A}/freelancing" data-link style="color:inherit;text-decoration:none;margin-top:12px">
+  <div class="bub grape">💼</div><div class="grow"><div class="t">Freelancing & Professional Skills</div><div class="small muted">Graphic design, web & app development, video editing, AI tools, digital marketing and more</div></div>›</a>`;
 
 export const noticeRow = (n) => html`<a class="li" href="${A}/notices" data-link><div class="bub ${n.category === 'holiday' ? 'mint' : n.category === 'fee' ? 'rose' : 'sunset'}">${n.is_pinned ? '📌' : '📣'}</div>
   <div class="grow"><div class="t">${n.title}</div><div class="s ellipsis">${n.body}</div></div><span class="small muted">${ago(n.created_at)}</span></a>`;
@@ -106,7 +116,7 @@ async function teacherHome(el, b) {
     <div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(110px,1fr))">
       ${q('library/videos/new', '🎬', 'Upload video', 'rose')}${q('library/books/new', '📄', 'Upload PDF', 'ocean')}
       ${q('assignments/new', '📝', 'Homework', 'sunset')}${q('tests/new', '❓', 'New test', 'grape')}
-      ${q('notices', '📣', 'Notice', 'mint')}${q('attendance', '📅', 'Attendance', 'royal')}${q('discussion', '💬', 'Discussion', 'ocean')}${q('live', '🎥', 'Live class', 'rose')}${q('courses', '🎓', 'Courses', 'grape')}
+      ${q('notices', '📣', 'Notice', 'mint')}${q('attendance', '📅', 'Attendance', 'royal')}${q('discussion', '💬', 'Discussion', 'ocean')}${q('live', '🎥', 'Live class', 'rose')}${q('courses', '🎓', 'Paid Courses', 'grape')}${q('freelancing', '💼', 'Freelancing', 'sunset')}
       ${summary ? q('admin?tab=leads', '📈', `Ad leads${summary.leads_new ? ' (' + summary.leads_new + ')' : ''}`, 'sunset') : ''}
     </div>
     <div class="sec">Needs attention <a class="small" href="${A}/insights" data-link>Full report</a></div>

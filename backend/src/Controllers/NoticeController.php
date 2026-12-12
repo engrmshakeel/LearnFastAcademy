@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace LFA\Controllers;
 
-use LFA\{Auth, Db, HttpError, Request, V};
+use LFA\{Audit, Auth, Db, HttpError, Request, V};
 
 /** Home-tuition notice board + fee/payment status. */
 final class NoticeController
@@ -97,6 +97,8 @@ final class NoticeController
             'amount' => 'required|num', 'status' => 'required|in:due,paid,waived', 'due_date' => 'max:10', 'note' => 'max:255',
         ]);
         if (!preg_match('/^\d{4}-\d{2}$/', $d['period'])) throw HttpError::validation(['period' => 'Use YYYY-MM.']);
+        // v1.6: teachers see their students' fees read-only; only the admin (or a co-admin) changes financial records.
+        if (empty($r->user['is_admin'])) throw HttpError::forbidden('Only the academy admin can change fees. You can view them.');
         Auth::assertBatchAccess($r->user, $d['batch_id']);
         Auth::assertStudentVisible($r->user, $d['student_id']);
         Db::exec(
@@ -107,6 +109,7 @@ final class NoticeController
             [$d['batch_id'], $d['student_id'], $d['period'], $d['amount'], $d['status'], $d['due_date'] ?? null,
              $d['status'] === 'paid' ? date('Y-m-d H:i:s') : null, $d['note'] ?? null],
         );
+        Audit::log($r->user, 'fee.upsert', 'fee', null, $d);
         return self::fee(Db::one('SELECT * FROM fee_records WHERE batch_id = ? AND student_id = ? AND period = ?', [$d['batch_id'], $d['student_id'], $d['period']]));
     }
 

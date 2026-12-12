@@ -1,10 +1,55 @@
 // v1.5 payment screenshots: a paid join / enrolment request needs a picture of the payment. The browser reads the text
 // in the picture (Tesseract.js, on this device, nothing is sent to a third party) and the server turns it into fields:
 // method, amount, transaction ID, date. They fill the form; the admin sees the picture and the checks.
-import { html, $, post, uploadFile, fmtDate } from '../core.js?v=15';
-import { input } from './_ui.js?v=15';
+import { html, $, $$, post, uploadFile, fmtDate, toast } from '../core.js?v=16';
+import { input } from './_ui.js?v=16';
 
-export const PAY_METHODS = [['jazzcash', 'JazzCash'], ['easypaisa', 'Easypaisa'], ['bank', 'Bank transfer'], ['other', 'Other']];
+// v1.6: the academy's official methods are JazzCash and Bank Al Habib. Older requests may still say Easypaisa / Other.
+export const PAY_METHODS = [['jazzcash', 'JazzCash'], ['bank', 'Bank Al Habib']];
+const OLD_METHODS = [['easypaisa', 'Easypaisa'], ['other', 'Other']];
+
+/** Copies text; works on desktop browsers and Android Chrome / WebView (falls back to a hidden textarea). */
+export async function copyText(text) {
+  try {
+    if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(text); return true; }
+  } catch { /* fall back below */ }
+  const t = document.createElement('textarea');
+  t.value = text; t.setAttribute('readonly', ''); t.style.cssText = 'position:fixed;top:-1000px;opacity:0';
+  document.body.append(t); t.select(); t.setSelectionRange(0, text.length);
+  let ok = false; try { ok = document.execCommand('copy'); } catch { ok = false; }
+  t.remove();
+  return ok;
+}
+
+/**
+ * v1.6 Fees & Payments: the academy's JazzCash and Bank Al Habib accounts with copy buttons, the five payment steps
+ * and (if the admin wrote them) extra instructions. `accounts` comes from the API (payment_accounts).
+ */
+export const payAccounts = (accounts = [], extra = '', formBelow = true) => html`<div class="pay-accounts">
+  ${accounts.map((a) => html`<div class="pay-acc ${a.method}">
+    <div class="pay-brand ${a.method}" aria-hidden="true">${a.method === 'jazzcash' ? 'JazzCash' : '🏦 ' + (a.bank || 'Bank')}</div>
+    <dl class="kv">${a.bank ? html`<dt>Bank</dt><dd>${a.bank}</dd>` : ''}<dt>Account title</dt><dd>${a.title}</dd>
+      <dt>${a.method === 'jazzcash' ? 'Account / mobile no.' : 'Account number'}</dt><dd class="mono">${a.number}</dd></dl>
+    <div class="row wrap">
+      <button type="button" class="btn tonal sm" data-copy="${a.number}">📋 Copy ${a.method === 'jazzcash' ? 'JazzCash number' : 'account number'}</button>
+      ${a.method === 'bank' ? html`<button type="button" class="btn ghost sm" data-copy="${a.title}">📋 Copy account title</button>` : ''}
+    </div></div>`)}
+  ${!accounts.length ? html`<div class="small muted">Ask the academy for payment details on WhatsApp 0300-4097608.</div>` : ''}
+  ${extra ? html`<div class="pay-box">${extra}</div>` : ''}
+  <ol class="pay-steps small">
+    <li>Select your preferred payment method.</li><li>Transfer the fee to the account shown above.</li>
+    <li>Save the payment receipt or screenshot.</li><li>${formBelow ? 'Submit your payment information below.' : html`Send the screenshot to the academy on WhatsApp <a href="https://wa.me/923004097608" target="_blank" rel="noopener">0300-4097608</a>.`}</li><li>Wait for the admin to verify it.</li>
+  </ol></div>`;
+
+/** Wires every [data-copy] button inside root: copies and shows "Copied Successfully!". */
+export function wireCopy(root) {
+  $$('[data-copy]', root).forEach((b) => b.addEventListener('click', async (e) => {
+    e.preventDefault();
+    const ok = await copyText(b.dataset.copy);
+    toast(ok ? 'Copied Successfully!' : 'Could not copy — please select and copy it manually.', !ok);
+    if (ok) { const t = b.textContent; b.textContent = '✓ Copied'; setTimeout(() => { b.textContent = t; }, 1500); }
+  }));
+}
 const TESSERACT = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
 const rs = (n) => 'Rs ' + Number(n).toLocaleString('en-PK', { maximumFractionDigits: 2 });
 
@@ -34,7 +79,7 @@ export const paymentFields = (expected, r = null) => html`
   <div class="proof-box" data-proof>
     <input type="hidden" name="proof_file_id" value="${r?.proof_file_id ?? ''}"><input type="hidden" name="ocr_text" value="">
     <div class="t">Payment screenshot <span class="req">*</span></div>
-    <div class="small muted">A screenshot of the JazzCash / Easypaisa / bank message or receipt. Choose it from your gallery or take a photo.</div>
+    <div class="small muted">A screenshot of the JazzCash or bank message or receipt. Choose it from your gallery or take a photo.</div>
     <label class="proof-pick"><input type="file" accept="image/*" data-proof-file hidden>
       <span class="proof-thumb" data-proof-thumb>${r?.proof_file_id ? '✅' : '📷'}</span>
       <span class="grow"><span class="t" data-proof-title>${r?.proof_file_id ? 'Screenshot added' : 'Add payment screenshot'}</span><br>
@@ -42,7 +87,8 @@ export const paymentFields = (expected, r = null) => html`
       <span class="btn tonal sm">${r?.proof_file_id ? 'Change' : 'Choose'}</span></label>
     <div class="proof-read hidden" data-proof-read></div>
   </div>
-  <div class="form-grid">${input('method', 'Paid with', r?.method && PAY_METHODS.some(([k]) => k === r.method) ? r.method : 'jazzcash', { options: PAY_METHODS })}
+  <div class="form-grid">${input('method', 'Paid with', r?.method && [...PAY_METHODS, ...OLD_METHODS].some(([k]) => k === r.method) ? r.method : 'jazzcash',
+      { options: r?.method && OLD_METHODS.some(([k]) => k === r.method) ? [...PAY_METHODS, ...OLD_METHODS.filter(([k]) => k === r.method)] : PAY_METHODS })}
     ${input('amount', 'Amount paid (Rs)', String(r?.amount ?? expected ?? ''), { type: 'number', min: 0 })}</div>
   ${input('txn_ref', 'Transaction ID / reference', r?.txn_ref || '', { ph: 'Filled in from the screenshot — check it', hint: 'Found automatically when the screenshot is clear.' })}`;
 
@@ -96,7 +142,7 @@ function showFound(box, f, expected) {
     return;
   }
   const chips = [f.amount != null && ['💰', rs(f.amount)], f.txn_ref && ['#', f.txn_ref], f.date && ['📅', fmtDate(f.date)],
-    f.method && ['💳', (PAY_METHODS.find(([k]) => k === f.method) || [, f.method])[1]], f.receiver && ['➡️', f.receiver]].filter(Boolean);
+    f.method && ['💳', ([...PAY_METHODS, ...OLD_METHODS].find(([k]) => k === f.method) || [, f.method])[1]], f.receiver && ['➡️', f.receiver]].filter(Boolean);
   const off = expected && f.amount != null && Math.abs(f.amount - expected) > 0.01;
   box.innerHTML = String(html`<div class="small t" style="margin-bottom:4px">Found in the screenshot</div>
     <div class="chips">${chips.map(([i, v]) => html`<span class="chip">${i} ${v}</span>`)}</div>

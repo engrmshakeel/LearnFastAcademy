@@ -7,8 +7,8 @@ package site.learnfastacademy.app.core.config
  */
 object Credits {
     const val DESIGNED_AND_CODED_BY = "Muhammad Shakeel"
-    const val PHONE_DISPLAY = "0318-4097608"
-    const val PHONE_DIAL = "+923184097608"
+    const val PHONE_DISPLAY = "0300-4097608"
+    const val PHONE_DIAL = "+923004097608"
     const val EMAIL = "engrshakeel78@gmail.com"
     const val WHATSAPP_DISPLAY = "0300-4097608"
     const val WHATSAPP_INTL = "923004097608"

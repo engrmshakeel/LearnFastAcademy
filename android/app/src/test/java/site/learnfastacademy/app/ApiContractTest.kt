@@ -22,6 +22,20 @@ class ApiContractTest {
     }
     private fun <T> list(s: KSerializer<T>) = ListSerializer(s)
 
+    /** v1.6: lists, public site settings (payment accounts), notification inbox, course type / category, Student ID. */
+    @Test fun v16() {
+        val l = decode("v16_lookups", Lookups.serializer())
+        assertTrue(l.classLevel.first().name == "KG" && l.freelanceCategory.size >= 16 && l.subject.any { it.group == "Arabic and Quran Education" })
+        val site = decode("v16_site_config", SiteConfig.serializer())
+        assertTrue(site.paymentAccounts.any { it.method == "jazzcash" && it.number == "03004097608" })
+        assertTrue(site.paymentAccounts.any { it.method == "bank" && it.bank == "Bank Al Habib" })
+        decode("v16_notifications", NotificationPage.serializer())
+        val c = decode("v16_course", Course.serializer())
+        assertTrue(c.categoryName != null && c.paymentAccounts.isNotEmpty())
+        val me = decode("v16_me_student", User.serializer())
+        assertTrue(me.studentCode!!.startsWith("LFA-") && me.username != null && me.profile?.fatherName != null)
+    }
+
     @Test fun authAndProfile() {
         val t = decode("login", AuthTokens.serializer())
         assertEquals(Role.teacher, t.user.role)

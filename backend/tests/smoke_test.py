@@ -150,7 +150,9 @@ ins = call("GET", f"/batches/{bid}/insights", T); print("   insights overview:",
 # notices, fees, doubts
 call("POST", "/notices", T, json={"batch_id": bid, "category": "holiday", "title": "Closed Friday", "body": "No class", "event_at": "2026-12-25 00:00:00", "is_pinned": True})
 call("GET", "/notices", S1)
-call("PUT", "/fees", T, json={"batch_id": bid, "student_id": s1["id"], "period": "2026-12", "amount": 3000, "status": "paid"})
+# v1.6: teachers see fees read-only; only the admin changes them
+call("PUT", "/fees", T, expect=403, json={"batch_id": bid, "student_id": s1["id"], "period": "2026-12", "amount": 3000, "status": "paid"})
+call("PUT", "/fees", A, json={"batch_id": bid, "student_id": s1["id"], "period": "2026-12", "amount": 3000, "status": "paid"})
 print("   fees:", call("GET", f"/fees?batch_id={bid}&period=2026-12", T))
 print("   myfees:", call("GET", "/fees", S1))
 d = call("POST", f"/chapters/{ch['id']}/doubts", S1, json={"title": "F=ma?", "body": "Why mass?"})

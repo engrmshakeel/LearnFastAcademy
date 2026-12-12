@@ -289,7 +289,7 @@ private fun JoinClassDialog(c: ClassInfo, onDismiss: () -> Unit, onSend: (Paymen
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Monthly fee: ${fee?.let { rupees(it) } ?: "no fee"}", fontWeight = FontWeight.SemiBold)
-                if (fee != null) PaymentFields(form, c.paymentInstructions)
+                if (fee != null) PaymentFields(form, c.paymentInstructions, c.paymentAccounts)
                 OutlinedTextField(form.note, { form.note = it.take(500) }, label = { Text("Message (optional)") }, minLines = 2, modifier = Modifier.fillMaxWidth())
                 Text("The admin approves your request and assigns your subject teachers.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }

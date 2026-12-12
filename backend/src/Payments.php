@@ -128,7 +128,9 @@ final class Payments
         $seen = $fields['amount'] ?? null;
         $digits = preg_replace('/\D/', '', $text);
         $accounts = [];
-        preg_match_all('/\d[\d\s\-]{9,30}\d/', Settings::text('course_payment_instructions'), $m);
+        // v1.6: the structured JazzCash number and bank account count as "our" accounts too.
+        preg_match_all('/\d[\d\s\-]{9,30}\d/', Settings::text('course_payment_instructions') . "\n" . Settings::text('jazzcash_number')
+            . "\n" . Settings::text('bank_account'), $m);
         foreach ($m[0] as $n) { $n = preg_replace('/\D/', '', $n); if (strlen($n) >= 10) $accounts[] = substr($n, -10); }
         $sha = !empty($e['proof_file_id']) ? Db::value('SELECT sha256 FROM files WHERE id = ?', [$e['proof_file_id']]) : null;
         return [

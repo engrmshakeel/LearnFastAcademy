@@ -30,6 +30,12 @@ interface LfaApi {
     @PATCH("me") suspend fun updateMe(@Body body: JsonObject): User
     @POST("me/password") suspend fun changePassword(@Body body: Map<String, String>)
 
+    // ---- v1.6 lists, site settings, notification inbox --------------------------
+    @GET("lookups") suspend fun lookups(): Lookups
+    @GET("site/config") suspend fun siteConfig(): SiteConfig
+    @GET("notifications") suspend fun notifications(@Query("limit") limit: Int = 100): NotificationPage
+    @POST("notifications/read") suspend fun markNotificationsRead(@Body body: JsonObject): UnreadCount
+
     // ---- admin panel & approvals (v1.3) ---------------------------------
     @GET("admin/summary") suspend fun adminSummary(): AdminSummary
     @GET("admin/users") suspend fun adminUsers(@Query("role") role: String? = null, @Query("status") status: String? = null, @Query("q") q: String? = null): List<User>

@@ -1,4 +1,4 @@
-# Learn Fast Academy (Version 1.4)
+# Learn Fast Academy (Version 1.6)
 
 Android app + PHP/MySQL backend for a home-tuition academy running on **learnfastacademy.site**.
 Teachers manage batches, syllabus, books & notes (PDF), video lessons, assignments, MCQ tests,
@@ -102,6 +102,14 @@ private key. On the server create `_app/config/jaas.php` next to `config.php` (n
 
 and upload the private key as `_app/config/jaas-private.pem`. Without these keys live classes open in the browser as in 1.4.
 
+
+### Upgrading an existing server to 1.6 (stage 1)
+Upload the changed files under `backend/src`, `backend/cron/migrate_v16.php` and the web files (`index.html`, `app/index.html`,
+`assets/`), then run once: `php _app/cron/migrate_v16.php` (CLI only, safe to repeat, additive only). It adds `users.username`, the new
+sign-up profile fields, the admin-managed `lookups` lists (class levels, subjects, course types, freelancing categories, teacher skills),
+`batches.course_type_id` / `category_id` / `duration_text`, the `audit_log` and `notifications` tables, and widens
+`app_settings.value` to TEXT. The JazzCash / Bank Al Habib accounts default to the academy's details and can be changed in
+Admin → Access rules → Payment accounts. Teachers now see fees read-only; deleting a class needs the admin and the class name.
 
 `backend/public_html` also holds the website:
 

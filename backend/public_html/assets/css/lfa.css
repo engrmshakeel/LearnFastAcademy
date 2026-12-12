@@ -380,3 +380,18 @@ button.li { width: 100%; background: none; border: 0; font: inherit; color: inhe
 .meet-bar .t { flex: 1; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .meet-frame { flex: 1; min-height: 0; }
 .meet-frame iframe { width: 100%; height: 100%; border: 0; }
+
+/* ---- v1.6 payment accounts, notification bell, inbox, freelancing ---------------------------- */
+.pay-accounts { display: flex; flex-direction: column; gap: 10px; }
+.pay-acc { border: 1.5px solid var(--outline-v); border-radius: 14px; padding: 12px 14px; background: var(--c-low); display: flex; flex-direction: column; gap: 8px; }
+.pay-acc .kv { margin: 0; }
+.pay-brand { align-self: flex-start; font-weight: 800; letter-spacing: .2px; padding: 4px 12px; border-radius: 999px; color: #fff; font-size: .9rem; }
+.pay-brand.jazzcash { background: linear-gradient(135deg, #D7141A, #F7B500); }
+.pay-brand.bank { background: linear-gradient(135deg, #0B6E4F, #14A06F); }
+.pay-steps { margin: 4px 0 0; padding-left: 20px; line-height: 1.7; color: var(--muted); }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: .3px; user-select: all; }
+.icon-btn.bell { position: relative; display: inline-grid; place-items: center; text-decoration: none; }
+.dot-count { position: absolute; top: 2px; right: 0; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--error); color: #fff;
+  font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; }
+.li.unread .t { font-weight: 700; }
+.pro-hero { background: linear-gradient(135deg, var(--primary-c), var(--secondary-c)); }

@@ -65,6 +65,7 @@ fun MoreTab(app: AppViewModel, user: User, nav: NavHostController) {
         Column(Modifier.readableWidth()) {
             SectionHeader("Academy")
             SectionCard(index = 1) {
+                MoreItem(Icons.Default.Notifications, "Notifications", "Approvals, live classes and updates", LfaGradients.Royal) { nav.navigate(site.learnfastacademy.app.ui.navigation.NotificationsRoute) }
                 MoreItem(Icons.Default.Campaign, "Tuition notices", "Timings, holidays, homework, fee reminders", LfaGradients.Sunset) { nav.navigate(NoticesRoute) }
                 if (user.isTeacher || user.settings?.discussionEnabled != false) {
                     MoreItem(Icons.Default.Forum, "Discussion room", "Chat with your class and teachers", LfaGradients.Ocean) { nav.navigate(DiscussionRoute) }
@@ -78,7 +79,10 @@ fun MoreTab(app: AppViewModel, user: User, nav: NavHostController) {
                     nav.navigate(site.learnfastacademy.app.ui.navigation.TeacherRequestsRoute)
                 }
                 if (user.isTeacher || user.settings?.coursesEnabled != false) {
-                    MoreItem(Icons.Default.School, if (user.isTeacher) "Paid courses" else "Courses", if (user.isTeacher) "Video courses for enrolled students" else "Video courses — enrol and learn at your own pace", LfaGradients.Grape) { nav.navigate(CoursesRoute) }
+                    MoreItem(Icons.Default.School, "Paid Courses", if (user.isTeacher) "Courses for enrolled students" else "Enrol and learn at your own pace", LfaGradients.Grape) { nav.navigate(CoursesRoute) }
+                    MoreItem(Icons.Default.Work, "Freelancing & Professional Skills", "Design, web & app development, video editing, AI tools and more", LfaGradients.Sunset) {
+                        nav.navigate(site.learnfastacademy.app.ui.navigation.FreelancingRoute)
+                    }
                 }
                 if (user.admin) {
                     MoreItem(Icons.Default.ReceiptLong, "Requests", "Approve class join requests and course payments", LfaGradients.Mint) { nav.navigate(EnrollmentsRoute) }
@@ -99,7 +103,7 @@ fun MoreTab(app: AppViewModel, user: User, nav: NavHostController) {
                     MoreItem(Icons.Default.CloudUpload, "Video uploads", "Progress of lessons being uploaded", LfaGradients.Royal) { nav.navigate(UploadsRoute) }
                 } else {
                     MoreItem(Icons.Default.EventAvailable, "My attendance", null, LfaGradients.Mint) { nav.navigate(MyAttendanceRoute) }
-                    MoreItem(Icons.Default.Payments, "My fees", null, LfaGradients.Rose) { nav.navigate(MyFeesRoute) }
+                    MoreItem(Icons.Default.Payments, "Fees & Payments", "JazzCash, Bank Al Habib and your fee history", LfaGradients.Rose) { nav.navigate(MyFeesRoute) }
                     MoreItem(Icons.Default.TrendingUp, "Improvement dashboard", null, LfaGradients.Ocean) { nav.navigate(ImprovementRoute(user.id)) }
                 }
                 MoreItem(Icons.Default.DownloadForOffline, "Offline downloads", "Videos & books saved on this phone", LfaGradients.Royal) { nav.navigate(DownloadsRoute) }
@@ -143,7 +147,7 @@ private fun ProfileHeader(user: User, app: AppViewModel) {
             Column(Modifier.weight(1f).enterAnimation(1)) {
                 Text(user.name, style = MaterialTheme.typography.titleLarge, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
-                    listOfNotNull(user.roleLabel, user.rollNo?.let { "Roll $it" }, user.email ?: user.phone).joinToString(" · "),
+                    listOfNotNull(user.roleLabel, user.studentCode?.takeIf { !user.isTeacher }?.let { "ID $it" }, user.rollNo?.let { "Roll $it" }, user.email ?: user.phone).joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.85f), maxLines = 2,
                 )
             }

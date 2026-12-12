@@ -35,6 +35,16 @@ final class App
         $r->get('/admin/site-settings', [C\AdminController::class, 'siteSettings'], 'admin');
         $r->put('/admin/site-settings', [C\AdminController::class, 'saveSiteSettings'], 'admin');
 
+        // v1.6 managed lists, notification inbox, audit log
+        $r->get('/lookups', [C\LookupController::class, 'index'], null);
+        $r->get('/admin/lookups', [C\LookupController::class, 'all'], 'admin');
+        $r->post('/admin/lookups', [C\LookupController::class, 'create'], 'admin');
+        $r->patch('/admin/lookups/{id}', [C\LookupController::class, 'update'], 'admin');
+        $r->delete('/admin/lookups/{id}', [C\LookupController::class, 'delete'], 'admin');
+        $r->get('/notifications', [C\NotificationController::class, 'index']);
+        $r->post('/notifications/read', [C\NotificationController::class, 'markRead']);
+        $r->get('/admin/audit', [C\NotificationController::class, 'audit'], 'admin');
+
         // ---- live online classes (v1.4) -----------------------------------
         $r->get('/live-classes', [C\LiveClassController::class, 'index']);
         $r->post('/live-classes', [C\LiveClassController::class, 'create'], 'teacher');

@@ -1,7 +1,8 @@
-import { html, mount, $, $$, get, post, patch, put, del, modal, toast, confirmBox, fmtDate, pct, formJson } from '../core.js?v=15';
-import { header, batch, state, isTeacher, isAdmin, needBatch, empty, route, nav, loadSession } from '../app.js?v=15';
-import { input, onClick } from './_ui.js?v=15';
-import { pickStudents, askRemove } from './requests.js?v=15';
+import { html, mount, $, $$, get, post, patch, put, del, modal, toast, confirmBox, fmtDate, pct, formJson } from '../core.js?v=16';
+import { header, batch, state, isTeacher, isAdmin, needBatch, empty, route, nav, loadSession } from '../app.js?v=16';
+import { input, onClick } from './_ui.js?v=16';
+import { pickStudents, askRemove } from './requests.js?v=16';
+import { payAccounts, wireCopy } from './payment.js?v=16';
 
 // v1.5: a teacher without admin rights adds or removes students through requests the admin approves.
 const scoped = () => isTeacher() && !isAdmin();
@@ -160,25 +161,32 @@ export async function attendanceSheet({ el, params, query }) {
 const FEE = { paid: ['Paid', 'ok'], due: ['Due', 'bad'], waived: ['Waived', 'info'] };
 export async function fees({ el, query }) {
   if (!isTeacher()) {
-    header({ title: 'My fees' });
-    const list = await get('/fees');
-    mount(el, list.length ? html`<div class="card flush">${list.map((f) => html`<div class="li"><div class="bub ${f.status === 'paid' ? 'mint' : 'rose'}">💳</div>
+    header({ title: 'Fees & Payments' });
+    const [list, site] = await Promise.all([get('/fees'), get('/site/config').catch(() => ({}))]);
+    const due = list.filter((f) => f.status === 'due');
+    mount(el, html`${due.length ? html`<div class="banner error" style="margin-bottom:12px">💳 <span>${due.length} unpaid month${due.length > 1 ? 's' : ''} ·
+        Rs ${due.reduce((s, f) => s + (f.amount || 0), 0).toLocaleString('en-PK')} pending</span></div>` : ''}
+      <div class="sec">How to pay</div><div class="card">${payAccounts(site.payment_accounts || [], site.payment_instructions, false)}</div>
+      <div class="sec">Payment history</div>
+      ${list.length ? html`<div class="card flush">${list.map((f) => html`<div class="li"><div class="bub ${f.status === 'paid' ? 'mint' : 'rose'}">💳</div>
       <div class="grow"><div class="t">${monthName(f.period)}</div><div class="s">${f.batch_name}${f.paid_at ? ' · paid ' + fmtDate(f.paid_at) : f.due_date ? ' · due ' + fmtDate(f.due_date) : ''}</div></div>
-      <b>Rs ${f.amount ?? '—'}</b> <span class="badge ${FEE[f.status]?.[1]}">${FEE[f.status]?.[0] || f.status}</span></div>`)}</div>` : empty('💳', 'No fee records yet'));
+      <b>Rs ${f.amount ?? '—'}</b> <span class="badge ${FEE[f.status]?.[1]}">${FEE[f.status]?.[0] || f.status}</span></div>`)}</div>` : empty('💳', 'No fee records yet')}`);
+    wireCopy(el);
     return;
   }
   const b = batch();
   const period = /^\d{4}-\d{2}$/.test(query.period || '') ? query.period : new Date().toISOString().slice(0, 7);
-  header({ title: 'Fee records', sub: monthName(period), batchPicker: true });
+  header({ title: 'Fee records', sub: monthName(period) + (isAdmin() ? '' : ' · view only'), batchPicker: true });
   if (!b) { mount(el, needBatch()); return; }
   const rows = await get('/fees', { batch_id: b.id, period });
   const paid = rows.filter((r) => r.status === 'paid');
-  mount(el, html`<div class="row wrap" style="margin-bottom:12px"><input class="input" type="month" id="period" value="${period}" style="width:auto"></div>
+  mount(el, html`${isAdmin() ? '' : html`<div class="banner info" style="margin-bottom:12px">👁 <span>You can see your students' fees. Only the academy admin can change them.</span></div>`}
+    <div class="row wrap" style="margin-bottom:12px"><input class="input" type="month" id="period" value="${period}" style="width:auto"></div>
     <div class="stats"><div class="stat mint"><div class="v">${paid.length}/${rows.length}</div><div class="l">Paid</div></div>
       <div class="stat ocean"><div class="v">Rs ${paid.reduce((s, r) => s + (r.amount || 0), 0)}</div><div class="l">Collected</div></div></div>
     <div class="card flush" style="margin-top:12px">${rows.map((r) => html`<div class="li"><div class="grow"><div class="t">${r.name}</div><div class="s">Rs ${r.amount ?? r.expected_amount ?? '—'}${r.paid_at ? ' · paid ' + fmtDate(r.paid_at) : ''}</div></div>
       ${r.status ? html`<span class="badge ${FEE[r.status][1]}">${FEE[r.status][0]}</span>` : html`<span class="badge">No record</span>`}
-      <button class="btn ghost sm" data-fee="${r.student_id}">Update</button></div>`)}${rows.length ? '' : html`<div class="li s">No students in this batch.</div>`}</div>`);
+      ${isAdmin() ? html`<button class="btn ghost sm" data-fee="${r.student_id}">Update</button>` : ''}</div>`)}${rows.length ? '' : html`<div class="li s">No students in this batch.</div>`}</div>`);
   $('#period', el).addEventListener('change', (e) => nav('/fees?period=' + e.target.value));
   onClick(el, '[data-fee]', (d) => {
     const r = rows.find((x) => String(x.student_id) === d.fee);

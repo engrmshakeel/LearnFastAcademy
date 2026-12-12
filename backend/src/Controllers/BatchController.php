@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace LFA\Controllers;
 
-use LFA\{Auth, Db, HttpError, Request, V};
+use LFA\{Audit, Auth, Db, HttpError, Request, V};
 
 final class BatchController
 {
@@ -50,10 +50,25 @@ final class BatchController
         return self::show($r);
     }
 
+    /**
+     * v1.6 safeguard: deleting a class removes every subject, video, test, fee and attendance record in it, so only an
+     * admin may do it and the request must repeat the class name (?confirm_name= or body). Archiving is the safe option.
+     */
     public static function delete(Request $r): ?array
     {
-        Auth::assertCanManageBatch($r->user, $r->int('id'));
-        Db::exec('DELETE FROM batches WHERE id = ?', [$r->int('id')]);
+        $id = $r->int('id');
+        Auth::assertCanManageBatch($r->user, $id);
+        $b = Db::one('SELECT id, name FROM batches WHERE id = ?', [$id]) ?? throw HttpError::notFound('Batch');
+        if (empty($r->user['is_admin'])) {
+            throw HttpError::forbidden('Only the academy admin can delete a class. Archive it instead to hide it.');
+        }
+        $confirm = trim((string) ($r->query['confirm_name'] ?? $r->input('confirm_name', '')));
+        if (mb_strtolower($confirm) !== mb_strtolower(trim((string) $b['name']))) {
+            throw new HttpError(409, 'confirm_delete', 'Deleting a class removes all its lessons, tests, fees and attendance for good. '
+                . 'Archive it instead, or type the class name exactly to confirm.');
+        }
+        Db::exec('DELETE FROM batches WHERE id = ?', [$id]);
+        Audit::log($r->user, 'batch.delete', 'batch', $id, ['name' => $b['name']]);
         return null;
     }
 

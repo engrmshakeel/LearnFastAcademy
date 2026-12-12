@@ -52,7 +52,69 @@ import javax.inject.Inject
  * the text (ML Kit), the server picks out the amount / transaction ID / date, and the form fills itself in.
  */
 
-val PAY_METHODS = listOf("jazzcash" to "JazzCash", "easypaisa" to "Easypaisa", "bank" to "Bank", "other" to "Other")
+/** v1.6: the academy's official methods. Older requests may still say easypaisa / other (shown, but not offered). */
+val PAY_METHODS = listOf("jazzcash" to "JazzCash", "bank" to "Bank Al Habib")
+private val OLD_METHODS = listOf("easypaisa" to "Easypaisa", "other" to "Other")
+
+/** Copies to the clipboard and confirms with "Copied Successfully!". */
+fun copyToClipboard(ctx: Context, label: String, text: String) {
+    val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+    cm.setPrimaryClip(android.content.ClipData.newPlainText(label, text))
+    android.widget.Toast.makeText(ctx, "Copied Successfully!", android.widget.Toast.LENGTH_SHORT).show()
+}
+
+/**
+ * v1.6 the academy's JazzCash and Bank Al Habib accounts with copy buttons, plus the five payment steps.
+ * [formBelow] = a payment form follows on the same screen.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun PaymentAccounts(accounts: List<site.learnfastacademy.app.domain.model.PaymentAccount>, extra: String?, formBelow: Boolean = true) {
+    val ctx = LocalContext.current
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        accounts.forEach { a ->
+            val jazz = a.method == "jazzcash"
+            OutlinedCard(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Surface(color = if (jazz) Color(0xFFD7141A) else Color(0xFF0B6E4F), contentColor = Color.White, shape = MaterialTheme.shapes.extraLarge) {
+                        Text(if (jazz) "JazzCash" else (a.bank ?: "Bank"), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
+                    }
+                    if (!jazz && a.bank != null) LabelValue("Bank", a.bank)
+                    LabelValue("Account title", a.title)
+                    LabelValue(if (jazz) "Account / mobile no." else "Account number", a.number)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilledTonalButton({ copyToClipboard(ctx, a.label, a.number) }) {
+                            Icon(Icons.Default.ContentCopy, null, Modifier.size(16.dp)); Spacer(Modifier.width(6.dp))
+                            Text(if (jazz) "Copy JazzCash Number" else "Copy Account Number")
+                        }
+                        if (!jazz) OutlinedButton({ copyToClipboard(ctx, "Account title", a.title) }) {
+                            Icon(Icons.Default.ContentCopy, null, Modifier.size(16.dp)); Spacer(Modifier.width(6.dp)); Text("Copy Account Title")
+                        }
+                    }
+                }
+            }
+        }
+        if (accounts.isEmpty()) Text("Ask the academy for payment details on WhatsApp 0300-4097608.", style = MaterialTheme.typography.bodySmall)
+        extra?.takeIf { it.isNotBlank() }?.let {
+            Surface(color = MaterialTheme.colorScheme.surfaceContainerHighest, shape = MaterialTheme.shapes.medium) {
+                Text(it, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, modifier = Modifier.fillMaxWidth().padding(12.dp))
+            }
+        }
+        val steps = listOf("Select your preferred payment method.", "Transfer the fee to the account shown above.", "Save the payment receipt or screenshot.",
+            if (formBelow) "Submit your payment information below." else "Send the screenshot to the academy on WhatsApp 0300-4097608.",
+            "Wait for the admin to verify it.")
+        steps.forEachIndexed { i, t ->
+            Text("${i + 1}. $t", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+private fun LabelValue(label: String, value: String) = Row {
+    Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(140.dp))
+    Text(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+}
 
 @HiltViewModel
 class PaymentProofViewModel @Inject constructor(private val repo: PaymentRepository, @ApplicationContext ctx: Context, client: OkHttpClient) : ViewModel() {
@@ -64,7 +126,7 @@ class PaymentProofViewModel @Inject constructor(private val repo: PaymentReposit
 /** The fields of a payment request; [pending] = the request being updated. */
 @Stable
 class PaymentFormState(pending: Enrollment?, defaultAmount: Double?) {
-    var method by mutableStateOf(pending?.method?.takeIf { m -> PAY_METHODS.any { it.first == m } } ?: "jazzcash")
+    var method by mutableStateOf(pending?.method?.takeIf { m -> (PAY_METHODS + OLD_METHODS).any { it.first == m } } ?: "jazzcash")
     var ref by mutableStateOf(pending?.txnRef.orEmpty())
     var amount by mutableStateOf((pending?.amount ?: defaultAmount)?.takeIf { it > 0 }?.toLong()?.toString().orEmpty())
     var note by mutableStateOf(pending?.note.orEmpty())
@@ -93,7 +155,8 @@ fun rememberPaymentForm(pending: Enrollment?, defaultAmount: Double?) = remember
 /** Instructions, method, screenshot (required), transaction ID and amount. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun PaymentFields(s: PaymentFormState, instructions: String?, vm: PaymentProofViewModel = hiltViewModel()) {
+fun PaymentFields(s: PaymentFormState, instructions: String?, accounts: List<site.learnfastacademy.app.domain.model.PaymentAccount> = emptyList(),
+                  vm: PaymentProofViewModel = hiltViewModel()) {
     val ctx = LocalContext.current
     fun picked(uri: Uri?) {
         if (uri == null) return
@@ -117,10 +180,7 @@ fun PaymentFields(s: PaymentFormState, instructions: String?, vm: PaymentProofVi
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { if (it) openCamera() else s.error = "Allow the camera, or choose the screenshot from your gallery." }
 
     Text("1. Pay the fee", style = MaterialTheme.typography.labelLarge)
-    Surface(color = MaterialTheme.colorScheme.surfaceContainerHighest, shape = MaterialTheme.shapes.medium) {
-        Text(instructions ?: "Ask the academy for payment details on WhatsApp 0300-4097608.",
-            style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, modifier = Modifier.fillMaxWidth().padding(12.dp))
-    }
+    PaymentAccounts(accounts, instructions)
     Text("2. Add the payment screenshot *", style = MaterialTheme.typography.labelLarge)
     Surface(shape = MaterialTheme.shapes.medium, color = Color.Transparent,
         modifier = Modifier.fillMaxWidth().border(1.dp, if (s.error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.medium)) {
@@ -134,7 +194,7 @@ fun PaymentFields(s: PaymentFormState, instructions: String?, vm: PaymentProofVi
                     Text("Reading and uploading the screenshot…", style = MaterialTheme.typography.bodySmall)
                 }
                 s.proof != null -> ReadChips(s.proof!!.fields, s.proof!!.text == null)
-                else -> Text("A screenshot of the JazzCash / Easypaisa / bank message or receipt. We read it for you.",
+                else -> Text("A screenshot of the JazzCash or bank message or receipt. We read it for you.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             s.error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
@@ -150,7 +210,7 @@ fun PaymentFields(s: PaymentFormState, instructions: String?, vm: PaymentProofVi
         }
     }
     Text("3. Check the details", style = MaterialTheme.typography.labelLarge)
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { PAY_METHODS.forEach { (k, l) -> FilterChip(s.method == k, { s.method = k }, label = { Text(l) }) } }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { (PAY_METHODS + OLD_METHODS.filter { it.first == s.method }).forEach { (k, l) -> FilterChip(s.method == k, { s.method = k }, label = { Text(l) }) } }
     OutlinedTextField(s.ref, { s.ref = it.take(80) }, label = { Text("Transaction ID / reference") },
         supportingText = { Text("Filled in from the screenshot when we can read it") }, singleLine = true, modifier = Modifier.fillMaxWidth())
     OutlinedTextField(s.amount, { s.amount = it.filter(Char::isDigit).take(8) }, label = { Text("Amount paid (Rs)") }, singleLine = true,

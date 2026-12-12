@@ -36,6 +36,16 @@ data class Release(val version: String, val code: Int, val title: String, val ch
 /** In-app change log, newest first. Keep in step with CHANGELOG.md in the repository. */
 object Changelog {
     val releases = listOf(
+        Release("1.6", 6, "Paid Courses, Freelancing & Skills, payment accounts and notifications", listOf(
+            ChangeKind.NEW to "Freelancing & Professional Skills: graphic design, web and app development, video editing, AI tools, digital marketing and more.",
+            ChangeKind.NEW to "Fees & Payments shows the academy JazzCash and Bank Al Habib accounts with Copy buttons (\"Copied Successfully!\").",
+            ChangeKind.NEW to "Notifications: approvals, rejections with the reason, live classes and requests in one inbox.",
+            ChangeKind.NEW to "Sign-up asks for father's name, date of birth, gender, school, Parent / Guardian WhatsApp and teachers' professional skills. Choose a username to sign in with.",
+            ChangeKind.NEW to "Your Student ID is shown on your home screen and profile.",
+            ChangeKind.IMPROVED to "\"Video courses\" are now called Paid Courses, with a course type, category and duration.",
+            ChangeKind.IMPROVED to "Teachers see their students' fees read-only; only the admin changes fee records.",
+            ChangeKind.IMPROVED to "Official academy number: 0300-4097608.",
+        )),
         Release("1.5", 5, "Payment screenshots, teacher requests & live classes inside the app", listOf(
             ChangeKind.NEW to "A payment screenshot is now required to join a paid class or course. Pick it from the gallery or take a photo: the app reads the amount, transaction ID and date for you.",
             ChangeKind.NEW to "The admin sees the screenshot with automatic checks: amount, our account number, transaction ID on the receipt, and repeated IDs or screenshots.",

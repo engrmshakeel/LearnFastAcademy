@@ -445,7 +445,7 @@ private fun NewStudentDialog(batches: List<Batch>, current: Batch?, onDismiss: (
 
 // ============================================================ Fees
 @Composable
-fun FeesScreen(onBack: () -> Unit, vm: FeesViewModel = hiltViewModel()) {
+fun FeesScreen(user: site.learnfastacademy.app.domain.model.User, onBack: () -> Unit, vm: FeesViewModel = hiltViewModel()) {
     val s by vm.fees.state.collectAsStateWithLifecycle()
     val period by vm.period.collectAsStateWithLifecycle()
     val msg by vm.message.collectAsStateWithLifecycle()
@@ -459,12 +459,17 @@ fun FeesScreen(onBack: () -> Unit, vm: FeesViewModel = hiltViewModel()) {
             val paid = rows.count { it.status == "paid" }
             LazyColumn {
                 item { Text("$paid of ${rows.size} paid", Modifier.padding(16.dp), style = MaterialTheme.typography.titleMedium) }
+                // v1.6 teachers see fees read-only; only the admin changes them
+                if (!user.admin) item {
+                    Text("You can see your students' fees. Only the academy admin can change them.", Modifier.padding(horizontal = 16.dp),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 items(rows, key = { it.studentId ?: 0 }) { r ->
                     ListItem(
                         headlineContent = { Text(r.name.orEmpty()) },
                         supportingContent = { Text("PKR %.0f".format(r.amount ?: r.expectedAmount ?: 0.0) + (r.paidAt?.let { " · paid ${Dates.day(it)}" } ?: "")) },
                         trailingContent = {
-                            if (r.status == "paid") StatusChip("paid")
+                            if (r.status == "paid" || !user.admin) StatusChip(r.status ?: "due")
                             else FilledTonalButton({ vm.mark(r, "paid") }) { Text("Mark paid") }
                         },
                     )
@@ -500,9 +505,22 @@ fun MyAttendanceScreen(onBack: () -> Unit, vm: MyRecordsViewModel = hiltViewMode
 @Composable
 fun MyFeesScreen(onBack: () -> Unit, vm: MyRecordsViewModel = hiltViewModel()) {
     val s by vm.fees.state.collectAsStateWithLifecycle()
-    Scaffold(topBar = { AppTopBar("Fee status", onBack = onBack) }) { pad ->
-        StateContent(s, vm.fees::refresh, Modifier.padding(pad), emptyTitle = "No fee records", emptyMessage = "Your teacher hasn't recorded any fees yet.") { list ->
+    val cfg by vm.siteConfig.collectAsStateWithLifecycle()
+    Scaffold(topBar = { AppTopBar("Fees & Payments", onBack = onBack) }) { pad ->
+        StateContent(s, vm.fees::refresh, Modifier.padding(pad), isEmpty = { false }) { list ->
             LazyColumn {
+                // v1.6 how to pay: JazzCash and Bank Al Habib with copy buttons
+                item {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        val due = list.filter { it.status == "due" }
+                        if (due.isNotEmpty()) Text("${due.size} unpaid month(s) · PKR %.0f pending".format(due.sumOf { it.amount ?: 0.0 }),
+                            color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.titleSmall)
+                        Text("How to pay", style = MaterialTheme.typography.titleMedium)
+                        site.learnfastacademy.app.ui.payment.PaymentAccounts(cfg?.paymentAccounts.orEmpty(), cfg?.paymentInstructions, formBelow = false)
+                        Text("Payment history", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
+                        if (list.isEmpty()) Text("No fee records yet.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
                 items(list, key = { "${it.batchId}-${it.period}" }) { f ->
                     ListItem(headlineContent = { Text("${f.period} · ${f.batchName ?: ""}") },
                         supportingContent = { Text("PKR %.0f".format(f.amount ?: 0.0) + (f.dueDate?.let { " · due $it" } ?: "")) },

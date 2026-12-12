@@ -37,6 +37,9 @@ data class User(
     // v1.4: co-admin = teacher with extended admin access, granted by the main admin
     val isMainAdmin: Boolean = false,
     val extendedAccess: Boolean = false,
+    // v1.6
+    val username: String? = null,
+    val studentCode: String? = null,        // Student ID, e.g. LFA-00042
 ) {
     /** Admins get every teacher feature ("all access") plus the admin panel. */
     val isTeacher get() = role != Role.student
@@ -60,7 +63,53 @@ data class UserProfile(
     val qualification: String? = null,
     val experienceYears: Int? = null,
     val bio: String? = null,
+    // v1.6
+    val fatherName: String? = null,
+    val dob: String? = null,
+    val gender: String? = null,
+    val school: String? = null,
+    val guardianWhatsapp: String? = null,
+    val skills: String? = null,
+    val otherSkills: String? = null,
 )
+
+/** v1.6 one item of an admin-managed list (class levels, subjects, course types, categories, skills). */
+@Serializable
+data class LookupItem(val id: Long, val kind: String, val name: String, val group: String? = null, val seq: Int = 0, val isActive: Boolean = true)
+
+@Serializable
+data class Lookups(
+    val classLevel: List<LookupItem> = emptyList(),
+    val subject: List<LookupItem> = emptyList(),
+    val courseType: List<LookupItem> = emptyList(),
+    val freelanceCategory: List<LookupItem> = emptyList(),
+    val teacherSkill: List<LookupItem> = emptyList(),
+)
+
+/** v1.6 the academy's payment accounts (JazzCash, Bank Al Habib) shown with copy buttons. */
+@Serializable
+data class PaymentAccount(val method: String, val label: String, val title: String, val number: String, val bank: String? = null)
+
+/** v1.6 public site settings used by the app. */
+@Serializable
+data class SiteConfig(
+    val academyPhone: String? = null,
+    val paymentAccounts: List<PaymentAccount> = emptyList(),
+    val paymentInstructions: String? = null,
+    val studentSignupEnabled: Boolean = true,
+    val teacherSignupEnabled: Boolean = true,
+)
+
+/** v1.6 notification inbox. */
+@Serializable
+data class AppNotification(val id: Long, val kind: String, val title: String, val body: String? = null, val link: String? = null,
+                           val read: Boolean = false, val createdAt: String? = null)
+
+@Serializable
+data class NotificationPage(val unread: Int = 0, val items: List<AppNotification> = emptyList())
+
+@Serializable
+data class UnreadCount(val unread: Int = 0)
 
 /** Academy-wide on/off switches, managed in the admin panel. */
 @Serializable
@@ -171,6 +220,11 @@ data class Course(
     val myExpiresAt: String? = null, val hasAccess: Boolean = false,
     val outline: List<CourseSubject>? = null, val paymentInstructions: String? = null, val myRequest: Enrollment? = null,
     val canEdit: Boolean = false,          // v1.5: teaches it (a teacher who only bought access can view, not edit)
+    // v1.6
+    val courseTypeId: Long? = null, val courseTypeName: String? = null,
+    val categoryId: Long? = null, val categoryName: String? = null,
+    val durationText: String? = null, val isProfessional: Boolean = false,
+    val paymentAccounts: List<PaymentAccount> = emptyList(),
 ) {
     val isFree get() = price <= 0.0
     val accessLabel get() = accessDays?.let { "$it days access" } ?: "Lifetime access"
@@ -250,6 +304,7 @@ data class ClassInfo(
     val hasAccess: Boolean = false, val paymentInstructions: String? = null, val myRequest: Enrollment? = null,
     val teacherOptions: List<TeacherOption>? = null,
     val iTeach: Boolean = false,            // v1.5: the signed-in teacher teaches in this class
+    val paymentAccounts: List<PaymentAccount> = emptyList(), // v1.6
 ) {
     val timing get() = listOfNotNull(days, timeSlot).joinToString(" · ")
 }

@@ -1,5 +1,5 @@
 // Learn Fast Academy web app: shell, router (real URLs under /app/…), session and batch state.
-import { html, raw, mount, $, $$, get, session, signOut, setSignedOutHandler, toast, logo, APP, applyTheme } from './core.js?v=15';
+import { html, raw, mount, $, $$, get, session, signOut, setSignedOutHandler, toast, logo, APP, applyTheme } from './core.js?v=16';
 
 // ------------------------------------------------------------------ routes
 // [pattern, module, export]. :name matches one path segment.
@@ -45,6 +45,8 @@ const ROUTES = [
   ['/classes/:id', 'classes', 'klass'],
   ['/courses', 'courses', 'courses'],
   ['/courses/:id', 'courses', 'course'],
+  ['/freelancing', 'courses', 'freelancing'],
+  ['/notifications', 'inbox', 'inbox'],
   ['/admin', 'admin', 'admin'],
   ['/admin/users/:id', 'admin', 'adminUser'],
   ['/approvals', 'admin', 'approvals'],
@@ -67,7 +69,7 @@ function match(path) {
 }
 
 // ------------------------------------------------------------------ state
-export const state = { user: session.user(), batches: [], batchId: Number(localStorage.getItem('lfa.batch')) || null };
+export const state = { user: session.user(), batches: [], batchId: Number(localStorage.getItem('lfa.batch')) || null, unread: 0 };
 export const isTeacher = () => state.user && state.user.role !== 'student';
 export const isAdmin = () => !!(state.user && (state.user.is_admin || state.user.role === 'admin'));
 export const batch = () => state.batches.find((b) => b.id === state.batchId) || state.batches.find((b) => !b.is_archived) || state.batches[0] || null;
@@ -92,13 +94,15 @@ const sideLinks = () => {
   const t = isTeacher(), s = state.user?.settings || {};
   const academy = [
     ['classes', '🏫', t ? 'Classes' : 'Join a class'],
-    (t || s.courses_enabled !== false) && ['courses', '🎓', t ? 'Paid courses' : 'Courses'],
+    (t || s.courses_enabled !== false) && ['courses', '🎓', 'Paid Courses'],
+    (t || s.courses_enabled !== false) && ['freelancing', '💼', 'Freelancing & Skills'],
+    ['notifications', '🔔', 'Notifications'],
     (t || s.live_classes_enabled !== false) && ['live', '🎥', 'Live classes'],
     ['notices', '📣', 'Notices'],
     (t || s.discussion_enabled !== false) && ['discussion', '💬', 'Discussion room'],
     ['leaderboard', '🏆', 'Leaderboard'],
     t ? ['attendance', '📅', 'Attendance'] : ['attendance', '📅', 'My attendance'],
-    t ? ['fees', '💳', 'Fee records'] : ['fees', '💳', 'My fees'],
+    t ? ['fees', '💳', 'Fee records'] : ['fees', '💳', 'Fees & Payments'],
     t && ['batches', '🗂️', 'Batches'],
     isAdmin() && ['students', '👥', 'Students'],
     t && ['insights', '📊', 'Class insights'],
@@ -150,6 +154,7 @@ export function header({ title, sub = '', back = null, actions = '', batchPicker
         ${batchPicker && state.batches.length ? html`<select class="pill-sel" id="batchSel" aria-label="Batch">
           ${state.batches.map((x) => html`<option value="${x.id}" ${b && x.id === b.id ? 'selected' : ''}>👥 ${x.name}</option>`)}</select>` : ''}
         ${actions}
+        <a class="icon-btn bell" href="${APP}/notifications" data-link title="Notifications" aria-label="Notifications${state.unread ? ' (' + state.unread + ' unread)' : ''}">🔔${state.unread ? html`<span class="dot-count">${state.unread > 99 ? '99+' : state.unread}</span>` : ''}</a>
         <button class="icon-btn" data-sync title="Sync now" aria-label="Sync now">⟳</button>
       </div></div>`);
   $('#batchSel')?.addEventListener('change', (e) => selectBatch(e.target.value));
@@ -188,7 +193,7 @@ export async function route() {
   if (!m) { header({ title: 'Page not found' }); mount(el, empty('🧭', 'Page not found', 'This link does not exist.', html`<a class="btn" href="${APP}/home" data-link>Go home</a>`)); return; }
   mount(el, loading());
   try {
-    const mod = await import(`./pages/${m.mod}.js?v=15`);
+    const mod = await import(`./pages/${m.mod}.js?v=16`);
     if (id !== current) return;
     el.className = 'content enter';
     await mod[m.fn]({ el, params: m.params, query: Object.fromEntries(new URLSearchParams(location.search)), isCurrent: () => id === current });
@@ -229,9 +234,10 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', applyThe
 export async function loadSession(force = false) {
   if (!session.get()?.refresh_token) return;
   try {
-    const [me, batches] = await Promise.all([get('/me'), get('/batches')]);
+    const [me, batches, inbox] = await Promise.all([get('/me'), get('/batches'), get('/notifications', { limit: 1 }).catch(() => ({ unread: 0 }))]);
     state.user = me; session.setUser(me);
     state.batches = batches;
+    state.unread = inbox.unread || 0;
   } catch (e) {
     if (e.status === 403) { await signOut(); location.href = '/?msg=' + encodeURIComponent(e.message); return; }
     if (!force) toast(e.message, true);

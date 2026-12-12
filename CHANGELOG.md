@@ -1,5 +1,30 @@
 # Changelog
 
+## Version 1.6 (versionCode 6) — stage 1
+
+### New
+- **Freelancing & Professional Skills** (web tab and app screen): paid courses with a professional category (graphic design,
+  web and app development, video editing, AI tools, digital marketing, SEO, e-commerce and more).
+- **Admin-managed lists** (`GET /lookups`, Admin → Lists): class levels (KG … A Level), subjects grouped into General Academic and
+  Arabic & Quran Education, course types, freelancing categories and teacher skills. Items in use are switched off, not deleted.
+- **Fees & Payments**: JazzCash (Muhammad Shakeel, 03004097608) and Bank Al Habib (Muhammad Shakeel, 10960081001678010) shown with
+  working Copy buttons ("Copied Successfully!") on the fees page, class join and course checkout. Editable in Admin → Access rules.
+- **Sign-up fields**: father's name, date of birth, gender, school, Parent / Guardian WhatsApp, optional username (sign in with it),
+  teachers' professional skills and other skills. Duplicate usernames, phones and emails are refused; equal names are fine.
+- **Student ID** (`LFA-00042`, from the account number) on the student home page and profile.
+- **Notifications inbox** (`GET /notifications`, 🔔 bell): enrolment / class approvals and rejections with the reason, live classes,
+  teacher requests, and new sign-ups / payment requests for admins.
+- **Activity log** (`GET /admin/audit`, Admin → Activity log) of approvals, account changes, fees, settings, list changes and deletions.
+- Paid courses have a **course type, category and duration**.
+
+### Changed
+- "Video courses" are now **Paid Courses** everywhere (no data changed).
+- "Parent" fields are labelled **Parent / Guardian**.
+- **Teachers see fees read-only**; only the admin / co-admin changes fee records (`PUT /fees` is admin-only).
+- **Deleting a class** needs the admin and the class name typed in (`?confirm_name=`); archiving is the safe option.
+- Official academy number **0300-4097608** on the About / credits pages (the admin's sign-in number is unchanged).
+- Payment methods offered: JazzCash and Bank Al Habib (older Easypaisa / Other requests still display).
+
 ## Version 1.5 (versionCode 5)
 
 ### New

@@ -103,6 +103,8 @@ final class Auth
             'show_full_name' => (bool) $u['show_full_name'],
             'avatar_file_id' => $u['avatar_file_id'] !== null ? (int) $u['avatar_file_id'] : null,
             'whatsapp' => $u['whatsapp'] ?? null,
+            'username' => $u['username'] ?? null,                                   // v1.6
+            'student_code' => self::studentCode((int) $u['id']),                   // v1.6 Student ID shown on dashboards / reports
             'approval_status' => $u['approval_status'] ?? 'approved',
             'is_admin' => ($u['real_role'] ?? $u['role']) === 'admin' || ($u['role'] === 'teacher' && !empty($u['extended_access'])),
             'is_main_admin' => ($u['real_role'] ?? $u['role']) === 'admin',
@@ -110,12 +112,32 @@ final class Auth
         ];
     }
 
-    public const PROFILE_FIELDS = ['class_level', 'subjects', 'preferred_timing', 'parent_name', 'area', 'qualification', 'experience_years', 'bio'];
+    public const PROFILE_FIELDS = ['class_level', 'subjects', 'preferred_timing', 'parent_name', 'area', 'qualification', 'experience_years', 'bio',
+        // v1.6
+        'father_name', 'dob', 'gender', 'school', 'guardian_whatsapp', 'skills', 'other_skills'];
+
+    /** v1.6 Student ID, e.g. LFA-00042 (from the account number, so it never changes and needs no extra column). */
+    public static function studentCode(int $id): string
+    {
+        return 'LFA-' . str_pad((string) $id, 5, '0', STR_PAD_LEFT);
+    }
+
+    /** v1.6 usernames: 3–30 lowercase letters, digits, dot or underscore, starting with a letter. Returns null when invalid. */
+    public static function cleanUsername(?string $u): ?string
+    {
+        if ($u === null) return null;
+        $u = strtolower(trim($u));
+        return preg_match('/^[a-z][a-z0-9._]{2,29}$/', $u) ? $u : null;
+    }
 
     /** Sign-up details for a user (empty object when none). */
     public static function profile(int $userId): array
     {
-        $p = Db::one('SELECT * FROM user_profiles WHERE user_id = ?', [$userId]) ?? [];
+        try {
+            $p = Db::one('SELECT * FROM user_profiles WHERE user_id = ?', [$userId]) ?? [];
+        } catch (\PDOException) {
+            $p = [];
+        }
         $out = [];
         foreach (self::PROFILE_FIELDS as $f) $out[$f] = $p[$f] ?? null;
         if ($out['experience_years'] !== null) $out['experience_years'] = (int) $out['experience_years'];

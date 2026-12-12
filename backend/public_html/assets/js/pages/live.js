@@ -1,7 +1,7 @@
 // v1.4 live online classes: teachers schedule or start a class, students join the video room.
-import { html, mount, $, get, post, patch, del, modal, toast, confirmBox, fmtDate, fmtTime, toLocalInput, fromLocalInput } from '../core.js?v=15';
-import { header, state, batch, isTeacher, needBatch, empty, route, nav } from '../app.js?v=15';
-import { input, onClick, toggle, urlTabs } from './_ui.js?v=15';
+import { html, mount, $, get, post, patch, del, modal, toast, confirmBox, fmtDate, fmtTime, toLocalInput, fromLocalInput } from '../core.js?v=16';
+import { header, state, batch, isTeacher, needBatch, empty, route, nav } from '../app.js?v=16';
+import { input, onClick, toggle, urlTabs } from './_ui.js?v=16';
 
 const A = '/app';
 const when = (l) => {

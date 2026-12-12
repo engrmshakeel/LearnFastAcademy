@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace LFA\Controllers;
 
-use LFA\{Auth, Db, HttpError, Payments, RateLimiter, Request, Settings, V};
+use LFA\{Auth, Db, HttpError, Notify, Payments, RateLimiter, Request, Settings, V};
 
 /**
  * v1.4 open sign-up: a new student lands in their panel at once and sees every class (tuition batch), but opens one
@@ -49,6 +49,7 @@ final class ClassController
         $id = (int) $b['id'];
         $out = self::map($b, $r->user, self::subjectsFor([$id])[$id] ?? []);
         $out['payment_instructions'] = Settings::text('course_payment_instructions') ?: null;
+        $out['payment_accounts'] = Settings::paymentAccounts(); // v1.6 JazzCash + Bank Al Habib with copy buttons
         $out['my_request'] = $r->user['role'] === 'student' ? CourseController::mapEnrollment(Db::one(
             'SELECT e.*, NULL AS student_name, NULL AS course_name, 0 AS is_course FROM course_enrollments e
              WHERE e.batch_id = ? AND e.student_id = ? ORDER BY e.id DESC LIMIT 1', [$id, $r->user['id']])) : null;
@@ -78,6 +79,7 @@ final class ClassController
         $pending = Db::value("SELECT id FROM course_enrollments WHERE batch_id = ? AND student_id = ? AND status = 'pending'", [$id, $sid]);
         if ($pending) Db::update('course_enrollments', (int) $pending, $d + ['requested_at' => date('Y-m-d H:i:s')]);
         else Db::insert('course_enrollments', $d + ['batch_id' => $id, 'student_id' => $sid]);
+        Notify::admins('class_join_request', 'New class join request: ' . $b['name'], $r->user['name'] . ' asked to join.', '/app/admin');
         return self::show($r);
     }
 

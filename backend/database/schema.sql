@@ -1,5 +1,5 @@
 -- =====================================================================
--- Learn Fast Academy v1.4 — MySQL 8 / MariaDB 10.6+ schema
+-- Learn Fast Academy v1.6 — MySQL 8 / MariaDB 10.6+ schema
 -- Hosted on learnfastacademy.site (shared/cloud hosting MySQL)
 -- Charset utf8mb4 so Urdu/English content and emoji are stored safely.
 -- =====================================================================
@@ -15,6 +15,7 @@ CREATE TABLE IF NOT EXISTS users (
   name            VARCHAR(120) NOT NULL,
   email           VARCHAR(190) NULL UNIQUE,
   phone           VARCHAR(20)  NULL UNIQUE,
+  username        VARCHAR(40)  NULL,             -- v1.6 optional sign-in name
   password_hash   VARCHAR(255) NULL,
   roll_no         VARCHAR(30)  NULL,
   handle          VARCHAR(40)  NULL,             -- public leaderboard alias
@@ -27,7 +28,8 @@ CREATE TABLE IF NOT EXISTS users (
   is_active       TINYINT(1)   NOT NULL DEFAULT 1,
   created_at      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  INDEX idx_users_role (role)
+  INDEX idx_users_role (role),
+  UNIQUE KEY uq_users_username (username)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Sign-up details (v1.3). Student: class, subjects, timing, parent. Teacher: qualification, experience, bio.
@@ -41,6 +43,13 @@ CREATE TABLE IF NOT EXISTS user_profiles (
   qualification    VARCHAR(160) NULL,
   experience_years TINYINT UNSIGNED NULL,
   bio              VARCHAR(600) NULL,
+  father_name      VARCHAR(120) NULL,             -- v1.6
+  dob              DATE NULL,
+  gender           VARCHAR(10) NULL,
+  school           VARCHAR(160) NULL,
+  guardian_whatsapp VARCHAR(20) NULL,
+  skills           VARCHAR(500) NULL,             -- teacher professional skills, comma-separated
+  other_skills     VARCHAR(300) NULL,
   updated_at       DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -48,7 +57,7 @@ CREATE TABLE IF NOT EXISTS user_profiles (
 -- Admin access rules (v1.3): on/off switches, see LFA\Settings for keys and defaults.
 CREATE TABLE IF NOT EXISTS app_settings (
   setting_key VARCHAR(60) PRIMARY KEY,
-  value       VARCHAR(255) NOT NULL,
+  value       TEXT NOT NULL,
   updated_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
@@ -86,6 +95,9 @@ CREATE TABLE IF NOT EXISTS batches (
   description  TEXT NULL,
   access_days  SMALLINT UNSIGNED NULL,           -- NULL = lifetime access
   is_published TINYINT(1) NOT NULL DEFAULT 0,    -- visible in the students' course catalog
+  course_type_id BIGINT UNSIGNED NULL,           -- v1.6 lookups (kind course_type)
+  category_id  BIGINT UNSIGNED NULL,             -- v1.6 lookups (kind freelance_category) → Freelancing & Professional Skills tab
+  duration_text VARCHAR(60) NULL,                -- v1.6 e.g. "8 weeks"
   created_by   BIGINT UNSIGNED NOT NULL,
   created_at   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (created_by) REFERENCES users(id)
@@ -614,4 +626,38 @@ CREATE TABLE IF NOT EXISTS discussion_messages (
   INDEX idx_disc_batch (batch_id, id),
   FOREIGN KEY (batch_id) REFERENCES batches(id) ON DELETE CASCADE,
   FOREIGN KEY (user_id)  REFERENCES users(id)   ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------------
+-- v1.6 admin-managed lists, audit log, notification inbox
+-- (lists are filled by cron/migrate_v16.php; run it once after importing this file)
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS lookups (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  kind VARCHAR(30) NOT NULL, name VARCHAR(120) NOT NULL, grp VARCHAR(60) NULL,
+  seq INT NOT NULL DEFAULT 0, is_active TINYINT(1) NOT NULL DEFAULT 1,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_lookup (kind, name), INDEX idx_lookup_kind (kind, is_active, seq)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+ALTER TABLE batches
+  ADD CONSTRAINT fk_batches_course_type FOREIGN KEY (course_type_id) REFERENCES lookups(id) ON DELETE SET NULL,
+  ADD CONSTRAINT fk_batches_category FOREIGN KEY (category_id) REFERENCES lookups(id) ON DELETE SET NULL;
+
+CREATE TABLE IF NOT EXISTS audit_log (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  user_id BIGINT UNSIGNED NULL, action VARCHAR(60) NOT NULL,
+  target_type VARCHAR(40) NULL, target_id BIGINT UNSIGNED NULL,
+  details TEXT NULL, ip VARCHAR(45) NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_audit_time (created_at), INDEX idx_audit_target (target_type, target_id), INDEX idx_audit_user (user_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS notifications (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  user_id BIGINT UNSIGNED NOT NULL, kind VARCHAR(40) NOT NULL,
+  title VARCHAR(190) NOT NULL, body VARCHAR(1000) NULL, link VARCHAR(255) NULL,
+  read_at DATETIME NULL, created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_notif_user (user_id, read_at, id),
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
