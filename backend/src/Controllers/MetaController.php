@@ -18,8 +18,8 @@ final class MetaController
     {
         return [
             'app' => Config::get('app_name', 'Learn Fast Academy'),
-            'latest_version_name' => '1.5',
-            'latest_version_code' => 5,
+            'latest_version_name' => '1.6',
+            'latest_version_code' => 6,
             'min_supported_version_code' => 1,
             'domain' => 'learnfastacademy.site',
         ];
