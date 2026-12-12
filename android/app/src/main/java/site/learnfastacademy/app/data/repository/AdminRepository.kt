@@ -22,6 +22,9 @@ class AdminRepository @Inject constructor(private val api: LfaApi) {
     suspend fun users(role: String?, status: String?, q: String?): Outcome<List<User>> =
         safeCall { api.adminUsers(role, status, q?.trim()?.ifBlank { null }) }
     suspend fun user(id: Long): Outcome<User> = safeCall { api.adminUser(id) }
+    suspend fun permissions(id: Long): Outcome<site.learnfastacademy.app.domain.model.UserPermissions> = safeCall { api.userPermissions(id) }
+    suspend fun setPermission(id: Long, key: String, on: Boolean): Outcome<site.learnfastacademy.app.domain.model.UserPermissions> =
+        safeCall { api.saveUserPermissions(id, buildJsonObject { put(key, on) }) }
     suspend fun setActive(id: Long, active: Boolean): Outcome<User> =
         safeCall { api.adminUpdateUser(id, buildJsonObject { put("is_active", active) }) }
     suspend fun setExtendedAccess(id: Long, on: Boolean): Outcome<User> =

@@ -1,11 +1,11 @@
 // v1.4 paid courses: catalog, course page with enrolment (manual payment approval), admin course editor.
 // v1.6: "Paid Courses" name, course types and freelancing / professional categories from the admin's lists,
 // Freelancing & Professional Skills page, JazzCash / Bank Al Habib accounts with copy buttons.
-import { html, mount, $, get, post, patch, del, modal, toast, confirmBox, fmtDate, ago, fileUrl } from '../core.js?v=16';
-import { header, state, isTeacher, isAdmin, empty, route, nav, loadSession } from '../app.js?v=16';
-import { input, onClick, toggle, urlTabs } from './_ui.js?v=16';
-import { approveClass } from './classes.js?v=16';
-import { payAccounts, wireCopy, paymentFields, wirePayment, paymentBody, checkChips } from './payment.js?v=16';
+import { html, mount, $, get, post, patch, del, modal, toast, confirmBox, fmtDate, ago, fileUrl } from '../core.js?v=17';
+import { header, state, isTeacher, isAdmin, empty, route, nav, loadSession, can } from '../app.js?v=17';
+import { input, onClick, toggle, urlTabs } from './_ui.js?v=17';
+import { approveClass } from './classes.js?v=17';
+import { payAccounts, wireCopy, paymentFields, wirePayment, paymentBody, checkChips } from './payment.js?v=17';
 
 const A = '/app';
 export const rs = (n) => !n ? 'Free' : 'Rs ' + Number(n).toLocaleString('en-PK', { maximumFractionDigits: 0 });
@@ -42,7 +42,7 @@ const courseCard = (c) => html`<a class="card course-card" href="${A}/courses/${
 /** /app/courses — catalog for students; every course (with drafts) for teachers and admins. */
 export async function courses({ el, query }) {
   header({ title: 'Paid Courses', sub: isTeacher() ? 'Videos, books and tests for enrolled students' : 'Enrol and learn at your own pace',
-    actions: isAdmin() ? html`<button class="btn sm" id="new">＋ New course</button>` : '' });
+    actions: isAdmin() && can('courses.manage') ? html`<button class="btn sm" id="new">＋ New course</button>` : '' });
   $('#new')?.addEventListener('click', () => editor());
   let list;
   try { list = await get('/courses'); } catch (e) { mount(el, empty('🔒', e.message)); return; }
@@ -68,7 +68,7 @@ export async function courses({ el, query }) {
 /** v1.6 /app/freelancing — Freelancing & Professional Skills: paid courses that have a professional category. */
 export async function freelancing({ el, query }) {
   header({ title: 'Freelancing & Professional Skills', sub: 'Earn online with practical, job-ready skills',
-    actions: isAdmin() ? html`<button class="btn sm" id="new">＋ New course</button>` : '' });
+    actions: isAdmin() && can('courses.manage') ? html`<button class="btn sm" id="new">＋ New course</button>` : '' });
   $('#new')?.addEventListener('click', () => editor(null, true));
   let list, l;
   try { [list, l] = await Promise.all([get('/courses'), lists()]); } catch (e) { mount(el, empty('🔒', e.message)); return; }
@@ -102,7 +102,7 @@ export async function course({ el, params }) {
   const c = await get(`/courses/${params.id}`);
   header({ title: c.name, sub: [c.category_name || c.course_type_name, c.grade && 'Class ' + c.grade, c.teacher_name, c.duration_text].filter(Boolean).join(' · '),
     back: c.category_id ? '/freelancing' : '/courses',
-    actions: isAdmin() ? html`<button class="btn tonal sm" id="edit">Edit</button>` : '' });
+    actions: isAdmin() && can('courses.manage') ? html`<button class="btn tonal sm" id="edit">Edit</button>` : '' });
   const lessons = c.outline.reduce((n, s) => n + s.chapters.length, 0);
   const st = c.my_status;
   const req = c.my_request;
@@ -130,7 +130,7 @@ export async function course({ el, params }) {
 
 function cta(c) {
   if (!viewer(c)) {
-    return html`${isAdmin() ? html`<button class="btn ghost sm" id="pub">${c.is_published ? 'Unpublish' : '🚀 Publish'}</button>` : ''}
+    return html`${isAdmin() && can('courses.manage') ? html`<button class="btn ghost sm" id="pub">${c.is_published ? 'Unpublish' : '🚀 Publish'}</button>` : ''}
       <button class="btn sm" id="open">✏️ Add lessons</button>`;
   }
   if (c.has_access) return html`${c.my_expires_at ? html`<button class="btn ghost sm" id="enrol">Renew</button>` : ''}<button class="btn" id="open">▶ Open course</button>`;

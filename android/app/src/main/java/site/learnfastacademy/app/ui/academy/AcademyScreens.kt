@@ -74,7 +74,11 @@ private fun SyllabusPane(app: AppViewModel, nav: NavHostController, vm: Structur
         LazyColumn(Modifier.padding(pad), contentPadding = PaddingValues(bottom = 80.dp)) {
             item {
                 Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton({ newBatch = true }) { Icon(Icons.Default.GroupAdd, null); Spacer(Modifier.width(6.dp)); Text("New batch") }
+                    // v1.6: co-admins need academics.manage, other teachers teacher.create_classes (main admin: always)
+                    val me = (app.session.collectAsStateWithLifecycle().value as? site.learnfastacademy.app.ui.SessionState.SignedIn)?.user
+                    if (me == null || me.can(if (me.isCoAdmin) "academics.manage" else "teacher.create_classes")) {
+                        OutlinedButton({ newBatch = true }) { Icon(Icons.Default.GroupAdd, null); Spacer(Modifier.width(6.dp)); Text("New batch") }
+                    }
                     batch?.let { b -> OutlinedButton({ nav.navigate(BatchDetailRoute(b.id)) }) { Icon(Icons.Default.Groups, null); Spacer(Modifier.width(6.dp)); Text("Members") } }
                 }
             }
@@ -460,7 +464,7 @@ fun FeesScreen(user: site.learnfastacademy.app.domain.model.User, onBack: () -> 
             LazyColumn {
                 item { Text("$paid of ${rows.size} paid", Modifier.padding(16.dp), style = MaterialTheme.typography.titleMedium) }
                 // v1.6 teachers see fees read-only; only the admin changes them
-                if (!user.admin) item {
+                if (!user.admin || !user.can("fees.manage")) item {
                     Text("You can see your students' fees. Only the academy admin can change them.", Modifier.padding(horizontal = 16.dp),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -469,7 +473,7 @@ fun FeesScreen(user: site.learnfastacademy.app.domain.model.User, onBack: () -> 
                         headlineContent = { Text(r.name.orEmpty()) },
                         supportingContent = { Text("PKR %.0f".format(r.amount ?: r.expectedAmount ?: 0.0) + (r.paidAt?.let { " · paid ${Dates.day(it)}" } ?: "")) },
                         trailingContent = {
-                            if (r.status == "paid" || !user.admin) StatusChip(r.status ?: "due")
+                            if (r.status == "paid" || !user.admin || !user.can("fees.manage")) StatusChip(r.status ?: "due")
                             else FilledTonalButton({ vm.mark(r, "paid") }) { Text("Mark paid") }
                         },
                     )

@@ -358,3 +358,15 @@ guardian_whatsapp, skills, other_skills`; `POST /auth/login` accepts a username 
 `student_code`. Courses accept and return `course_type_id, category_id, duration_text` (+ `course_type_name, category_name,
 is_professional`). Course and class details, and `GET /site/config`, include `payment_accounts:[{method, label, title, number, bank}]`.
 `PUT /fees` is admin-only. `DELETE /batches/{id}` is admin-only and needs `confirm_name` equal to the class name (409 otherwise).
+
+## v1.6 (stage 2: permissions)
+
+| Method | Path | Who | Notes |
+|---|---|---|---|
+| GET | /admin/users/{id}/permissions | main admin (or the user themself) | `{user_id, editable, is_co_admin, permissions:[{key, group: admin|teacher, label, hint, default, allowed, customised}]}` |
+| PUT | /admin/users/{id}/permissions | main admin | `{perm_key: bool, …}` for a teacher / co-admin; logged and notified |
+
+`GET /me` adds `permissions: {key: bool}`. A refused action returns 403 "The academy admin has not given you permission to …".
+Keys: `academics.manage, assign.teachers, assign.students, enrollments.approve, courses.manage, users.manage, teacher_requests.approve,
+fees.manage, settings.manage, leads.manage, audit.view` (co-admins) and `teacher.create_classes, teacher.create_students,
+teacher.live_classes` (all teachers). Missing = default (on). The main admin always has all.

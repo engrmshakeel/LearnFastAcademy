@@ -1,6 +1,6 @@
-import { html, mount, $, post, patch, toast, session, signOut, applyTheme, showFormError, clearFormErrors, logo, VERSION } from '../core.js?v=16';
-import { header, state, isTeacher, roleLabel } from '../app.js?v=16';
-import { input } from './_ui.js?v=16';
+import { html, mount, $, post, patch, toast, session, signOut, applyTheme, showFormError, clearFormErrors, logo, VERSION } from '../core.js?v=17';
+import { header, state, isTeacher, roleLabel } from '../app.js?v=17';
+import { input } from './_ui.js?v=17';
 
 const CREDITS = { by: 'Muhammad Shakeel', phone: '0300-4097608', phoneDial: '+923004097608', whatsapp: '0300-4097608', whatsappIntl: '923004097608', email: 'engrshakeel78@gmail.com' };
 
@@ -87,7 +87,8 @@ const LOG = [
     'Notifications: approvals, rejections (with the reason), live classes and requests now appear under the 🔔 bell.',
     'Admins manage the class, subject, course type, category and skill lists, and see an activity log of important actions.',
     'Teachers see their students\' fees read-only; only the admin changes fee records. Deleting a class now needs the admin and the class name typed in (archive is safer).',
-    'Official academy number: 0300-4097608.']],
+    'Official academy number: 0300-4097608.',
+    'Permissions: the main admin switches individual co-admin powers (classes, assignments, enrolments, accounts, fees, settings, leads, activity log) and teacher powers (create classes, students and live classes) on or off. The server enforces every switch.']],
   ['Version 1.5', 'versionCode 5 · app and website', [
     'A screenshot of the payment is required to join a paid class or course; the app reads the amount and transaction ID from it',
     'The admin sees the screenshot with checks: amount, academy account, duplicate transaction ID or picture',

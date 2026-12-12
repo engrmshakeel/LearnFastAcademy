@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace LFA\Controllers;
 
-use LFA\{Audit, Auth, Db, HttpError, Notify, Request, Scope, Settings, V};
+use LFA\{Audit, Auth, Db, HttpError, Notify, Perms, Request, Scope, Settings, V};
 
 /**
  * Admin panel (v1.3): approvals, every user account, and the access rules.
@@ -137,6 +137,7 @@ final class AdminController
             throw HttpError::forbidden('Only the academy admin can approve teachers.');
         }
         if ($u['role'] === 'admin') throw HttpError::forbidden('The admin account is always approved.');
+        if (Auth::isCoAdmin($r->user)) Perms::require($r->user, 'users.manage'); // v1.6
         self::assertCanManage($r, $u);
         Db::update('users', (int) $u['id'], ['approval_status' => $status]);
         if ($status === 'rejected') Db::exec('UPDATE refresh_tokens SET revoked = 1 WHERE user_id = ?', [$u['id']]);
@@ -184,6 +185,33 @@ final class AdminController
             'payment_accounts' => Settings::paymentAccounts(),   // v1.6 JazzCash / Bank Al Habib (public, shown with copy buttons)
             'payment_instructions' => Settings::text('course_payment_instructions') ?: null,
         ];
+    }
+
+    // ---- v1.6 permissions ---------------------------------------------------
+    /** GET /admin/users/{id}/permissions → {user_id, editable, permissions:[{key, group, label, hint, default, allowed, customised}]} */
+    public static function permissions(Request $r): array
+    {
+        $u = self::find($r->int('id'));
+        if ($u['role'] === 'student') throw HttpError::validation(['user' => 'Students have no permissions to set.']);
+        if (empty($r->user['is_main_admin']) && (int) $u['id'] !== (int) $r->user['id']) {
+            throw HttpError::forbidden('Only the main admin can see or change permissions.');
+        }
+        return ['user_id' => (int) $u['id'], 'editable' => !empty($r->user['is_main_admin']) && $u['role'] !== 'admin',
+            'is_co_admin' => $u['role'] === 'teacher' && !empty($u['extended_access']), 'permissions' => Perms::describe(Auth::effective($u))];
+    }
+
+    /** PUT /admin/users/{id}/permissions {perm_key: bool, …} — main admin only. */
+    public static function savePermissions(Request $r): array
+    {
+        if (empty($r->user['is_main_admin'])) throw HttpError::forbidden('Only the main admin can change permissions.');
+        $u = self::find($r->int('id'));
+        if ($u['role'] !== 'teacher') throw HttpError::validation(['user' => 'Permissions are set for teachers and co-admins.']);
+        $values = [];
+        foreach ($r->body() as $k => $v) $values[(string) $k] = filter_var($v, FILTER_VALIDATE_BOOLEAN);
+        Perms::set((int) $u['id'], $values);
+        Audit::log($r->user, 'user.permissions', 'user', (int) $u['id'], $values);
+        Notify::users((int) $u['id'], 'permissions_changed', 'Your permissions were updated', 'The academy admin changed what you can do in the app.');
+        return self::permissions($r);
     }
 
     private static function find(int $id): array

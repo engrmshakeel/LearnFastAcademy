@@ -28,26 +28,26 @@ final class App
         // ---- website: public ad forms (v1.4) ------------------------------
         $r->get('/site/config', [C\AdminController::class, 'siteConfig'], null);
         $r->post('/leads', [C\LeadController::class, 'create'], null);
-        $r->get('/admin/leads', [C\LeadController::class, 'index'], 'admin');
-        $r->get('/admin/leads/export', [C\LeadController::class, 'export'], 'admin');
-        $r->patch('/admin/leads/{id}', [C\LeadController::class, 'update'], 'admin');
-        $r->delete('/admin/leads/{id}', [C\LeadController::class, 'delete'], 'admin');
-        $r->get('/admin/site-settings', [C\AdminController::class, 'siteSettings'], 'admin');
-        $r->put('/admin/site-settings', [C\AdminController::class, 'saveSiteSettings'], 'admin');
+        $r->get('/admin/leads', [C\LeadController::class, 'index'], 'admin:leads.manage');
+        $r->get('/admin/leads/export', [C\LeadController::class, 'export'], 'admin:leads.manage');
+        $r->patch('/admin/leads/{id}', [C\LeadController::class, 'update'], 'admin:leads.manage');
+        $r->delete('/admin/leads/{id}', [C\LeadController::class, 'delete'], 'admin:leads.manage');
+        $r->get('/admin/site-settings', [C\AdminController::class, 'siteSettings'], 'admin:settings.manage');
+        $r->put('/admin/site-settings', [C\AdminController::class, 'saveSiteSettings'], 'admin:settings.manage');
 
         // v1.6 managed lists, notification inbox, audit log
         $r->get('/lookups', [C\LookupController::class, 'index'], null);
-        $r->get('/admin/lookups', [C\LookupController::class, 'all'], 'admin');
-        $r->post('/admin/lookups', [C\LookupController::class, 'create'], 'admin');
-        $r->patch('/admin/lookups/{id}', [C\LookupController::class, 'update'], 'admin');
-        $r->delete('/admin/lookups/{id}', [C\LookupController::class, 'delete'], 'admin');
+        $r->get('/admin/lookups', [C\LookupController::class, 'all'], 'admin:settings.manage');
+        $r->post('/admin/lookups', [C\LookupController::class, 'create'], 'admin:settings.manage');
+        $r->patch('/admin/lookups/{id}', [C\LookupController::class, 'update'], 'admin:settings.manage');
+        $r->delete('/admin/lookups/{id}', [C\LookupController::class, 'delete'], 'admin:settings.manage');
         $r->get('/notifications', [C\NotificationController::class, 'index']);
         $r->post('/notifications/read', [C\NotificationController::class, 'markRead']);
-        $r->get('/admin/audit', [C\NotificationController::class, 'audit'], 'admin');
+        $r->get('/admin/audit', [C\NotificationController::class, 'audit'], 'admin:audit.view');
 
         // ---- live online classes (v1.4) -----------------------------------
         $r->get('/live-classes', [C\LiveClassController::class, 'index']);
-        $r->post('/live-classes', [C\LiveClassController::class, 'create'], 'teacher');
+        $r->post('/live-classes', [C\LiveClassController::class, 'create'], 'teacher:teacher.live_classes');
         $r->get('/live-classes/{id}', [C\LiveClassController::class, 'show']);
         $r->patch('/live-classes/{id}', [C\LiveClassController::class, 'update'], 'teacher');
         $r->delete('/live-classes/{id}', [C\LiveClassController::class, 'delete'], 'teacher');
@@ -56,13 +56,13 @@ final class App
         $r->post('/live-classes/{id}/join', [C\LiveClassController::class, 'join']);
         // v1.4 paid courses
         $r->get('/courses', [C\CourseController::class, 'index']);
-        $r->post('/courses', [C\CourseController::class, 'create'], 'admin');
+        $r->post('/courses', [C\CourseController::class, 'create'], 'admin:courses.manage');
         $r->get('/courses/{id}', [C\CourseController::class, 'show']);
-        $r->patch('/courses/{id}', [C\CourseController::class, 'update'], 'admin');
-        $r->delete('/courses/{id}', [C\CourseController::class, 'delete'], 'admin');
+        $r->patch('/courses/{id}', [C\CourseController::class, 'update'], 'admin:courses.manage');
+        $r->delete('/courses/{id}', [C\CourseController::class, 'delete'], 'admin:courses.manage');
         $r->post('/courses/{id}/enroll', [C\CourseController::class, 'enroll']);          // v1.5: students and teachers
         $r->delete('/courses/{id}/enroll', [C\CourseController::class, 'cancelRequest']);
-        $r->post('/courses/{id}/students', [C\CourseController::class, 'addStudent'], 'admin');
+        $r->post('/courses/{id}/students', [C\CourseController::class, 'addStudent'], 'admin:enrollments.approve');
         // v1.4 open sign-up: class catalog and join requests (approved on the same screen as courses)
         $r->get('/classes', [C\ClassController::class, 'index']);
         $r->get('/classes/{id}', [C\ClassController::class, 'show']);
@@ -70,7 +70,7 @@ final class App
         $r->delete('/classes/{id}/join', [C\ClassController::class, 'cancel'], 'student');
         $r->get('/admin/teachers', [C\ClassController::class, 'teachers'], 'admin');
         $r->get('/admin/users/{id}/teachers', [C\ClassController::class, 'studentTeachers'], 'admin');
-        $r->put('/admin/users/{id}/teachers', [C\ClassController::class, 'saveStudentTeachers'], 'admin');
+        $r->put('/admin/users/{id}/teachers', [C\ClassController::class, 'saveStudentTeachers'], 'admin:assign.teachers');
         $r->get('/admin/enrollments', [C\CourseController::class, 'enrollments'], 'admin');
         $r->post('/admin/enrollments/{id}/approve', [C\CourseController::class, 'approve'], 'admin');
         $r->post('/admin/enrollments/{id}/reject', [C\CourseController::class, 'reject'], 'admin');
@@ -82,17 +82,19 @@ final class App
         $r->post('/teacher-requests', [C\TeacherRequestController::class, 'create'], 'teacher');
         $r->delete('/teacher-requests/{id}', [C\TeacherRequestController::class, 'cancel'], 'teacher');
         $r->get('/teacher/student-directory', [C\TeacherRequestController::class, 'directory'], 'teacher');
-        $r->post('/admin/teacher-requests/{id}/approve', [C\TeacherRequestController::class, 'approve'], 'admin');
-        $r->post('/admin/teacher-requests/{id}/reject', [C\TeacherRequestController::class, 'reject'], 'admin');
+        $r->post('/admin/teacher-requests/{id}/approve', [C\TeacherRequestController::class, 'approve'], 'admin:teacher_requests.approve');
+        $r->post('/admin/teacher-requests/{id}/reject', [C\TeacherRequestController::class, 'reject'], 'admin:teacher_requests.approve');
 
         // ---- admin panel & approvals (v1.3) -------------------------------
         $r->get('/admin/summary', [C\AdminController::class, 'summary'], 'admin');
         $r->get('/admin/users', [C\AdminController::class, 'users'], 'admin');
         $r->get('/admin/users/{id}', [C\AdminController::class, 'user'], 'admin');
-        $r->patch('/admin/users/{id}', [C\AdminController::class, 'update'], 'admin');
-        $r->post('/admin/users/{id}/reset-password', [C\AdminController::class, 'resetPassword'], 'admin');
+        $r->get('/admin/users/{id}/permissions', [C\AdminController::class, 'permissions'], 'admin');      // v1.6
+        $r->put('/admin/users/{id}/permissions', [C\AdminController::class, 'savePermissions'], 'admin'); // main admin only (checked inside)
+        $r->patch('/admin/users/{id}', [C\AdminController::class, 'update'], 'admin:users.manage');
+        $r->post('/admin/users/{id}/reset-password', [C\AdminController::class, 'resetPassword'], 'admin:users.manage');
         $r->get('/admin/settings', [C\AdminController::class, 'settings'], 'admin');
-        $r->put('/admin/settings', [C\AdminController::class, 'saveSettings'], 'admin');
+        $r->put('/admin/settings', [C\AdminController::class, 'saveSettings'], 'admin:settings.manage');
         $r->get('/approvals', [C\AdminController::class, 'approvals'], 'teacher');
         $r->post('/approvals/{id}/approve', [C\AdminController::class, 'approve'], 'teacher');
         $r->post('/approvals/{id}/reject', [C\AdminController::class, 'reject'], 'teacher');

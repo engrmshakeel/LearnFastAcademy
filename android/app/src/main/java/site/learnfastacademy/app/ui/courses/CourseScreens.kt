@@ -144,7 +144,7 @@ fun CoursesScreen(user: User, nav: NavHostController, vm: CoursesViewModel = hil
     Scaffold(
         topBar = { AppTopBar("Paid Courses", if (user.isTeacher) "Videos, books & tests for enrolled students" else "Enrol and learn at your own pace",
             onBack = { nav.popBackStack() }) { if (user.admin) IconButton({ nav.navigate(EnrollmentsRoute) }) { Icon(Icons.Default.ReceiptLong, "Enrolments", tint = Color.White) } } },
-        floatingActionButton = { if (user.admin) ExtendedFloatingActionButton(onClick = { editing = true }, icon = { Icon(Icons.Default.Add, null) }, text = { Text("New course") }) },
+        floatingActionButton = { if (user.admin && user.can("courses.manage")) ExtendedFloatingActionButton(onClick = { editing = true }, icon = { Icon(Icons.Default.Add, null) }, text = { Text("New course") }) },
         snackbarHost = { SnackbarHost(snack) },
     ) { pad ->
         Column(Modifier.padding(pad).fillMaxSize()) {
@@ -229,7 +229,7 @@ fun CourseScreen(app: AppViewModel, user: User, nav: NavHostController, vm: Cour
 
     Scaffold(
         topBar = { AppTopBar(s.data?.name ?: "Course", s.data?.let { c -> listOfNotNull(c.grade?.let { "Class $it" }, c.teacherName).joinToString(" · ") }, onBack = { nav.popBackStack() }) {
-            if (user.admin && s.data != null) IconButton({ editing = true }) { Icon(Icons.Default.Edit, "Edit course", tint = Color.White) }
+            if (user.admin && user.can("courses.manage") && s.data != null) IconButton({ editing = true }) { Icon(Icons.Default.Edit, "Edit course", tint = Color.White) }
         } },
         snackbarHost = { SnackbarHost(snack) },
     ) { pad ->
@@ -251,7 +251,7 @@ fun CourseScreen(app: AppViewModel, user: User, nav: NavHostController, vm: Cour
                         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             when {
                                 user.admin || c.canEdit -> {
-                                    if (user.admin) OutlinedButton({ vm.setPublished(!c.isPublished) }) { Text(if (c.isPublished) "Unpublish" else "Publish") }
+                                    if (user.admin && user.can("courses.manage")) OutlinedButton({ vm.setPublished(!c.isPublished) }) { Text(if (c.isPublished) "Unpublish" else "Publish") }
                                     Button({ openCourse(c) }) { Icon(Icons.Default.Edit, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Add lessons") }
                                 }
                                 c.hasAccess -> {

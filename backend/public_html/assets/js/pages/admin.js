@@ -1,8 +1,8 @@
-import { html, mount, $, get, post, put, patch, del, modal, toast, confirmBox, ago, fmtDate, session, showFormError, clearFormErrors } from '../core.js?v=16';
-import { header, isAdmin, isMainAdmin, empty, route, roleLabel, nav, loadSession, state } from '../app.js?v=16';
-import { urlTabs, onClick } from './_ui.js?v=16';
-import { enrolmentsTab } from './courses.js?v=16';
-import { requestsTab } from './requests.js?v=16';
+import { html, mount, $, get, post, put, patch, del, modal, toast, confirmBox, ago, fmtDate, session, showFormError, clearFormErrors } from '../core.js?v=17';
+import { header, isAdmin, isMainAdmin, empty, route, roleLabel, nav, loadSession, state, can } from '../app.js?v=17';
+import { urlTabs, onClick } from './_ui.js?v=17';
+import { enrolmentsTab } from './courses.js?v=17';
+import { requestsTab } from './requests.js?v=17';
 
 const RULES = [
   ['student_signup_enabled', 'Student sign-up', 'New students can create an account on the website and app.'],
@@ -74,13 +74,15 @@ export async function approvals({ el }) {
 
 export async function admin({ el, query }) {
   if (!isAdmin()) { header({ title: 'Admin panel' }); mount(el, empty('🔒', 'Admins only', 'This page is for the academy admin.')); return; }
-  const tab = ['approvals', 'users', 'access', 'leads', 'enrolments', 'teachers', 'lists', 'audit'].includes(query.tab) ? query.tab : 'approvals';
+  // v1.6: a co-admin sees only the tabs their permissions allow
+  const allowed = { access: can('settings.manage'), lists: can('settings.manage'), leads: can('leads.manage'), audit: can('audit.view') };
+  const tab = ['approvals', 'users', 'access', 'leads', 'enrolments', 'teachers', 'lists', 'audit'].includes(query.tab) && allowed[query.tab] !== false ? query.tab : 'approvals';
   header({ title: 'Admin panel', sub: isMainAdmin() ? 'Approvals, accounts, access rules and ad leads' : 'Co-admin · approvals, accounts, access rules and ad leads' });
   const s = await get('/admin/summary');
   const stat = (ic, v, l, g) => html`<div class="stat ${g}"><div class="ic">${ic}</div><div class="v">${v}</div><div class="l">${l}</div></div>`;
   mount(el, html`<div class="stats" style="margin-bottom:16px">${stat('🎓', s.students, 'Students', 'ocean')}${stat('🧑‍🏫', s.teachers, 'Teachers', 'grape')}
       ${stat('⏳', s.pending, 'Waiting', 'sunset')}${stat('👥', s.batches, 'Batches', 'mint')}${stat('💬', s.messages_today, 'Messages today', 'royal')}${stat('📈', s.leads_new ?? 0, 'New ad leads', 'rose')}${stat('🎥', s.live_now ?? 0, 'Live now', 'ocean')}${stat('✋', s.enrollments_pending ?? 0, 'Join requests', 'grape')}${stat('🧑‍🏫', s.teacher_requests_pending ?? 0, 'Teacher requests', 'sunset')}</div>
-    ${urlTabs([['approvals', `Approvals${s.pending ? ' (' + s.pending + ')' : ''}`], ['users', 'All users'], ['access', 'Access rules'], ['leads', `Ad leads${s.leads_new ? ' (' + s.leads_new + ')' : ''}`], ['enrolments', `Requests${s.enrollments_pending ? ' (' + s.enrollments_pending + ')' : ''}`], ['teachers', `Teacher requests${s.teacher_requests_pending ? ' (' + s.teacher_requests_pending + ')' : ''}`], ['lists', 'Lists'], ['audit', 'Activity log']], tab)}<div id="tab"></div>`);
+    ${urlTabs([['approvals', `Approvals${s.pending ? ' (' + s.pending + ')' : ''}`], ['users', 'All users'], ['access', 'Access rules'], ['leads', `Ad leads${s.leads_new ? ' (' + s.leads_new + ')' : ''}`], ['enrolments', `Requests${s.enrollments_pending ? ' (' + s.enrollments_pending + ')' : ''}`], ['teachers', `Teacher requests${s.teacher_requests_pending ? ' (' + s.teacher_requests_pending + ')' : ''}`], ['lists', 'Lists'], ['audit', 'Activity log']].filter(([k]) => allowed[k] !== false), tab)}<div id="tab"></div>`);
   const box = $('#tab', el);
   if (tab === 'approvals') return approvalList(box);
   if (tab === 'access') return accessRules(box, s.settings);
@@ -258,6 +260,26 @@ async function leads(el, query) {
   onClick(box, '[data-ldel]', async (d) => { if (await confirmBox('Delete this request?', 'This cannot be undone.')) { await del(`/admin/leads/${d.ldel}`); toast('Deleted'); route(); } });
 }
 
+/** v1.6 main admin: switch individual permissions of a teacher or co-admin on and off (saved at once). */
+async function permissionsPanel(box, u) {
+  const p = await get(`/admin/users/${u.id}/permissions`);
+  const group = (g, title, hint) => {
+    const list = p.permissions.filter((x) => x.group === g);
+    return list.length ? html`<div class="card"><div class="t">${title}</div><div class="small muted" style="margin-bottom:8px">${hint}</div><div class="stack">
+      ${list.map((x) => html`<label class="row" style="justify-content:space-between;cursor:pointer;gap:16px">
+        <span><span class="t">${x.label}</span><br><span class="small muted">${x.hint}${x.customised ? '' : ' · default'}</span></span>
+        <span class="switch"><input type="checkbox" data-perm="${x.key}" ${x.allowed ? 'checked' : ''} ${p.editable ? '' : 'disabled'} aria-label="${x.label}"><i></i></span></label>`)}</div></div>` : '';
+  };
+  mount(box, html`${p.is_co_admin ? group('admin', 'Admin panel (co-admin)', 'What this co-admin may do in the admin panel. The server refuses anything switched off.') : ''}
+    ${group('teacher', 'Teaching', 'Applies to this teacher in the app and on the website.')}`);
+  box.querySelectorAll('[data-perm]').forEach((cb) => cb.addEventListener('change', async () => {
+    cb.disabled = true;
+    try { await put(`/admin/users/${u.id}/permissions`, { [cb.dataset.perm]: cb.checked }); toast(`${cb.closest('label').querySelector('.t').textContent}: ${cb.checked ? 'allowed' : 'not allowed'}`); }
+    catch (e) { cb.checked = !cb.checked; toast(e.message, true); }
+    finally { cb.disabled = false; }
+  }));
+}
+
 export async function adminUser({ el, params }) {
   header({ title: 'User', back: '/admin?tab=users' });
   if (!isAdmin()) { mount(el, empty('🔒', 'Admins only')); return; }
@@ -271,7 +293,8 @@ export async function adminUser({ el, params }) {
     ${details(u)}</div>
     ${u.role === 'teacher' && isMainAdmin() ? html`<div class="sec">Admin access</div><div class="card"><label class="row" style="justify-content:space-between;cursor:pointer;gap:16px">
       <span><span class="t">Extended admin access (co-admin)</span><br><span class="small muted">${u.name} also gets the admin panel: approvals, all users, access rules and ad leads. Only you can turn this on or off, and co-admins cannot change your account.</span></span>
-      <span class="switch"><input type="checkbox" id="coadmin" ${u.extended_access ? 'checked' : ''} aria-label="Extended admin access"><i></i></span></label></div>` : ''}
+      <span class="switch"><input type="checkbox" id="coadmin" ${u.extended_access ? 'checked' : ''} aria-label="Extended admin access"><i></i></span></label></div>
+    <div class="sec">Permissions</div><div id="perms"><div class="skel"></div></div>` : ''}
     ${u.role === 'student' ? html`<div class="sec spread"><span>Classes & subject teachers</span><a class="btn ghost sm" href="/app/admin?tab=enrolments&status=all&q=${encodeURIComponent(u.phone || u.name)}" data-link>Requests</a></div><div id="stt"><div class="skel"></div></div>` : ''}
     ${isAdm ? html`<div class="banner info" style="margin-top:12px">🛡️ This is the main academy admin account.${isMainAdmin() ? ' Change its password from Settings.' : ''}</div>`
     : locked ? html`<div class="banner info" style="margin-top:12px">🛡️ ${self ? 'This is your account. Ask the main admin to change it.' : 'This teacher is a co-admin. Only the main admin can change their account.'}</div>` : html`
@@ -284,11 +307,12 @@ export async function adminUser({ el, params }) {
       <button class="li" data-do="reset"><span class="bub sm sunset">🔑</span><span class="grow t">Reset password</span></button></div>`}`);
   $('#coadmin', el)?.addEventListener('change', async (e) => {
     const on = e.target.checked; e.target.disabled = true;
-    try { await patch(`/admin/users/${u.id}`, { extended_access: on }); toast(on ? `${u.name} is now a co-admin` : `${u.name} is no longer a co-admin`); }
+    try { await patch(`/admin/users/${u.id}`, { extended_access: on }); toast(on ? `${u.name} is now a co-admin` : `${u.name} is no longer a co-admin`); route(); }
     catch (err) { e.target.checked = !on; toast(err.message, true); }
     finally { e.target.disabled = false; }
   });
   if (u.role === 'student') studentTeachers($('#stt', el), u).catch((e) => mount($('#stt', el), html`<div class="card small muted">${e.message}</div>`));
+  if ($('#perms', el)) permissionsPanel($('#perms', el), u).catch((e) => mount($('#perms', el), html`<div class="card small muted">${e.message}</div>`));
   onClick(el, '[data-do]', async (d) => {
     const act = d.do;
     if (act === 'approve' || act === 'reject') {

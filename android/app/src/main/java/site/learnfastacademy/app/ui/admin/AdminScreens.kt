@@ -119,7 +119,12 @@ class AdminUserViewModel @Inject constructor(handle: SavedStateHandle, private v
     fun setActive(on: Boolean) = act(if (on) "Account activated" else "Account deactivated", { repo.setActive(id, on) }) { user.set(it) }
     fun setRole(role: String) = act("Role changed to $role", { repo.setRole(id, role) }) { user.set(it) }
     fun resetPassword() = act(null, { repo.resetPassword(id) }) { _temp.value = it }
-    fun setCoAdmin(on: Boolean) = act(if (on) "Co-admin access turned on" else "Co-admin access turned off", { repo.setExtendedAccess(id, on) }) { user.set(it) }
+    fun setCoAdmin(on: Boolean) = act(if (on) "Co-admin access turned on" else "Co-admin access turned off", { repo.setExtendedAccess(id, on) }) { user.set(it); loadPerms() }
+    // v1.6 stage 2: per-user permissions (main admin)
+    private val _perms = MutableStateFlow<site.learnfastacademy.app.domain.model.UserPermissions?>(null)
+    val perms = _perms.asStateFlow()
+    fun loadPerms() = viewModelScope.launch { (repo.permissions(id) as? Outcome.Success)?.let { _perms.value = it.value } }
+    fun setPermission(key: String, on: Boolean) = act(if (on) "Allowed" else "Not allowed", { repo.setPermission(id, key, on) }) { _perms.value = it }
 }
 
 // ============================================================ admin tab
@@ -384,6 +389,23 @@ fun AdminUserScreen(me: User, onBack: () -> Unit, vm: AdminUserViewModel = hiltV
                             trailingContent = { Switch(u.extendedAccess, { on -> if (on) confirm = "Make ${u.name} a co-admin?" to { vm.setCoAdmin(true); Unit } else vm.setCoAdmin(false) }) },
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                         )
+                    }
+                }
+                if (me.mainAdmin && u.role == Role.teacher) {
+                    val p by vm.perms.collectAsStateWithLifecycle()
+                    LaunchedEffect(u.id, u.extendedAccess) { vm.loadPerms() }
+                    p?.let { perms ->
+                        SectionHeader("Permissions")
+                        SectionCard(index = 1) {
+                            perms.permissions.forEach { x ->
+                                ListItem(
+                                    headlineContent = { Text(x.label, fontWeight = FontWeight.SemiBold) },
+                                    supportingContent = { Text((if (x.group == "admin") "Admin panel · " else "Teaching · ") + (x.hint ?: "")) },
+                                    trailingContent = { Switch(x.allowed, { on -> vm.setPermission(x.key, on) }, enabled = perms.editable) },
+                                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                                )
+                            }
+                        }
                     }
                 }
                 if (u.role == Role.student) site.learnfastacademy.app.ui.courses.StudentTeachersSection(u.id)

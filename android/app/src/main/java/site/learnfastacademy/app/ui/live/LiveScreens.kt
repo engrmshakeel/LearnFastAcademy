@@ -173,7 +173,7 @@ fun LiveClassesScreen(app: AppViewModel, user: User, nav: NavHostController, vm:
     Scaffold(
         topBar = { AppTopBar("Live classes", batch?.name ?: "Online video classes", onBack = { nav.popBackStack() }) { if (batches.size > 1) BatchSelector(app, onGradient = true) } },
         floatingActionButton = {
-            if (user.isTeacher && batch != null) Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (user.isTeacher && batch != null && user.can("teacher.live_classes")) Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 SmallFloatingActionButton({ editor = false }) { Icon(Icons.Default.Schedule, "Schedule a class") }
                 ExtendedFloatingActionButton(onClick = { editor = true }, icon = { Icon(Icons.Default.Videocam, null) }, text = { Text("Go live now") },
                     containerColor = LfaColors.Danger, contentColor = Color.White)

@@ -1,7 +1,7 @@
 // v1.4 live online classes: teachers schedule or start a class, students join the video room.
-import { html, mount, $, get, post, patch, del, modal, toast, confirmBox, fmtDate, fmtTime, toLocalInput, fromLocalInput } from '../core.js?v=16';
-import { header, state, batch, isTeacher, needBatch, empty, route, nav } from '../app.js?v=16';
-import { input, onClick, toggle, urlTabs } from './_ui.js?v=16';
+import { html, mount, $, get, post, patch, del, modal, toast, confirmBox, fmtDate, fmtTime, toLocalInput, fromLocalInput } from '../core.js?v=17';
+import { header, state, batch, isTeacher, needBatch, empty, route, nav, can } from '../app.js?v=17';
+import { input, onClick, toggle, urlTabs } from './_ui.js?v=17';
 
 const A = '/app';
 const when = (l) => {
@@ -89,11 +89,11 @@ export async function live({ el, query }) {
   const b = batch();
   const tab = query.tab === 'past' ? 'past' : 'upcoming';
   header({ title: 'Live classes', sub: 'Online video classes', batchPicker: true,
-    actions: isTeacher() && b ? html`<button class="btn tonal sm" id="new">＋ Schedule</button><button class="btn sm" id="now">● Go live now</button>` : '' });
+    actions: isTeacher() && b && can('teacher.live_classes') ? html`<button class="btn tonal sm" id="new">＋ Schedule</button><button class="btn sm" id="now">● Go live now</button>` : '' });
   if (!b) { mount(el, needBatch()); return; }
   if (isTeacher()) {
-    $('#new').addEventListener('click', () => editor(b));
-    $('#now').addEventListener('click', () => editor(b, null, true));
+    $('#new')?.addEventListener('click', () => editor(b));
+    $('#now')?.addEventListener('click', () => editor(b, null, true));
   }
   let list;
   try { list = await get('/live-classes', { batch_id: b.id, scope: tab }); }

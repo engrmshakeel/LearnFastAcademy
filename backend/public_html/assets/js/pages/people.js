@@ -1,8 +1,8 @@
-import { html, mount, $, $$, get, post, patch, put, del, modal, toast, confirmBox, fmtDate, pct, formJson } from '../core.js?v=16';
-import { header, batch, state, isTeacher, isAdmin, needBatch, empty, route, nav, loadSession } from '../app.js?v=16';
-import { input, onClick } from './_ui.js?v=16';
-import { pickStudents, askRemove } from './requests.js?v=16';
-import { payAccounts, wireCopy } from './payment.js?v=16';
+import { html, mount, $, $$, get, post, patch, put, del, modal, toast, confirmBox, fmtDate, pct, formJson } from '../core.js?v=17';
+import { header, batch, state, isTeacher, isAdmin, needBatch, empty, route, nav, loadSession, can, canCreateClass } from '../app.js?v=17';
+import { input, onClick } from './_ui.js?v=17';
+import { pickStudents, askRemove } from './requests.js?v=17';
+import { payAccounts, wireCopy } from './payment.js?v=17';
 
 // v1.5: a teacher without admin rights adds or removes students through requests the admin approves.
 const scoped = () => isTeacher() && !isAdmin();
@@ -18,7 +18,8 @@ function tempPassword(name, pw) {
 
 // ------------------------------------------------------------------ students
 export async function students({ el, query }) {
-  header({ title: 'Students', sub: 'Accounts, batches & passwords', batchPicker: true, actions: html`<button class="btn tonal sm" id="add">＋ Student</button>` });
+  header({ title: 'Students', sub: 'Accounts, batches & passwords', batchPicker: true,
+    actions: can(state.user?.is_admin && !state.user?.is_main_admin ? 'users.manage' : 'teacher.create_students') ? html`<button class="btn tonal sm" id="add">＋ Student</button>` : '' });
   const b = batch();
   const list = await get('/students', { q: query.q });
   const batchName = (id) => state.batches.find((x) => x.id === id)?.name;
@@ -30,7 +31,7 @@ export async function students({ el, query }) {
       <a class="btn ghost sm" href="${A}/progress/${u.id}?name=${encodeURIComponent(u.name)}" data-link>Progress</a></div>`)}</div>`
     : empty('👥', 'No students yet', 'Add your home-tuition students; each gets a temporary password to sign in.')}`);
   $('#search', el).addEventListener('submit', (e) => { e.preventDefault(); nav('/students?q=' + encodeURIComponent(e.target.q.value)); });
-  $('#add').addEventListener('click', () => modal({ title: 'New student', body: html`${input('name', 'Full name', '', { required: true })}
+  $('#add')?.addEventListener('click', () => modal({ title: 'New student', body: html`${input('name', 'Full name', '', { required: true })}
       <div class="form-grid">${input('phone', 'Mobile number', '', { type: 'tel' })}${input('roll_no', 'Roll no.', '')}${input('email', 'Email (optional)', '', { type: 'email' })}${input('guardian_phone', 'Parent phone', '', { type: 'tel' })}</div>
       <div class="field"><span>Batches</span><div class="chips">${classChoices().map((x) => html`<label class="chip"><input type="checkbox" name="batch" value="${x.id}" ${b && x.id === b.id ? 'checked' : ''}> ${x.name}</label>`)}</div></div>
       ${scoped() ? viaAdmin : ''}`,
@@ -71,14 +72,14 @@ const batchFields = (b = {}) => html`${input('name', 'Batch name', b.name, { req
   ${input('monthly_fee', 'Monthly fee (Rs)', b.monthly_fee, { type: 'number', min: 0 })}</div>${input('location_note', 'Location note', b.location_note)}`;
 
 export async function batches({ el }) {
-  header({ title: 'Batches', sub: 'Your tuition groups', actions: html`<button class="btn tonal sm" id="add">＋ Batch</button>` });
+  header({ title: 'Batches', sub: 'Your tuition groups', actions: canCreateClass() ? html`<button class="btn tonal sm" id="add">＋ Batch</button>` : '' });
   const list = await get('/batches'); state.batches = list;
   mount(el, list.length ? html`<div class="grid">${list.map((b) => html`<a class="card" href="${A}/batches/${b.id}" data-link style="color:inherit;text-decoration:none">
       <div class="row"><div class="bub ${b.is_archived ? 'rose' : 'royal'}">👥</div><div class="grow"><div class="t">${b.name}</div>
       <div class="small muted">${[b.grade && 'Class ' + b.grade, b.days, b.time_slot].filter(Boolean).join(' · ')}</div></div></div>
       <div class="small" style="margin-top:8px">${b.student_count} student(s)${b.monthly_fee ? ' · Rs ' + b.monthly_fee + '/month' : ''}${b.is_archived ? ' · archived' : ''}</div></a>`)}</div>`
     : empty('🗂️', 'No batches yet', 'Create a batch for each class or time slot.'));
-  $('#add').addEventListener('click', () => modal({ title: 'New batch', body: batchFields(),
+  $('#add')?.addEventListener('click', () => modal({ title: 'New batch', body: batchFields(),
     onSubmit: async (fd) => { const b = await post('/batches', formJson(fd, { numbers: ['monthly_fee'] })); await loadSession(true); toast('Batch created'); nav(`/batches/${b.id}`); } }));
 }
 
@@ -180,13 +181,13 @@ export async function fees({ el, query }) {
   if (!b) { mount(el, needBatch()); return; }
   const rows = await get('/fees', { batch_id: b.id, period });
   const paid = rows.filter((r) => r.status === 'paid');
-  mount(el, html`${isAdmin() ? '' : html`<div class="banner info" style="margin-bottom:12px">👁 <span>You can see your students' fees. Only the academy admin can change them.</span></div>`}
+  mount(el, html`${isAdmin() && can('fees.manage') ? '' : html`<div class="banner info" style="margin-bottom:12px">👁 <span>You can see your students' fees. Only the academy admin can change them.</span></div>`}
     <div class="row wrap" style="margin-bottom:12px"><input class="input" type="month" id="period" value="${period}" style="width:auto"></div>
     <div class="stats"><div class="stat mint"><div class="v">${paid.length}/${rows.length}</div><div class="l">Paid</div></div>
       <div class="stat ocean"><div class="v">Rs ${paid.reduce((s, r) => s + (r.amount || 0), 0)}</div><div class="l">Collected</div></div></div>
     <div class="card flush" style="margin-top:12px">${rows.map((r) => html`<div class="li"><div class="grow"><div class="t">${r.name}</div><div class="s">Rs ${r.amount ?? r.expected_amount ?? '—'}${r.paid_at ? ' · paid ' + fmtDate(r.paid_at) : ''}</div></div>
       ${r.status ? html`<span class="badge ${FEE[r.status][1]}">${FEE[r.status][0]}</span>` : html`<span class="badge">No record</span>`}
-      ${isAdmin() ? html`<button class="btn ghost sm" data-fee="${r.student_id}">Update</button>` : ''}</div>`)}${rows.length ? '' : html`<div class="li s">No students in this batch.</div>`}</div>`);
+      ${isAdmin() && can('fees.manage') ? html`<button class="btn ghost sm" data-fee="${r.student_id}">Update</button>` : ''}</div>`)}${rows.length ? '' : html`<div class="li s">No students in this batch.</div>`}</div>`);
   $('#period', el).addEventListener('change', (e) => nav('/fees?period=' + e.target.value));
   onClick(el, '[data-fee]', (d) => {
     const r = rows.find((x) => String(x.student_id) === d.fee);

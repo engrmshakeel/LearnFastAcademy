@@ -76,6 +76,13 @@ final class Auth
     public static function require(Request $req, ?string $role = null): array
     {
         $user = $req->user ?? throw new HttpError(401, 'unauthenticated', 'Please sign in again.');
+        // v1.6: "admin:perm" / "teacher:perm" — the role, then the user's permission
+        if ($role !== null && str_contains($role, ':')) {
+            [$role, $perm] = explode(':', $role, 2);
+            self::require($req, $role);
+            Perms::require($user, $perm);
+            return $user;
+        }
         if ($user['role'] === 'student' && !Settings::on('students_access_enabled')) {
             throw new HttpError(403, 'access_paused', 'Student access is paused by the academy right now. Please try again later.');
         }
@@ -238,13 +245,25 @@ final class Auth
         }
     }
 
-    /** Admins, co-admins and the class creator manage a class (details, subjects, members). */
-    public static function assertCanManageBatch(array $user, int $batchId): void
+    /**
+     * Admins, co-admins and the class creator manage a class (details, subjects, members).
+     * v1.6: a co-admin also needs $perm (academics.manage for details and subjects, assign.students for members),
+     * unless they created the class themselves.
+     */
+    public static function assertCanManageBatch(array $user, int $batchId, string $perm = 'academics.manage'): void
     {
         self::assertBatchAccess($user, $batchId);
-        if (self::isScopedTeacher($user) && (int) Db::value('SELECT created_by FROM batches WHERE id = ?', [$batchId]) !== (int) $user['id']) {
+        $creator = (int) Db::value('SELECT created_by FROM batches WHERE id = ?', [$batchId]) === (int) $user['id'];
+        if (self::isScopedTeacher($user) && !$creator) {
             throw HttpError::forbidden('Only the academy admin can change this class.');
         }
+        if (!empty($user['is_admin']) && empty($user['is_main_admin']) && !$creator) Perms::require($user, $perm);
+    }
+
+    /** v1.6: a co-admin (not the main admin, not a plain teacher). */
+    public static function isCoAdmin(array $user): bool
+    {
+        return !empty($user['is_admin']) && empty($user['is_main_admin']);
     }
 
     /**

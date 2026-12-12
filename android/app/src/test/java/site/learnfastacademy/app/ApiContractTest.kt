@@ -36,6 +36,14 @@ class ApiContractTest {
         assertTrue(me.studentCode!!.startsWith("LFA-") && me.username != null && me.profile?.fatherName != null)
     }
 
+    /** v1.6 stage 2: permission screen and the user's own permissions. */
+    @Test fun v16Permissions() {
+        val p = decode("v16_permissions", UserPermissions.serializer())
+        assertTrue(p.isCoAdmin && p.permissions.size == 14)
+        val me = decode("v16_me_coadmin", User.serializer())
+        assertTrue(me.isCoAdmin && me.permissions != null && !me.can("leads.manage") && me.can("academics.manage"))
+    }
+
     @Test fun authAndProfile() {
         val t = decode("login", AuthTokens.serializer())
         assertEquals(Role.teacher, t.user.role)

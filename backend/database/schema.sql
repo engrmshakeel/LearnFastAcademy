@@ -661,3 +661,11 @@ CREATE TABLE IF NOT EXISTS notifications (
   INDEX idx_notif_user (user_id, read_at, id),
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- v1.6 stage 2: per-user permission overrides (missing row = default from LFA\Perms::CATALOG)
+CREATE TABLE IF NOT EXISTS user_permissions (
+  user_id BIGINT UNSIGNED NOT NULL, perm VARCHAR(40) NOT NULL, allowed TINYINT(1) NOT NULL,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (user_id, perm),
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

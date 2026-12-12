@@ -40,7 +40,11 @@ data class User(
     // v1.6
     val username: String? = null,
     val studentCode: String? = null,        // Student ID, e.g. LFA-00042
+    val permissions: Map<String, Boolean>? = null, // v1.6 stage 2 (from GET /me)
 ) {
+    /** v1.6 per-user permission; the server checks it too. Older servers send none = allowed. */
+    fun can(perm: String) = permissions?.get(perm) != false
+    val isCoAdmin get() = isAdmin && !mainAdmin
     /** Admins get every teacher feature ("all access") plus the admin panel. */
     val isTeacher get() = role != Role.student
     val admin get() = isAdmin || role == Role.admin
@@ -72,6 +76,15 @@ data class UserProfile(
     val skills: String? = null,
     val otherSkills: String? = null,
 )
+
+/** v1.6 stage 2: one permission as the admin's permission screen shows it. */
+@Serializable
+data class PermissionItem(val key: String, val group: String, val label: String, val hint: String? = null,
+                          val default: Boolean = true, val allowed: Boolean = true, val customised: Boolean = false)
+
+@Serializable
+data class UserPermissions(val userId: Long, val editable: Boolean = false, val isCoAdmin: Boolean = false,
+                           val permissions: List<PermissionItem> = emptyList())
 
 /** v1.6 one item of an admin-managed list (class levels, subjects, course types, categories, skills). */
 @Serializable

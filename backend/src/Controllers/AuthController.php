@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace LFA\Controllers;
 
-use LFA\{Auth, Config, Db, HttpError, Notify, RateLimiter, Request, Settings, V};
+use LFA\{Auth, Config, Db, HttpError, Notify, Perms, RateLimiter, Request, Settings, V};
 
 final class AuthController
 {
@@ -139,6 +139,7 @@ final class AuthController
         $u['batch_ids'] = Auth::batchIds($r->user);
         $u['profile'] = Auth::profile((int) $r->user['id']);
         $u['settings'] = Settings::all(); // so the app can hide closed features (e.g. discussion room)
+        $u['permissions'] = Perms::of($r->user); // v1.6 so the apps can hide actions the user may not take
         return $u;
     }
 

@@ -1,5 +1,17 @@
 # Changelog
 
+## Version 1.6 (versionCode 6) — stage 2: permissions
+
+- **Per-user permissions** (`user_permissions`, `cron/migrate_v16_2.php`). Co-admins: create/edit batches, classes and subjects;
+  assign teachers; assign students and approve class requests; approve paid-course enrolments; create/edit paid courses; manage
+  accounts; approve teacher requests; change fees; access rules / payment accounts / lists; ad leads; activity log. Every teacher:
+  create their own classes, create student accounts, create live classes.
+- Everything defaults to **on**, so nobody loses access on upgrade; only the **main admin** changes permissions
+  (`GET/PUT /admin/users/{id}/permissions`, website Admin → user → Permissions, app Admin → user).
+- Enforced on the server for every route (`'admin:perm'` / `'teacher:perm'` route guards plus checks inside controllers);
+  `GET /me` returns `permissions` so the web app and Android app hide buttons the user may not use.
+- Permission changes are written to the activity log and the person is notified.
+
 ## Version 1.6 (versionCode 6) — stage 1
 
 ### New

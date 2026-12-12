@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace LFA\Controllers;
 
-use LFA\{Audit, Auth, Db, HttpError, Request, V};
+use LFA\{Audit, Auth, Db, HttpError, Perms, Request, V};
 
 /** Home-tuition notice board + fee/payment status. */
 final class NoticeController
@@ -99,6 +99,7 @@ final class NoticeController
         if (!preg_match('/^\d{4}-\d{2}$/', $d['period'])) throw HttpError::validation(['period' => 'Use YYYY-MM.']);
         // v1.6: teachers see their students' fees read-only; only the admin (or a co-admin) changes financial records.
         if (empty($r->user['is_admin'])) throw HttpError::forbidden('Only the academy admin can change fees. You can view them.');
+        Perms::require($r->user, 'fees.manage'); // v1.6: per co-admin
         Auth::assertBatchAccess($r->user, $d['batch_id']);
         Auth::assertStudentVisible($r->user, $d['student_id']);
         Db::exec(

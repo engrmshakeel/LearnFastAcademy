@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace LFA\Controllers;
 
-use LFA\{Audit, Auth, Db, HttpError, Lookups, Notify, Payments, RateLimiter, Request, Settings, V};
+use LFA\{Audit, Auth, Db, HttpError, Lookups, Notify, Payments, Perms, RateLimiter, Request, Settings, V};
 
 /**
  * v1.4 paid courses.
@@ -201,6 +201,7 @@ final class CourseController
     public static function approve(Request $r): array
     {
         $e = self::enrollment($r->int('id'));
+        self::assertDecide($r, $e);
         if (!in_array($e['status'], ['pending', 'rejected', 'expired', 'cancelled'], true)) {
             throw new HttpError(409, 'already_active', 'This enrolment is already active.');
         }
@@ -221,6 +222,7 @@ final class CourseController
     public static function reject(Request $r): array
     {
         $e = self::enrollment($r->int('id'));
+        self::assertDecide($r, $e);
         if ($e['status'] !== 'pending') throw new HttpError(409, 'not_pending', 'Only waiting requests can be rejected. Use Remove access for active students.');
         $d = V::check($r->body(), ['admin_note' => 'max:500']);
         Db::update('course_enrollments', (int) $e['id'], ['status' => 'rejected', 'decided_at' => date('Y-m-d H:i:s'),
@@ -236,6 +238,7 @@ final class CourseController
     public static function revoke(Request $r): array
     {
         $e = self::enrollment($r->int('id'));
+        self::assertDecide($r, $e);
         Db::tx(static function () use ($e, $r) {
             Db::exec("UPDATE course_enrollments SET status = 'cancelled', decided_at = NOW(), decided_by = ?
                       WHERE batch_id = ? AND student_id = ? AND status IN ('active', 'pending')", [$r->user['id'], $e['batch_id'], $e['student_id']]);
@@ -303,6 +306,12 @@ final class CourseController
                           ON DUPLICATE KEY UPDATE access_until = VALUES(access_until)', [$e['batch_id'], $e['student_id'], $until]);
             }
         });
+    }
+
+    /** v1.6: class requests need "assign.students", paid-course requests "enrollments.approve". */
+    private static function assertDecide(Request $r, array $e): void
+    {
+        Perms::require($r->user, (int) $e['is_course'] ? 'enrollments.approve' : 'assign.students');
     }
 
     private static function assertEnabled(Request $r): void

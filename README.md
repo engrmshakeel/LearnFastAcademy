@@ -111,6 +111,11 @@ sign-up profile fields, the admin-managed `lookups` lists (class levels, subject
 `app_settings.value` to TEXT. The JazzCash / Bank Al Habib accounts default to the academy's details and can be changed in
 Admin → Access rules → Payment accounts. Teachers now see fees read-only; deleting a class needs the admin and the class name.
 
+### Upgrading to 1.6 stage 2 (permissions)
+Upload the changed `backend/src` files, `backend/cron/migrate_v16_2.php` and the web assets (now `?v=17`), then run once:
+`php _app/cron/migrate_v16_2.php`. It only creates `user_permissions`; everyone keeps today's access until the main admin switches
+something off on a teacher's page (Admin → user → Permissions).
+
 `backend/public_html` also holds the website:
 
 | Path | What it is |

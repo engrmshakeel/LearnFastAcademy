@@ -1,5 +1,5 @@
 // Learn Fast Academy web app: shell, router (real URLs under /app/…), session and batch state.
-import { html, raw, mount, $, $$, get, session, signOut, setSignedOutHandler, toast, logo, APP, applyTheme } from './core.js?v=16';
+import { html, raw, mount, $, $$, get, session, signOut, setSignedOutHandler, toast, logo, APP, applyTheme } from './core.js?v=17';
 
 // ------------------------------------------------------------------ routes
 // [pattern, module, export]. :name matches one path segment.
@@ -72,6 +72,10 @@ function match(path) {
 export const state = { user: session.user(), batches: [], batchId: Number(localStorage.getItem('lfa.batch')) || null, unread: 0 };
 export const isTeacher = () => state.user && state.user.role !== 'student';
 export const isAdmin = () => !!(state.user && (state.user.is_admin || state.user.role === 'admin'));
+/** v1.6 per-user permission (the server checks it too). Older sessions without the list count as allowed. */
+export const can = (perm) => !state.user?.permissions || state.user.permissions[perm] !== false;
+/** v1.6 creating a class: co-admins need academics.manage, other teachers teacher.create_classes. */
+export const canCreateClass = () => can(state.user?.is_admin && !state.user?.is_main_admin ? 'academics.manage' : 'teacher.create_classes');
 export const batch = () => state.batches.find((b) => b.id === state.batchId) || state.batches.find((b) => !b.is_archived) || state.batches[0] || null;
 export function selectBatch(id) { state.batchId = Number(id); localStorage.setItem('lfa.batch', String(id)); route(); }
 
@@ -193,7 +197,7 @@ export async function route() {
   if (!m) { header({ title: 'Page not found' }); mount(el, empty('🧭', 'Page not found', 'This link does not exist.', html`<a class="btn" href="${APP}/home" data-link>Go home</a>`)); return; }
   mount(el, loading());
   try {
-    const mod = await import(`./pages/${m.mod}.js?v=16`);
+    const mod = await import(`./pages/${m.mod}.js?v=17`);
     if (id !== current) return;
     el.className = 'content enter';
     await mod[m.fn]({ el, params: m.params, query: Object.fromEntries(new URLSearchParams(location.search)), isCurrent: () => id === current });

@@ -40,6 +40,8 @@ interface LfaApi {
     @GET("admin/summary") suspend fun adminSummary(): AdminSummary
     @GET("admin/users") suspend fun adminUsers(@Query("role") role: String? = null, @Query("status") status: String? = null, @Query("q") q: String? = null): List<User>
     @GET("admin/users/{id}") suspend fun adminUser(@Path("id") id: Long): User
+    @GET("admin/users/{id}/permissions") suspend fun userPermissions(@Path("id") id: Long): UserPermissions      // v1.6
+    @PUT("admin/users/{id}/permissions") suspend fun saveUserPermissions(@Path("id") id: Long, @Body body: JsonObject): UserPermissions
     @PATCH("admin/users/{id}") suspend fun adminUpdateUser(@Path("id") id: Long, @Body body: JsonObject): User
     @POST("admin/users/{id}/reset-password") suspend fun adminResetPassword(@Path("id") id: Long): JsonObject
     @GET("admin/settings") suspend fun adminSettings(): AccessSettings

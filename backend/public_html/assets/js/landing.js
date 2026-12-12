@@ -1,5 +1,5 @@
 // Landing page: sign in / sign up in one hero card. Signing in opens the web app at /app/home.
-import { html, mount, $, $$, api, session, signIn, logo, showFormError, clearFormErrors, applyTheme } from './core.js?v=16';
+import { html, mount, $, $$, api, session, signIn, logo, showFormError, clearFormErrors, applyTheme } from './core.js?v=17';
 
 mount($('#navlogo'), logo(true));
 mount($('#herologo'), logo());
