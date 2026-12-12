@@ -1,11 +1,12 @@
-import { html, mount, $, get, post, put, patch, del, modal, toast, confirmBox, ago, fmtDate, session, showFormError, clearFormErrors } from '../core.js?v=20';
-import { header, isAdmin, isMainAdmin, empty, route, roleLabel, nav, loadSession, state, can } from '../app.js?v=20';
-import { urlTabs, onClick } from './_ui.js?v=20';
-import { enrolmentsTab } from './courses.js?v=20';
-import { loadAcademy } from './payment.js?v=20';
-import { requestsTab } from './requests.js?v=20';
-import { paymentsTab } from './fees.js?v=20';
-import { integrationsTab } from './integrations.js?v=20';
+import { html, mount, $, get, post, put, patch, del, modal, toast, confirmBox, ago, fmtDate, session, showFormError, clearFormErrors } from '../core.js?v=21';
+import { header, isAdmin, isMainAdmin, empty, route, roleLabel, nav, loadSession, state, can } from '../app.js?v=21';
+import { urlTabs, onClick } from './_ui.js?v=21';
+import { enrolmentsTab } from './courses.js?v=21';
+import { loadAcademy } from './payment.js?v=21';
+import { requestsTab } from './requests.js?v=21';
+import { paymentsTab } from './fees.js?v=21';
+import { integrationsTab } from './integrations.js?v=21';
+import { teachersTab } from './teachers.js?v=21';
 
 const RULES = [
   ['student_signup_enabled', 'Student sign-up', 'New students can create an account on the website and app.'],
@@ -18,9 +19,10 @@ const RULES = [
   ['live_classes_enabled', 'Live online classes', 'Students can see and join live video classes. Teachers can still schedule them.'],
   ['courses_enabled', 'Paid courses', 'Students can see the course catalog and send enrolment requests. Enrolled students keep their lessons.'],
   ['lead_forms_enabled', 'Find a tutor / Become a tutor forms', 'The public ad pages accept new requests (TikTok and other ads).'],
+  ['notifications_required', 'Phone notifications are required', 'On: the Android app asks everyone to allow notifications and cannot be used until they do. Off: each user chooses.'],
 ];
 // New students always get into their panel; each class or course they want is approved under "Requests".
-const GROUPS = [['Sign-up & approval', 0, 3], ['Students', 3, 4], ['Discussion, classes & courses', 4, 9], ['Website & ads', 9, 10]];
+const GROUPS = [['Sign-up & approval', 0, 3], ['Students', 3, 4], ['Discussion, classes & courses', 4, 9], ['Website & ads', 9, 10], ['Android app', 10, 11]];
 
 const statusBadge = (u) => !u.is_active ? html`<span class="badge bad">Inactive</span>`
   : u.approval_status === 'pending' ? html`<span class="badge warn">Pending</span>`
@@ -78,14 +80,14 @@ export async function approvals({ el }) {
 export async function admin({ el, query }) {
   if (!isAdmin()) { header({ title: 'Admin panel' }); mount(el, empty('🔒', 'Admins only', 'This page is for the academy admin.')); return; }
   // v1.6: a co-admin sees only the tabs their permissions allow
-  const allowed = { access: can('settings.manage'), lists: can('settings.manage'), leads: can('leads.manage'), audit: can('audit.view'), payments: can('fees.manage'), keys: isMainAdmin() };
-  const tab = ['approvals', 'users', 'access', 'leads', 'enrolments', 'payments', 'teachers', 'lists', 'audit', 'keys'].includes(query.tab) && allowed[query.tab] !== false ? query.tab : 'approvals';
+  const allowed = { access: can('settings.manage'), lists: can('settings.manage'), leads: can('leads.manage'), audit: can('audit.view'), payments: can('fees.manage'), keys: isMainAdmin(), teachers_list: can('users.manage') || isMainAdmin() };
+  const tab = ['approvals', 'users', 'access', 'leads', 'enrolments', 'payments', 'teachers', 'lists', 'audit', 'keys', 'teachers_list'].includes(query.tab) && allowed[query.tab] !== false ? query.tab : 'approvals';
   header({ title: 'Admin panel', sub: isMainAdmin() ? 'Approvals, accounts, access rules and ad leads' : 'Co-admin · approvals, accounts, access rules and ad leads' });
   const s = await get('/admin/summary');
   const stat = (ic, v, l, g) => html`<div class="stat ${g}"><div class="ic">${ic}</div><div class="v">${v}</div><div class="l">${l}</div></div>`;
   mount(el, html`<div class="stats" style="margin-bottom:16px">${stat('🎓', s.students, 'Students', 'ocean')}${stat('🧑‍🏫', s.teachers, 'Teachers', 'grape')}
       ${stat('⏳', s.pending, 'Waiting', 'sunset')}${stat('👥', s.batches, 'Batches', 'mint')}${stat('💬', s.messages_today, 'Messages today', 'royal')}${stat('📈', s.leads_new ?? 0, 'New ad leads', 'rose')}${stat('🎥', s.live_now ?? 0, 'Live now', 'ocean')}${stat('✋', s.enrollments_pending ?? 0, 'Join requests', 'grape')}${stat('🧑‍🏫', s.teacher_requests_pending ?? 0, 'Teacher requests', 'sunset')}${can('fees.manage') ? stat('💳', s.payments_pending ?? 0, 'Fee payments', 'mint') : ''}</div>
-    ${urlTabs([['approvals', `Approvals${s.pending ? ' (' + s.pending + ')' : ''}`], ['users', 'All users'], ['access', 'Access rules'], ['leads', `Ad leads${s.leads_new ? ' (' + s.leads_new + ')' : ''}`], ['enrolments', `Requests${s.enrollments_pending ? ' (' + s.enrollments_pending + ')' : ''}`], ['payments', `Fee payments${s.payments_pending ? ' (' + s.payments_pending + ')' : ''}`], ['teachers', `Teacher requests${s.teacher_requests_pending ? ' (' + s.teacher_requests_pending + ')' : ''}`], ['lists', 'Lists'], ['audit', 'Activity log'], ['keys', '🔐 Integrations']].filter(([k]) => allowed[k] !== false), tab)}<div id="tab"></div>`);
+    ${urlTabs([['approvals', `Approvals${s.pending ? ' (' + s.pending + ')' : ''}`], ['users', 'All users'], ['teachers_list', '🧑‍🏫 Teachers'], ['access', 'Access rules'], ['leads', `Ad leads${s.leads_new ? ' (' + s.leads_new + ')' : ''}`], ['enrolments', `Requests${s.enrollments_pending ? ' (' + s.enrollments_pending + ')' : ''}`], ['payments', `Fee payments${s.payments_pending ? ' (' + s.payments_pending + ')' : ''}`], ['teachers', `Teacher requests${s.teacher_requests_pending ? ' (' + s.teacher_requests_pending + ')' : ''}`], ['lists', 'Lists'], ['audit', 'Activity log'], ['keys', '🔐 Integrations']].filter(([k]) => allowed[k] !== false), tab)}<div id="tab"></div>`);
   const box = $('#tab', el);
   if (tab === 'approvals') return approvalList(box);
   if (tab === 'access') return accessRules(box, s.settings);
@@ -96,6 +98,7 @@ export async function admin({ el, query }) {
   if (tab === 'payments') return paymentsTab(box, query);
   if (tab === 'audit') return auditTab(box, query);
   if (tab === 'keys') return integrationsTab(box);
+  if (tab === 'teachers_list') return teachersTab(box, query);
   return users(box, query);
 }
 

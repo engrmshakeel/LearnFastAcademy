@@ -26,8 +26,8 @@ class LfaApplication : Application(), Configuration.Provider {
         Notifications.createChannels(this)
         WorkManager.getInstance(this).enqueueUniquePeriodicWork(
             SyncWorker.NAME,
-            ExistingPeriodicWorkPolicy.KEEP,
-            PeriodicWorkRequestBuilder<SyncWorker>(1, TimeUnit.HOURS)
+            ExistingPeriodicWorkPolicy.UPDATE, // v1.9: every 30 minutes (was hourly)
+            PeriodicWorkRequestBuilder<SyncWorker>(30, TimeUnit.MINUTES)
                 .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
                 .build(),
         )

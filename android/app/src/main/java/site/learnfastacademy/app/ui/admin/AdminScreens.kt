@@ -102,6 +102,7 @@ class AdminViewModel @Inject constructor(private val repo: AdminRepository) : Ac
         "live_classes_enabled" -> s.copy(liveClassesEnabled = on)
         "lead_forms_enabled" -> s.copy(leadFormsEnabled = on)
         "courses_enabled" -> s.copy(coursesEnabled = on)
+        "notifications_required" -> s.copy(notificationsRequired = on)
         else -> s
     }
 }
@@ -157,16 +158,18 @@ fun AdminTab(app: AppViewModel, nav: NavHostController, vm: AdminViewModel = hil
                 }
             }
         }) {
-            LfaTabs(listOf(TabSpec("Approvals", Icons.Default.HowToReg), TabSpec("Users", Icons.Default.Groups), TabSpec("Access", Icons.Default.ToggleOn))) { p ->
+            LfaTabs(listOf(TabSpec("Approvals", Icons.Default.HowToReg), TabSpec("Users", Icons.Default.Groups), TabSpec("Teachers", Icons.Default.CoPresent), TabSpec("Access", Icons.Default.ToggleOn))) { p ->
                 when (p) {
                     0 -> ApprovalsList(approvals, onChanged = { vm.summary.refresh(); vm.users.refresh() }) { nav.navigate(AdminUserRoute(it.id)) }
                     1 -> UsersPage(vm) { nav.navigate(AdminUserRoute(it.id)) }
+                    2 -> TeachersTabPage { nav.navigate(site.learnfastacademy.app.ui.navigation.TeachersRoute) }
                     else -> {
                         val session by app.session.collectAsStateWithLifecycle()
                         val me = (session as? site.learnfastacademy.app.ui.SessionState.SignedIn)?.user
                         AccessRulesPage(vm, onLeads = { nav.navigate(LeadsRoute) },
                             onContact = if (me?.can("settings.manage") != false) ({ nav.navigate(site.learnfastacademy.app.ui.navigation.AcademyContactRoute) }) else null,
-                            onKeys = if (me?.mainAdmin == true) ({ nav.navigate(site.learnfastacademy.app.ui.navigation.IntegrationsRoute) }) else null)
+                            onKeys = if (me?.mainAdmin == true) ({ nav.navigate(site.learnfastacademy.app.ui.navigation.IntegrationsRoute) }) else null,
+                            onTeachers = { nav.navigate(site.learnfastacademy.app.ui.navigation.TeachersRoute) })
                     }
                 }
             }
@@ -311,13 +314,16 @@ private val RULES = listOf(
         Rule("live_classes_enabled", "Live online classes", "Students can join live video classes their teacher starts", Icons.Default.Videocam, LfaGradients.Rose) { it.liveClassesEnabled },
         Rule("courses_enabled", "Paid courses", "Students see the course catalog and can send enrolment requests", Icons.Default.School, LfaGradients.Royal) { it.coursesEnabled },
     ),
+    "Phone notifications" to listOf( // v1.9
+        Rule("notifications_required", "Notifications are required", "On: everyone must allow notifications before using the app. Off: each user chooses", Icons.Default.NotificationsActive, LfaGradients.Mint) { it.notificationsRequired },
+    ),
     "Website" to listOf(
         Rule("lead_forms_enabled", "Find / become a tutor forms", "The ad pages on the website accept new requests", Icons.Default.Campaign, LfaGradients.Sunset) { it.leadFormsEnabled },
     ),
 )
 
 @Composable
-private fun AccessRulesPage(vm: AdminViewModel, onLeads: () -> Unit, onContact: (() -> Unit)? = null, onKeys: (() -> Unit)? = null) {
+private fun AccessRulesPage(vm: AdminViewModel, onLeads: () -> Unit, onContact: (() -> Unit)? = null, onKeys: (() -> Unit)? = null, onTeachers: (() -> Unit)? = null) {
     val s by vm.settings.collectAsStateWithLifecycle()
     val settings = s
     if (settings == null) { LoadingSkeleton(4); return }
@@ -341,11 +347,22 @@ private fun AccessRulesPage(vm: AdminViewModel, onLeads: () -> Unit, onContact: 
         ActionRow(Icons.Default.Campaign, "Ad leads", "Find a tutor / become a tutor requests from the website", LfaGradients.Sunset) { onLeads() }
         // v1.8
         onContact?.let { ActionRow(Icons.Default.Phone, "Academy WhatsApp & payment accounts", "Change the WhatsApp number, JazzCash and bank details", LfaGradients.Mint) { it() } }
+        onTeachers?.let { ActionRow(Icons.Default.CoPresent, "Teachers", "Add, open or delete teacher accounts", LfaGradients.Grape) { it() } } // v1.9
         onKeys?.let { ActionRow(Icons.Default.Key, "Integrations & API keys", "Live classes (JaaS), WhatsApp Business, Zoom, Google, email", LfaGradients.Royal) { it() } }
         Text("Changes apply immediately for everyone. The admin account always keeps full access. " +
             "The TikTok Pixel ID and extra payment instructions are set on the website admin panel (Admin → Access rules).",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(16.dp))
+    }
+}
+
+/** v1.9: short entry to Teacher management from the admin panel. */
+@Composable
+private fun TeachersTabPage(onOpen: () -> Unit) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).readableWidth()) {
+        ActionRow(Icons.Default.CoPresent, "Manage teachers", "See every teacher and what they teach, add a teacher or delete one", LfaGradients.Grape) { onOpen() }
+        Text("Deleting a teacher keeps their classes, lessons, tests and files: they move to the admin. To pause a teacher, open the account and deactivate it.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp))
     }
 }
 

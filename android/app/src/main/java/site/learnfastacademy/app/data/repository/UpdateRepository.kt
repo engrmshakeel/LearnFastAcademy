@@ -20,6 +20,9 @@ import java.io.File
 import java.security.MessageDigest
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.serialization.json.Json
 
 /**
  * v1.7 in-app updates. The server says which version is the latest and where its signed APK is (GET /app/version).
@@ -35,10 +38,41 @@ class UpdateRepository @Inject constructor(
     // A plain client for the file download (no sign-in header needed for the public APK).
     private val http: OkHttpClient = client.newBuilder().apply { interceptors().clear(); authenticator(okhttp3.Authenticator.NONE) }.build()
 
+    // ---- v1.9: one shared picture of "is there an update?" for the red notice, the More tab badge and the workers
+    private val prefs = ctx.getSharedPreferences("lfa_updates", Context.MODE_PRIVATE)
+    private val _available = MutableStateFlow(savedInfo())
+    /** The newer version the server offers (null = up to date). Drives the red "Update available" notice. */
+    val available = _available.asStateFlow()
+    private val _readyApk = MutableStateFlow(readyFile())
+    /** An update APK already downloaded and checked in the background, waiting to be installed. */
+    val readyApk = _readyApk.asStateFlow()
+
     /** The latest version, or null when this app is already up to date. */
     suspend fun check(): Outcome<AppVersionInfo?> = when (val r = safeCall { api.version() }) {
-        is Outcome.Success -> Outcome.Success(r.value.takeIf { it.latestVersionCode > AppInfo.VERSION_CODE && !it.downloadUrl.isNullOrBlank() })
+        is Outcome.Success -> Outcome.Success(r.value.takeIf { it.latestVersionCode > AppInfo.VERSION_CODE && !it.downloadUrl.isNullOrBlank() }
+            .also { remember(it) })
         is Outcome.Failure -> r
+    }
+
+    private fun remember(info: AppVersionInfo?) {
+        _available.value = info
+        prefs.edit().putString("info", info?.let { Json.encodeToString(AppVersionInfo.serializer(), it) }).apply()
+        if (info == null || _readyApk.value?.name?.contains(info.latestVersionName) == false) { prefs.edit().remove("ready").apply(); _readyApk.value = readyFile() }
+    }
+
+    private fun savedInfo(): AppVersionInfo? = prefs.getString("info", null)
+        ?.let { runCatching { Json { ignoreUnknownKeys = true }.decodeFromString(AppVersionInfo.serializer(), it) }.getOrNull() }
+        ?.takeIf { it.latestVersionCode > AppInfo.VERSION_CODE }
+
+    private fun readyFile(): File? = prefs.getString("ready", null)?.let(::File)?.takeIf { it.exists() }
+
+    fun markReady(apk: File) { prefs.edit().putString("ready", apk.absolutePath).apply(); _readyApk.value = apk }
+
+    /** True the first time it is asked for a version: the user is told about each new version once. */
+    fun firstNoticeFor(code: Int): Boolean {
+        if (prefs.getInt("notified_code", 0) >= code) return false
+        prefs.edit().putInt("notified_code", code).apply()
+        return true
     }
 
     /** Downloads the APK (reporting 0..1) and checks its SHA-256. Returns the file, ready to install. */
@@ -83,9 +117,11 @@ class UpdateRepository @Inject constructor(
     }
 
     /** Hands the verified APK to Android's package installer. */
-    fun install(apk: File) {
+    fun install(apk: File) { ctx.startActivity(installIntent(apk)) }
+
+    fun installIntent(apk: File): Intent {
         val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.files", apk)
-        ctx.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive")
-            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK))
+        return Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive")
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
     }
 }

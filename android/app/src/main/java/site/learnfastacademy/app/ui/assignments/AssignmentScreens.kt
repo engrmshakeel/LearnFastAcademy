@@ -54,8 +54,10 @@ const val CAPTURED_PAGES_KEY = "captured_pages"
 @Composable
 fun TasksTab(app: AppViewModel, user: User, nav: NavHostController) {
     val batch by app.selectedBatch.collectAsStateWithLifecycle()
-    Column {
+    // v1.9: the header slides away while the list scrolls, so the list gets the whole screen
+    CollapsingHeaderLayout(header = {
         TabHeader("Tasks", app, subtitle = if (user.isTeacher) "Homework and tests for your class" else "Your homework and tests")
+    }) {
         LfaTabs(listOf(TabSpec("Homework", Icons.AutoMirrored.Filled.Assignment), TabSpec("Tests & MCQs", Icons.Default.Quiz))) { page ->
             if (page == 0) AssignmentsList(batch?.id, user, nav) else TestsList(batch?.id, user, nav)
         }

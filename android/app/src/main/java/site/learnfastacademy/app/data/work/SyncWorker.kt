@@ -24,7 +24,7 @@ import kotlinx.serialization.json.put
 
 private val Context.syncState by preferencesDataStore("lfa_sync")
 
-/** Pushes offline video resume positions and notifies about new tuition notices (hourly, and on "Sync now"). */
+/** Pushes offline video resume positions, shows new inbox notifications on the phone and checks for app updates (every 30 min, and on "Sync now"). */
 @HiltWorker
 class SyncWorker @AssistedInject constructor(
     @Assisted ctx: Context,
@@ -32,24 +32,38 @@ class SyncWorker @AssistedInject constructor(
     private val api: LfaApi,
     private val resume: VideoResumeDao,
     private val tokens: TokenStore,
+    private val updates: site.learnfastacademy.app.data.repository.UpdateRepository,
 ) : CoroutineWorker(ctx, params) {
 
     override suspend fun doWork(): Result {
+        checkForUpdate()
         val user = tokens.currentUser() ?: return Result.success()
-        // Per account: a student signing in on a shared phone is not flooded with someone else's notices.
-        val kSince = stringPreferencesKey("notices_since_${user.id}")
+        // Per account: a student signing in on a shared phone is not flooded with someone else's notifications.
+        val kSeen = stringPreferencesKey("inbox_seen_${user.id}")
         return runCatching {
             pushVideoProgress(api, resume)
-            val since = applicationContext.syncState.data.first()[kSince]
-            val notices = api.notices(since)
-            if (since != null) {
-                notices.take(3).forEach { Notifications.notice(applicationContext, it.id.toInt(), it.title, it.body) }
+            // v1.9: every inbox notification (notices, homework, tests, new courses, News, live classes, approvals,
+            // payments …) is shown on the phone once. The first run only remembers where the inbox is.
+            val seen = applicationContext.syncState.data.first()[kSeen]?.toLongOrNull()
+            val items = api.notifications(30).items
+            if (seen != null) {
+                items.filter { it.id > seen && !it.read }.sortedBy { it.id }.takeLast(5).forEach {
+                    Notifications.notice(applicationContext, 60_000 + (it.id % 9_000).toInt(), it.title, it.body, it.link)
+                }
             }
-            val newest = notices.maxByOrNull { it.createdAt }?.createdAt ?: since ?: "1970-01-01 00:00:00"
-            // Only record progress if the same user is still signed in.
-            if (tokens.currentUserId() == user.id) applicationContext.syncState.edit { it[kSince] = newest }
+            val newest = items.maxOfOrNull { it.id } ?: seen ?: 0L
+            if (tokens.currentUserId() == user.id) applicationContext.syncState.edit { it[kSeen] = newest.toString() }
             Result.success()
         }.getOrElse { Result.retry() }
+    }
+
+    /** v1.9: a new app version is announced on the phone once; after that the app shows a red "Update" notice. */
+    private suspend fun checkForUpdate() {
+        val info = (updates.check() as? site.learnfastacademy.app.core.network.Outcome.Success)?.value ?: return
+        if (updates.firstNoticeFor(info.latestVersionCode)) {
+            Notifications.update(applicationContext, Notifications.ID_UPDATE_AVAILABLE, "Update available: ${info.latestVersionName}",
+                info.releaseNotes.take(2).joinToString(" ").ifBlank { "Open the app to update." }, Notifications.openApp(applicationContext, Notifications.ID_UPDATE_AVAILABLE))
+        }
     }
 
     companion object {

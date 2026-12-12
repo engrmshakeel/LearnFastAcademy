@@ -36,6 +36,15 @@ data class Release(val version: String, val code: Int, val title: String, val ch
 /** In-app change log, newest first. Keep in step with CHANGELOG.md in the repository. */
 object Changelog {
     val releases = listOf(
+        Release("1.9", 9, "News, notifications, teacher management and smoother updates", listOf(
+            ChangeKind.NEW to "News: the academy's latest posts with pictures and videos (More → News, and the newest post on Home). Admins write, publish, pin and delete posts.",
+            ChangeKind.NEW to "Phone notifications for new notices, homework, tests, courses, News and live classes — tap one to open it. The admin can make notifications required.",
+            ChangeKind.NEW to "Admin → Teachers: add a teacher with a temporary password, see what each teacher teaches, or delete a teacher (their classes and lessons are kept).",
+            ChangeKind.NEW to "Admins can archive or delete a class from its page (delete asks for the class name).",
+            ChangeKind.NEW to "Tests → From CSV: make a test straight from a CSV file on your phone and check every question before saving.",
+            ChangeKind.IMPROVED to "Updates: you are told once about a new version; then a red notice and a red dot on More stay until you update. Updates can download in the background and notify you when ready to install.",
+            ChangeKind.IMPROVED to "Every main section's header slides away while you scroll, so lists use the whole screen.",
+        )),
         Release("1.8", 8, "WhatsApp to parents, live class fix and Integrations", listOf(
             ChangeKind.NEW to "Send invoices, receipts and progress reports to parents on WhatsApp with one tap (free). WhatsApp opens with the parent's number and the message ready; the parent gets a link to a printable copy.",
             ChangeKind.FIXED to "Live classes no longer stay on a blank screen: the class room now opens directly, with a loading screen and an \"Open in browser\" button on slow connections.",

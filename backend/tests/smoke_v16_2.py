@@ -42,7 +42,7 @@ call("PATCH", f"/admin/users/{cid}", A, json={"extended_access": True})
 C = tok(call("POST", "/auth/login", json={"identifier": "0321" + stamp, "password": "secret123"}))
 
 p = call("GET", f"/admin/users/{cid}/permissions", A)
-check(p.get("editable") and p.get("is_co_admin") and len(p["permissions"]) == 14 and all(x["allowed"] for x in p["permissions"]), "co-admin: 14 permissions, all on by default")
+check(p.get("editable") and p.get("is_co_admin") and len(p["permissions"]) == 15 and all(x["allowed"] for x in p["permissions"]), "co-admin: 15 permissions (v1.9 adds news.manage), all on by default")
 pt = call("GET", f"/admin/users/{tid}/permissions", A)
 check(len(pt.get("permissions", [])) == 3 and all(x["group"] == "teacher" for x in pt["permissions"]), "teacher: only the 3 teacher permissions")
 call("GET", f"/admin/users/{tid}/permissions", C, expect=403)        # co-admin cannot see others' permissions

@@ -142,6 +142,9 @@ internal fun teacherArray(t: Map<Long, Long?>) = buildJsonArray {
 class ClassRepository @Inject constructor(private val api: LfaApi) {
     suspend fun list(): Outcome<List<ClassInfo>> = safeCall { api.classes() }
     suspend fun get(id: Long): Outcome<ClassInfo> = safeCall { api.classInfo(id) }
+    // v1.9: the admin archives (hides, keeps everything) or deletes a class for good (typing its name)
+    suspend fun setArchived(id: Long, on: Boolean) = safeCall { api.updateBatch(id, kotlinx.serialization.json.buildJsonObject { put("is_archived", kotlinx.serialization.json.JsonPrimitive(on)) }) }
+    suspend fun delete(id: Long, confirmName: String) = safeCall { api.deleteBatchConfirmed(id, confirmName) }
     /** v1.5: a class with a fee needs the payment screenshot; a free class only a note. */
     suspend fun join(id: Long, p: PaymentInput): Outcome<ClassInfo> = safeCall { api.joinClass(id, p.json()) }
     suspend fun cancel(id: Long): Outcome<ClassInfo> = safeCall { api.cancelJoin(id) }

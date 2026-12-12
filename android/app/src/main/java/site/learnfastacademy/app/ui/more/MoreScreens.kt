@@ -66,6 +66,7 @@ fun MoreTab(app: AppViewModel, user: User, nav: NavHostController, updates: Upda
         Column(Modifier.readableWidth()) {
             SectionHeader("Academy")
             SectionCard(index = 1) {
+                MoreItem(Icons.Default.Newspaper, "News", "Latest posts, pictures and videos from the academy", LfaGradients.Grape) { nav.navigate(site.learnfastacademy.app.ui.navigation.NewsRoute) } // v1.9
                 MoreItem(Icons.Default.Notifications, "Notifications", "Approvals, live classes and updates", LfaGradients.Royal) { nav.navigate(site.learnfastacademy.app.ui.navigation.NotificationsRoute) }
                 MoreItem(Icons.Default.Campaign, "Tuition notices", "Timings, holidays, homework, fee reminders", LfaGradients.Sunset) { nav.navigate(NoticesRoute) }
                 if (user.isTeacher || user.settings?.discussionEnabled != false) {
@@ -117,7 +118,9 @@ fun MoreTab(app: AppViewModel, user: User, nav: NavHostController, updates: Upda
                     LfaGradients.Mint,
                 ) { app.syncNow() }
                 MoreItem(Icons.Default.Settings, "Settings", "Theme, downloads, privacy, password", LfaGradients.Ocean) { nav.navigate(SettingsRoute) }
-                MoreItem(Icons.Default.SystemUpdate, "Check for updates", "You have version ${AppInfo.VERSION_NAME}", LfaGradients.Royal) { updates.check() }
+                val newer by updates.available.collectAsStateWithLifecycle()
+                MoreItem(Icons.Default.SystemUpdate, "Check for updates",
+                    newer?.let { "🔴 New version ${it.latestVersionName} is available — tap to update" } ?: "You have version ${AppInfo.VERSION_NAME}", LfaGradients.Royal) { updates.open() }
                 MoreItem(Icons.Default.NewReleases, "What's new", "Change log from version 1.0", LfaGradients.Sunset) { nav.navigate(ChangelogRoute) }
                 MoreItem(Icons.Default.Info, "About & credits", "${AppInfo.NAME} (Version ${AppInfo.VERSION_NAME})", LfaGradients.Grape) { nav.navigate(CreditsRoute) }
                 MoreItem(Icons.AutoMirrored.Filled.Logout, "Log out", null, LfaGradients.Rose) { confirmLogout = true }

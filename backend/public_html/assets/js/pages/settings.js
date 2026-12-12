@@ -1,6 +1,6 @@
-import { html, mount, $, post, patch, toast, session, signOut, applyTheme, showFormError, clearFormErrors, logo, VERSION } from '../core.js?v=20';
-import { header, state, isTeacher, roleLabel } from '../app.js?v=20';
-import { input } from './_ui.js?v=20';
+import { html, mount, $, post, patch, toast, session, signOut, applyTheme, showFormError, clearFormErrors, logo, VERSION } from '../core.js?v=21';
+import { header, state, isTeacher, roleLabel } from '../app.js?v=21';
+import { input } from './_ui.js?v=21';
 
 const CREDITS = { by: 'Muhammad Shakeel', phone: '0300-4097608', phoneDial: '+923004097608', whatsapp: '0300-4097608', whatsappIntl: '923004097608', email: 'engrshakeel78@gmail.com' };
 
@@ -78,6 +78,12 @@ export async function settings({ el }) {
 }
 
 const LOG = [
+  ['Version 1.9', 'versionCode 9 · app and website', [
+    'News: the academy posts the latest news with pictures and videos (uploaded or YouTube). Everyone can read it, and the latest post is shown on the home page.',
+    'Phone notifications for new notices, homework, tests, courses and News. The admin can make notifications required in the Android app.',
+    'Admin → Teachers: add a teacher (approved at once with a temporary password), see what each teacher teaches, and delete a teacher — their classes, lessons and tests are kept.',
+    'The admin can archive or delete a class (typing its name to confirm) and archive or delete a course.',
+    'Android: every main section\'s header slides away while you scroll; update notices appear once plus a red badge; updates can download in the background; tests can be filled from a CSV file.']],
   ['Version 1.8', 'versionCode 8 · app and website', [
     'Send invoices, receipts and progress reports to parents on WhatsApp with one tap (free). WhatsApp opens with the parent\'s number and the message ready; the parent gets a link to a printable copy.',
     'Live classes in the Android app now open the class room directly, so they no longer stay on a blank screen. A loading screen and an "Open in browser" button help on slow connections.',

@@ -37,6 +37,18 @@ final class Notify
         self::users(array_map('intval', $ids), $kind, $title, $body, $link);
     }
 
+    /** v1.9: every active, approved user with one of the roles (News, new courses, academy-wide notices). */
+    public static function everyone(string $kind, string $title, ?string $body = null, ?string $link = null, array $roles = ['student', 'teacher']): void
+    {
+        try {
+            $in = implode(',', array_fill(0, count($roles), '?'));
+            $ids = array_column(Db::all("SELECT id FROM users WHERE is_active = 1 AND approval_status = 'approved' AND role IN ($in)", $roles), 'id');
+        } catch (\Throwable) {
+            return;
+        }
+        self::users(array_map('intval', $ids), $kind, $title, $body, $link);
+    }
+
     /** Active students of a class or course. */
     public static function batchStudents(int $batchId, string $kind, string $title, ?string $body = null, ?string $link = null): void
     {

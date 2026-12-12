@@ -44,7 +44,11 @@ private data class Tab(val label: String, val icon: ImageVector, val selectedIco
  */
 @Composable
 fun MainShell(app: AppViewModel, user: User, nav: NavHostController) {
-    site.learnfastacademy.app.ui.more.AutoUpdateCheck() // v1.7: quiet check once per app start
+    site.learnfastacademy.app.ui.more.AutoUpdateCheck() // v1.7: quiet check; v1.9: dialog once per version, then a red notice
+    val updateVm: site.learnfastacademy.app.ui.more.UpdateViewModel = androidx.hilt.navigation.compose.hiltViewModel(key = "auto-update")
+    val updateAvailable by updateVm.available.collectAsStateWithLifecycle()
+    site.learnfastacademy.app.ui.more.NotificationGate(user) // v1.9: asks for (or requires) phone notifications
+    DeepLinkEffect(app, nav) // v1.9: a tapped phone notification opens its screen
     val tabs = if (user.admin) listOf(
         Tab("Home", Icons.Outlined.Dashboard, Icons.Filled.Dashboard),
         Tab("Content", Icons.AutoMirrored.Outlined.LibraryBooks, Icons.AutoMirrored.Filled.LibraryBooks),
@@ -83,6 +87,7 @@ fun MainShell(app: AppViewModel, user: User, nav: NavHostController) {
                     }
                 }
             }
+            site.learnfastacademy.app.ui.more.UpdateNotice(updateVm)
             AnimatedContent(
                 targetState = selected,
                 transitionSpec = {
@@ -90,7 +95,8 @@ fun MainShell(app: AppViewModel, user: User, nav: NavHostController) {
                     (fadeIn(tween(260)) + slideInHorizontally(tween(260)) { dir * it / 12 }) togetherWith
                         (fadeOut(tween(160)) + slideOutHorizontally(tween(200)) { -dir * it / 16 })
                 },
-                modifier = Modifier.weight(1f),
+                // v1.9: the offline bar / red update notice already cover the status bar, so headers below must not add it again
+                modifier = Modifier.weight(1f).then(if (!online || updateAvailable != null) Modifier.consumeWindowInsets(WindowInsets.statusBars) else Modifier),
                 label = "tabs",
             ) { tab ->
                 Box(Modifier.fillMaxSize()) {
@@ -118,7 +124,7 @@ fun MainShell(app: AppViewModel, user: User, nav: NavHostController) {
         val wide = maxWidth >= 600.dp
         Scaffold(
             snackbarHost = { SnackbarHost(snack) },
-            bottomBar = { if (!wide) BottomBar(tabs, selected) { selected = it } },
+            bottomBar = { if (!wide) BottomBar(tabs, selected, badgeLast = updateAvailable != null) { selected = it } },
             contentWindowInsets = WindowInsets(0),
         ) { pad ->
             if (wide) {
@@ -140,7 +146,7 @@ fun MainShell(app: AppViewModel, user: User, nav: NavHostController) {
 }
 
 @Composable
-private fun BottomBar(tabs: List<Tab>, selected: Int, onSelect: (Int) -> Unit) {
+private fun BottomBar(tabs: List<Tab>, selected: Int, badgeLast: Boolean = false, onSelect: (Int) -> Unit) {
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainerLowest,
         shadowElevation = 12.dp,
@@ -152,7 +158,10 @@ private fun BottomBar(tabs: List<Tab>, selected: Int, onSelect: (Int) -> Unit) {
                 val scale by animateFloatAsState(if (active) 1.15f else 1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy), label = "icon")
                 NavigationBarItem(
                     selected = active, onClick = { onSelect(i) },
-                    icon = { Icon(if (active) t.selectedIcon else t.icon, t.label, Modifier.scale(scale)) },
+                    icon = {
+                        // v1.9: red dot on More while an app update is waiting
+                        BadgedBox(badge = { if (badgeLast && i == tabs.lastIndex) Badge() }) { Icon(if (active) t.selectedIcon else t.icon, t.label, Modifier.scale(scale)) }
+                    },
                     label = { Text(t.label, maxLines = 1) },
                     colors = NavigationBarItemDefaults.colors(
                         selectedIconColor = MaterialTheme.colorScheme.primary,
@@ -160,6 +169,27 @@ private fun BottomBar(tabs: List<Tab>, selected: Int, onSelect: (Int) -> Unit) {
                         indicatorColor = MaterialTheme.colorScheme.primaryContainer,
                     ),
                 )
+            }
+        }
+    }
+}
+
+/** v1.9: opens the screen a tapped phone notification points to (e.g. /app/news/12). */
+@Composable
+private fun DeepLinkEffect(app: AppViewModel, nav: NavHostController) {
+    val link by app.pendingLink.collectAsStateWithLifecycle()
+    LaunchedEffect(link) {
+        val l = link ?: return@LaunchedEffect
+        app.linkOpened()
+        val parts = l.removePrefix("/app").trim('/').split('/')
+        val id = parts.getOrNull(1)?.toLongOrNull()
+        runCatching {
+            when (parts.firstOrNull()) {
+                "news" -> if (id != null) nav.navigate(NewsPostRoute(id)) else nav.navigate(NewsRoute)
+                "notices" -> nav.navigate(NoticesRoute)
+                "courses" -> if (id != null) nav.navigate(CourseRoute(id)) else nav.navigate(CoursesRoute)
+                "live" -> if (id != null) nav.navigate(LiveClassRoute(id)) else nav.navigate(LiveClassesRoute)
+                else -> nav.navigate(NotificationsRoute)
             }
         }
     }

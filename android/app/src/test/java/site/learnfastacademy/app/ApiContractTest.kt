@@ -80,6 +80,19 @@ class ApiContractTest {
         assertTrue(texts.containsKey("academy_whatsapp") && texts.containsKey("jazzcash_number"))
     }
 
+    /** v1.9: News with pictures and a YouTube link, teacher accounts, the notifications switch. */
+    @Test fun v19() {
+        val n = decode("v19_news", list(NewsPost.serializer()))
+        val p = n.first()
+        assertTrue(p.isPinned && p.youtubeId == "dQw4w9WgXcQ" && p.media.first().kind == "image" && p.body.contains("https://"))
+        val t = decode("v19_teachers", list(TeacherAccount.serializer()))
+        assertTrue(t.any { it.qualification == "MSc" && it.isActive })
+        val c = decode("v19_teacher_created", User.serializer())
+        assertTrue(c.temporaryPassword!!.length >= 8 && c.role == Role.teacher)
+        assertTrue(decode("v19_teacher_deleted", DeleteResult.serializer()).deleted)
+        decode("v19_admin_settings", AccessSettings.serializer()).also { assertTrue(!it.notificationsRequired) }
+    }
+
     @Test fun authAndProfile() {
         val t = decode("login", AuthTokens.serializer())
         assertEquals(Role.teacher, t.user.role)

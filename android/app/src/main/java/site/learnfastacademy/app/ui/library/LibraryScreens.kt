@@ -62,10 +62,12 @@ class LibraryViewModel @Inject constructor(
 @Composable
 fun StudentLibraryTab(app: AppViewModel, nav: NavHostController) {
     val batch by app.selectedBatch.collectAsStateWithLifecycle()
-    Column {
+    // v1.9: the header slides away while the list scrolls, so the list gets the whole screen
+    CollapsingHeaderLayout(header = {
         TabHeader("Library", app, subtitle = "Books, notes and video lessons") {
             IconButton({ nav.navigate(DownloadsRoute) }) { Icon(Icons.Default.DownloadForOffline, "Offline downloads") }
         }
+    }) {
         LfaTabs(listOf(TabSpec("Books", Icons.AutoMirrored.Filled.MenuBook), TabSpec("Videos", Icons.Default.OndemandVideo))) { page ->
             if (page == 0) MaterialsList(batch?.id, nav, isTeacher = false) else VideosList(batch?.id, nav, isTeacher = false)
         }

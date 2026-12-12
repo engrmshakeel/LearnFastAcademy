@@ -47,8 +47,20 @@ import java.util.Calendar
 fun TestsList(batchId: Long?, user: User, nav: NavHostController, vm: TestListViewModel = hiltViewModel()) {
     LaunchedEffect(batchId) { vm.setBatch(batchId) }
     val s by vm.list.state.collectAsStateWithLifecycle()
+    val msg by vm.message.collectAsStateWithLifecycle()
+    val ctx = LocalContext.current
+    LaunchedEffect(msg) { msg?.let { android.widget.Toast.makeText(ctx, it, android.widget.Toast.LENGTH_LONG).show(); vm.clearMessage() } }
+    var fromCsv by remember { mutableStateOf(false) }
     Scaffold(floatingActionButton = {
-        if (user.isTeacher) ExtendedFloatingActionButton(onClick = { nav.navigate(TestEditorRoute()) }, icon = { Icon(Icons.Default.Add, null) }, text = { Text("New test") })
+        if (user.isTeacher) Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            // v1.9: make a test straight from a CSV file on the phone
+            SmallFloatingActionButton(onClick = { fromCsv = true }, containerColor = MaterialTheme.colorScheme.secondaryContainer) {
+                Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.FileUpload, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("From CSV")
+                }
+            }
+            ExtendedFloatingActionButton(onClick = { nav.navigate(TestEditorRoute()) }, icon = { Icon(Icons.Default.Add, null) }, text = { Text("New test") })
+        }
     }, contentWindowInsets = WindowInsets(0)) { pad ->
         StateContent(s, vm.list::refresh, Modifier.padding(pad), emptyIcon = Icons.Default.Quiz, emptyTitle = "No tests yet") { list ->
             LazyColumn(contentPadding = PaddingValues(bottom = 88.dp)) {
@@ -75,6 +87,10 @@ fun TestsList(batchId: Long?, user: User, nav: NavHostController, vm: TestListVi
                 }
             }
         }
+    }
+    if (fromCsv) CsvTestDialog(onDismiss = { fromCsv = false }) { title, minutes ->
+        fromCsv = false
+        vm.createForImport(title, minutes) { id -> nav.navigate(ImportQuestionsRoute(id)) }
     }
 }
 
@@ -262,6 +278,25 @@ private fun QuestionEditorDialog(initial: Question, onDismiss: () -> Unit, onSav
     }, dismissButton = { TextButton(onDismiss) { Text("Cancel") } })
 }
 
+/** v1.9: title and time for a test whose questions come from a CSV file. */
+@Composable
+private fun CsvTestDialog(onDismiss: () -> Unit, onCreate: (String, Int) -> Unit) {
+    var title by remember { mutableStateOf("") }
+    var minutes by remember { mutableStateOf("30") }
+    AlertDialog(onDismissRequest = onDismiss, icon = { Icon(Icons.Default.FileUpload, null) }, title = { Text("New test from a CSV file") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Name the test, then choose the CSV file on this phone. You can check every question before it is saved; the test stays unpublished until you publish it.",
+                    style = MaterialTheme.typography.bodySmall)
+                OutlinedTextField(title, { title = it }, label = { Text("Test title") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(minutes, { minutes = it.filter(Char::isDigit).take(3) }, label = { Text("Time (minutes)") }, singleLine = true,
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number), modifier = Modifier.fillMaxWidth())
+            }
+        },
+        confirmButton = { Button({ onCreate(title, minutes.toIntOrNull()?.coerceIn(1, 600) ?: 30) }, enabled = title.trim().length >= 2) { Text("Next: choose CSV") } },
+        dismissButton = { TextButton(onDismiss) { Text("Cancel") } })
+}
+
 // ============================================================ bulk import
 private const val CSV_TEMPLATE = "type,question,option_a,option_b,option_c,option_d,option_e,correct,marks,explanation,topic,book_title,page\n" +
     "mcq,What is the SI unit of force?,Joule,Newton,Watt,Pascal,,B,1,Force is measured in newtons (N).,units,Physics 9 (PTB),45\n" +
@@ -289,7 +324,7 @@ fun ImportQuestionsScreen(onBack: () -> Unit, vm: ImportViewModel = hiltViewMode
             item { OutlinedButton({ template.launch("lfa-question-template.csv") }) { Icon(Icons.Default.Description, null); Spacer(Modifier.width(6.dp)); Text("Download CSV template") } }
             item { Row(verticalAlignment = Alignment.CenterVertically) { Switch(replace, { replace = it }); Spacer(Modifier.width(8.dp)); Text("Replace existing questions (otherwise append)") } }
             item {
-                Button({ picker.launch(arrayOf("text/*", "application/json", "text/csv", "text/comma-separated-values", "application/octet-stream")) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+                Button({ picker.launch(arrayOf("text/*", "application/json", "text/csv", "text/comma-separated-values", "application/csv", "application/vnd.ms-excel", "application/octet-stream")) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
                     Icon(Icons.Default.FileOpen, null); Spacer(Modifier.width(6.dp)); Text("Choose file & validate")
                 }
             }

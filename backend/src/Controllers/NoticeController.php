@@ -34,6 +34,10 @@ final class NoticeController
         $d = V::check($r->body(), self::RULES);
         if (!empty($d['batch_id'])) Auth::assertBatchAccess($r->user, $d['batch_id']);
         $id = Db::insert('notices', $d + ['created_by' => $r->user['id']]);
+        // v1.9: students get it in the inbox (and on the phone)
+        $nb = mb_strlen((string) ($d['body'] ?? '')) > 140 ? rtrim(mb_substr((string) $d['body'], 0, 137)) . '…' : ($d['body'] ?? null);
+        if (!empty($d['batch_id'])) \LFA\Notify::batchStudents((int) $d['batch_id'], 'notice', '📢 ' . $d['title'], $nb, '/app/notices');
+        else \LFA\Notify::everyone('notice', '📢 ' . $d['title'], $nb, '/app/notices');
         return self::map(Db::one('SELECT n.*, b.name AS batch_name FROM notices n LEFT JOIN batches b ON b.id = n.batch_id WHERE n.id = ?', [$id]));
     }
 

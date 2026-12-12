@@ -1,7 +1,7 @@
 // v1.6 notification inbox: approvals, rejections, live classes, requests and new sign-ups (for admins).
-import { html, mount, get, post, ago, toast } from '../core.js?v=20';
-import { header, empty, state, nav, route } from '../app.js?v=20';
-import { onClick } from './_ui.js?v=20';
+import { html, mount, get, post, ago, toast } from '../core.js?v=21';
+import { header, empty, state, nav, route } from '../app.js?v=21';
+import { onClick } from './_ui.js?v=21';
 
 const ICON = { enrollment_approved: '✅', enrollment_rejected: '⚠️', course_enrolled: '🎓', enrollment_request: '✋', class_join_request: '🏫',
   live_class: '🎥', teacher_request: '🧑‍🏫', teacher_request_approved: '✅', teacher_request_rejected: '⚠️', new_student: '🎓', new_teacher: '🧑‍🏫',

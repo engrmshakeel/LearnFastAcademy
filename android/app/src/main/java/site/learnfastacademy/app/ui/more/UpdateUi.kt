@@ -1,10 +1,12 @@
 package site.learnfastacademy.app.ui.more
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -15,6 +17,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
+import android.content.Context
+import androidx.work.WorkInfo
+import androidx.work.WorkManager
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import site.learnfastacademy.app.data.work.UpdateDownloadWorker
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -37,22 +47,47 @@ sealed interface UpdateState {
 }
 
 @HiltViewModel
-class UpdateViewModel @Inject constructor(private val repo: UpdateRepository) : ViewModel() {
+class UpdateViewModel @Inject constructor(private val repo: UpdateRepository, @ApplicationContext private val ctx: Context) : ViewModel() {
     private val _state = MutableStateFlow<UpdateState>(UpdateState.Idle)
     val state = _state.asStateFlow()
+    /** v1.9: the newer version (for the red notice and badges) and a background-downloaded APK, if any. */
+    val available = repo.available
+    val readyApk = repo.readyApk
+    /** Progress 0..100 of a background download, or null when none is running. */
+    val backgroundProgress = WorkManager.getInstance(ctx).getWorkInfosForUniqueWorkFlow(UpdateDownloadWorker.NAME)
+        .map { l -> l.firstOrNull { it.state == WorkInfo.State.RUNNING || it.state == WorkInfo.State.ENQUEUED }?.progress?.getInt(UpdateDownloadWorker.KEY_PROGRESS, 0) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    /** [quiet] = automatic check at start-up: only an available update is shown, never "up to date" or errors. */
+    /**
+     * [quiet] = automatic check (start-up, coming back to the app): never "up to date" or errors, and the dialog only
+     * the first time a version is seen — after that the red notice stays instead of the dialog coming back again and again.
+     */
     fun check(quiet: Boolean = false) {
         if (_state.value is UpdateState.Checking || _state.value is UpdateState.Downloading) return
-        if (quiet && dismissedThisRun) return
+        if (quiet) {
+            viewModelScope.launch {
+                val info = (repo.check() as? Outcome.Success)?.value ?: return@launch
+                if (repo.firstNoticeFor(info.latestVersionCode) && _state.value == UpdateState.Idle) _state.value = UpdateState.Available(info)
+            }
+            return
+        }
         _state.value = UpdateState.Checking
         viewModelScope.launch {
             _state.value = when (val r = repo.check()) {
-                is Outcome.Success -> r.value?.let { UpdateState.Available(it) } ?: if (quiet) UpdateState.Idle else UpdateState.UpToDate
-                is Outcome.Failure -> if (quiet) UpdateState.Idle else UpdateState.Failed(r.error.message)
+                is Outcome.Success -> r.value?.let { info -> repo.firstNoticeFor(info.latestVersionCode); readyOrAvailable(info) } ?: UpdateState.UpToDate
+                is Outcome.Failure -> UpdateState.Failed(r.error.message)
             }
         }
     }
+
+    private fun readyOrAvailable(info: AppVersionInfo): UpdateState =
+        repo.readyApk.value?.takeIf { it.name.contains(info.latestVersionName) }?.let { UpdateState.Ready(info, it) } ?: UpdateState.Available(info)
+
+    /** Opens the dialog for the known update (from the red notice). */
+    fun open() { repo.available.value?.let { _state.value = readyOrAvailable(it) } ?: check() }
+
+    /** v1.9: download with a notification while the app is used; a "ready to install" notification follows. */
+    fun downloadInBackground() { UpdateDownloadWorker.start(ctx); _state.value = UpdateState.Idle }
 
     fun download(info: AppVersionInfo) {
         _state.value = UpdateState.Downloading(info, 0f)
@@ -70,9 +105,7 @@ class UpdateViewModel @Inject constructor(private val repo: UpdateRepository) : 
     fun allowInstalls() = repo.openInstallPermission()
     fun install(apk: File) = repo.install(apk)
 
-    fun dismiss() { dismissedThisRun = true; _state.value = UpdateState.Idle }
-
-    private companion object { var dismissedThisRun = false }
+    fun dismiss() { _state.value = UpdateState.Idle }
 }
 
 /** Shows the update dialog for the current state (nothing when idle). */
@@ -103,7 +136,12 @@ fun UpdateDialog(vm: UpdateViewModel) {
                     st.info.releaseNotes.take(6).forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) }
                 }
             },
-            confirmButton = { Button({ vm.download(st.info) }) { Text("Download & install") } },
+            confirmButton = {
+                Column(horizontalAlignment = Alignment.End) {
+                    Button({ vm.download(st.info) }) { Text("Download & install now") }
+                    TextButton(vm::downloadInBackground) { Text("Download in background") }
+                }
+            },
             dismissButton = { TextButton(vm::dismiss) { Text("Later") } })
         is UpdateState.Downloading -> AlertDialog(onDismissRequest = {}, title = { Text("Downloading ${st.info.latestVersionName}…") },
             text = {
@@ -130,9 +168,41 @@ fun UpdateDialog(vm: UpdateViewModel) {
     }
 }
 
-/** Checks quietly once when the signed-in app opens; shows the dialog only when a newer version exists. */
+/**
+ * Checks quietly when the signed-in app opens and each time it comes back to the screen (at most every 30 min).
+ * v1.9: the dialog appears once per new version; afterwards [UpdateNotice] shows a red notice instead.
+ */
 @Composable
-fun AutoUpdateCheck(vm: UpdateViewModel = hiltViewModel()) {
-    LaunchedEffect(Unit) { vm.check(quiet = true) }
+fun AutoUpdateCheck(vm: UpdateViewModel = hiltViewModel(key = "auto-update")) {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(Unit) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            val now = System.currentTimeMillis()
+            if (now - lastAutoCheck > 30 * 60_000L) { lastAutoCheck = now; vm.check(quiet = true) }
+        }
+    }
     UpdateDialog(vm)
+}
+private var lastAutoCheck = 0L
+
+/** v1.9: red "Update available" notice at the top of the app until the update is installed. */
+@Composable
+fun UpdateNotice(vm: UpdateViewModel = hiltViewModel(key = "auto-update")) {
+    val info by vm.available.collectAsStateWithLifecycle()
+    val ready by vm.readyApk.collectAsStateWithLifecycle()
+    val progress by vm.backgroundProgress.collectAsStateWithLifecycle()
+    val i = info ?: return
+    val text = when {
+        progress != null -> "Downloading update ${i.latestVersionName}… ${progress}%"
+        ready != null -> "Update ${i.latestVersionName} is ready — tap to install"
+        else -> "Update ${i.latestVersionName} available — tap to update"
+    }
+    Surface(color = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError,
+        modifier = Modifier.fillMaxWidth().clickable(enabled = progress == null) { vm.open() }) {
+        Row(Modifier.statusBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Default.SystemUpdate, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp))
+            Text(text, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+            if (progress != null) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onError)
+        }
+    }
 }

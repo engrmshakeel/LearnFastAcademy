@@ -163,6 +163,11 @@ final class FileController
             throw HttpError::forbidden('You do not have access to this file.');
         }
         if ($user['role'] === 'teacher') return $f;
+        // v1.9: pictures and videos of published News posts are for every signed-in user
+        if (in_array($f['purpose'], ['news_image', 'news_video'], true)
+            && Db::value('SELECT 1 FROM news_media m JOIN news_posts n ON n.id = m.post_id WHERE m.file_id = ? AND n.is_published = 1 LIMIT 1', [$fileId])) {
+            return $f;
+        }
         $batches = Auth::batchIds($user) ?: [0];
         $in = implode(',', $batches);
         $ok = Db::value(

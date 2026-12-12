@@ -47,6 +47,16 @@ interface LfaApi {
     @DELETE("admin/integrations/{name}") suspend fun clearIntegration(@Path("name") name: String): IntegrationList
     @POST("admin/integrations/{name}/test") suspend fun testIntegration(@Path("name") name: String): IntegrationTest
     @POST("admin/whatsapp/prepare") suspend fun prepareWhatsApp(@Body body: JsonObject): WhatsAppShare
+    // v1.9 News and teacher accounts
+    @GET("news") suspend fun news(@Query("all") all: Int? = null, @Query("limit") limit: Int = 30): List<NewsPost>
+    @GET("news/{id}") suspend fun newsPost(@Path("id") id: Long): NewsPost
+    @POST("news") suspend fun createNews(@Body body: JsonObject): NewsPost
+    @PATCH("news/{id}") suspend fun updateNews(@Path("id") id: Long, @Body body: JsonObject): NewsPost
+    @DELETE("news/{id}") suspend fun deleteNews(@Path("id") id: Long)
+    @GET("admin/teacher-accounts") suspend fun teacherAccounts(@Query("q") q: String? = null, @Query("status") status: String? = null): List<TeacherAccount>
+    @POST("admin/teacher-accounts") suspend fun createTeacher(@Body body: JsonObject): User
+    @DELETE("admin/teacher-accounts/{id}") suspend fun deleteTeacher(@Path("id") id: Long, @Query("confirm_name") confirmName: String): DeleteResult
+    @DELETE("batches/{id}") suspend fun deleteBatchConfirmed(@Path("id") id: Long, @Query("confirm_name") confirmName: String)
     @GET("notifications") suspend fun notifications(@Query("limit") limit: Int = 100): NotificationPage
     @POST("notifications/read") suspend fun markNotificationsRead(@Body body: JsonObject): UnreadCount
 

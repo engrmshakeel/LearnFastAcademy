@@ -83,6 +83,7 @@ final class CourseController
         $d = self::validCourse(V::check($r->body(), self::COURSE_RULES));
         $id = Db::insert('batches', $d + ['is_course' => 1, 'created_by' => $r->user['id']]);
         Audit::log($r->user, 'course.create', 'course', $id, ['name' => $d['name']]);
+        if (!empty($d['is_published']) && empty($d['is_archived'])) self::announce($id, $d['name']);
         $r->params['id'] = (string) $id;
         return self::show($r);
     }
@@ -91,13 +92,20 @@ final class CourseController
     public static function update(Request $r): array
     {
         $id = $r->int('id');
-        self::course($id, $r->user);
+        $before = self::course($id, $r->user);
         $rules = self::COURSE_RULES;
         $rules['name'] = 'min:2|max:120';
         $d = self::validCourse(V::check($r->body(), $rules));
         if ($d) Db::update('batches', $id, $d);
+        if (!empty($d['is_published']) && empty($before['is_published'])) self::announce($id, $d['name'] ?? $before['name']); // v1.9
         if ($d) Audit::log($r->user, 'course.update', 'course', $id, $d);
         return self::show($r);
+    }
+
+    /** v1.9: a newly published course is announced to every student. */
+    private static function announce(int $id, string $name): void
+    {
+        Notify::everyone('course_new', '🎓 New course: ' . $name, 'Open Paid Courses to see the details and enrol.', '/app/courses/' . $id, ['student']);
     }
 
     /** DELETE /courses/{id} (admin) — only while nobody has enrolled; otherwise archive it. */

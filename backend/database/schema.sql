@@ -195,7 +195,7 @@ CREATE TABLE IF NOT EXISTS attendance (
 CREATE TABLE IF NOT EXISTS files (
   id            BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   owner_id      BIGINT UNSIGNED NOT NULL,
-  purpose       ENUM('material','video','thumbnail','assignment_prompt','submission','avatar','import','payment') NOT NULL,
+  purpose       ENUM('material','video','thumbnail','assignment_prompt','submission','avatar','import','payment','news_image','news_video') NOT NULL,
   original_name VARCHAR(255) NOT NULL,
   mime          VARCHAR(100) NOT NULL,
   size_bytes    BIGINT UNSIGNED NOT NULL,
@@ -713,4 +713,29 @@ CREATE TABLE IF NOT EXISTS whatsapp_log (
   INDEX idx_wa_student (student_id, created_at),
   FOREIGN KEY (student_id) REFERENCES users(id) ON DELETE SET NULL,
   FOREIGN KEY (sent_by) REFERENCES users(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- v1.9 News: articles with pictures and videos for every signed-in user
+CREATE TABLE IF NOT EXISTS news_posts (
+  id           BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  title        VARCHAR(190) NOT NULL,
+  body         MEDIUMTEXT NULL,
+  video_url    VARCHAR(500) NULL,
+  is_published TINYINT(1) NOT NULL DEFAULT 0,
+  is_pinned    TINYINT(1) NOT NULL DEFAULT 0,
+  published_at DATETIME NULL,
+  created_by   BIGINT UNSIGNED NULL,
+  created_at   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  INDEX idx_news_pub (is_published, is_pinned, published_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS news_media (
+  post_id BIGINT UNSIGNED NOT NULL,
+  file_id BIGINT UNSIGNED NOT NULL,
+  seq     INT NOT NULL DEFAULT 0,
+  PRIMARY KEY (post_id, file_id),
+  INDEX idx_news_media_file (file_id),
+  FOREIGN KEY (post_id) REFERENCES news_posts(id) ON DELETE CASCADE,
+  FOREIGN KEY (file_id) REFERENCES files(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

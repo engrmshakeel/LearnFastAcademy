@@ -1,10 +1,10 @@
-import { html, mount, $, $$, get, post, patch, put, del, modal, toast, confirmBox, fmtDate, pct, formJson } from '../core.js?v=20';
-import { header, batch, state, isTeacher, isAdmin, needBatch, empty, route, nav, loadSession, can, canCreateClass } from '../app.js?v=20';
-import { input, onClick } from './_ui.js?v=20';
-import { pickStudents, askRemove } from './requests.js?v=20';
-import { payAccounts, wireCopy } from './payment.js?v=20';
-import { studentFees } from './fees.js?v=20';
-import { waBtn, wireWhatsApp } from './whatsapp.js?v=20';
+import { html, mount, $, $$, get, post, patch, put, del, modal, toast, confirmBox, fmtDate, pct, formJson } from '../core.js?v=21';
+import { header, batch, state, isTeacher, isAdmin, needBatch, empty, route, nav, loadSession, can, canCreateClass } from '../app.js?v=21';
+import { input, onClick } from './_ui.js?v=21';
+import { pickStudents, askRemove } from './requests.js?v=21';
+import { payAccounts, wireCopy } from './payment.js?v=21';
+import { studentFees } from './fees.js?v=21';
+import { waBtn, wireWhatsApp } from './whatsapp.js?v=21';
 
 // v1.5: a teacher without admin rights adds or removes students through requests the admin approves.
 const scoped = () => isTeacher() && !isAdmin();
@@ -88,6 +88,16 @@ export async function batches({ el }) {
 }
 
 export { batchDetail as batch };
+/** v1.9: admin deletes a class for good after typing its name (archive keeps everything instead). */
+function deleteClass(b) {
+  modal({ title: `Delete ${b.name}?`, submit: 'Delete for good', danger: true,
+    body: html`<p style="margin:0">This removes the class with all its lessons, tests, homework, fees and attendance. It cannot be undone.
+      <b>Archive</b> it instead to hide it and keep the records.</p>${input('confirm_name', `Type "${b.name}" to confirm`, '', { required: true })}`,
+    onSubmit: async (fd) => {
+      await del(`/batches/${b.id}?confirm_name=${encodeURIComponent(fd.get('confirm_name'))}`);
+      await loadSession(true); toast('Class deleted'); nav('/batches', true);
+    } });
+}
 async function batchDetail({ el, params }) {
   const [b, members, all] = await Promise.all([get(`/batches/${params.id}`), get(`/batches/${params.id}/students`), get('/students')]);
   header({ title: b.name, sub: [b.grade && 'Class ' + b.grade, b.days, b.time_slot].filter(Boolean).join(' · '), back: '/batches',
@@ -102,7 +112,9 @@ async function batchDetail({ el, params }) {
       <button class="btn ghost sm" data-rm="${m.id}" data-name="${m.name}" style="color:var(--error)">${scoped() ? 'Ask to remove' : 'Remove'}</button></div>`)}
       ${members.length ? '' : html`<div class="li s">No students in this batch yet.</div>`}</div>`);
   if (b.id !== state.batchId) { state.batchId = b.id; localStorage.setItem('lfa.batch', String(b.id)); }
-  $('#edit').addEventListener('click', () => modal({ title: 'Edit batch', body: html`${batchFields(b)}<label class="check"><input type="checkbox" name="is_archived" ${b.is_archived ? 'checked' : ''}> Archived (finished)</label>`,
+  $('#edit').addEventListener('click', () => modal({ title: 'Edit batch', body: html`${batchFields(b)}<label class="check"><input type="checkbox" name="is_archived" ${b.is_archived ? 'checked' : ''}> Archived (finished) — hidden from students' lists; nothing is deleted</label>
+      ${isAdmin() ? html`<div class="banner error" style="margin-top:8px">🗑 <span>Delete this class for good (lessons, tests, fees, attendance) — <a href="#" id="delClass">Delete class…</a></span></div>` : ''}`,
+    onOpen: (f) => f.querySelector('#delClass')?.addEventListener('click', (e) => { e.preventDefault(); f.closest('.modal-back').remove(); deleteClass(b); }),
     onSubmit: async (fd) => { const body = formJson(fd, { numbers: ['monthly_fee'], drop: false }); body.is_archived = fd.get('is_archived') === 'on'; if (body.monthly_fee === 0 && !fd.get('monthly_fee')) body.monthly_fee = null;
       await patch(`/batches/${b.id}`, body); await loadSession(true); toast('Saved'); route(); } }));
   $('#addst').addEventListener('click', () => {

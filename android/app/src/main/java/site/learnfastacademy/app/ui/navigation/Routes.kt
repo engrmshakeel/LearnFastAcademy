@@ -80,3 +80,8 @@ import kotlinx.serialization.Serializable
 // v1.8
 @Serializable object IntegrationsRoute
 @Serializable object AcademyContactRoute
+// v1.9
+@Serializable object NewsRoute
+@Serializable data class NewsPostRoute(val id: Long)
+@Serializable data class NewsEditorRoute(val id: Long = 0)
+@Serializable object TeachersRoute

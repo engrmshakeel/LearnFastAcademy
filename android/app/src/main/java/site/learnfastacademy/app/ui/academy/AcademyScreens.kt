@@ -37,10 +37,12 @@ import site.learnfastacademy.app.ui.theme.LfaColors
 @Composable
 fun TeacherContentTab(app: AppViewModel, nav: NavHostController) {
     val batch by app.selectedBatch.collectAsStateWithLifecycle()
-    Column {
+    // v1.9: the header slides away while the list scrolls, so the list gets the whole screen
+    CollapsingHeaderLayout(header = {
         TabHeader("Content", app, subtitle = "Syllabus, books and video lessons") {
             IconButton({ nav.navigate(UploadsRoute) }) { Icon(Icons.Default.CloudUpload, "Upload queue") }
         }
+    }) {
         LfaTabs(listOf(
             TabSpec("Syllabus", Icons.Default.AccountTree),
             TabSpec("Books", Icons.AutoMirrored.Filled.MenuBook),
@@ -364,6 +366,19 @@ fun TeacherStudentsTab(app: AppViewModel, nav: NavHostController) = StudentsScre
 
 @Composable
 fun StudentsScreen(app: AppViewModel, nav: NavHostController, asTab: Boolean = false, vm: StudentsViewModel = hiltViewModel()) {
+    val batch by app.selectedBatch.collectAsStateWithLifecycle()
+    val studentsHeader: @Composable () -> Unit = { TabHeader("Students", app) { batch?.let { b ->
+        IconButton({ nav.navigate(SessionsRoute(b.id)) }) { Icon(Icons.Default.HowToReg, "Attendance") }
+        IconButton({ nav.navigate(FeesRoute(b.id)) }) { Icon(Icons.Default.Payments, "Fees") }
+        IconButton({ nav.navigate(LeaderboardRoute()) }) { Icon(Icons.Default.Leaderboard, "Leaderboard") }
+    } } }
+    // v1.9: as a main tab the header slides away while the list scrolls
+    if (asTab) CollapsingHeaderLayout(header = { studentsHeader() }) { StudentsBody(app, nav, false, vm) }
+    else StudentsBody(app, nav, true, vm)
+}
+
+@Composable
+private fun StudentsBody(app: AppViewModel, nav: NavHostController, withTopBar: Boolean, vm: StudentsViewModel) {
     val s by vm.students.state.collectAsStateWithLifecycle()
     val created by vm.created.collectAsStateWithLifecycle()
     val batches by app.batches.collectAsStateWithLifecycle()
@@ -373,13 +388,8 @@ fun StudentsScreen(app: AppViewModel, nav: NavHostController, asTab: Boolean = f
     MessageEffect(msg, snack, vm::clearMessage)
     var adding by remember { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
-
     Scaffold(
-        topBar = { if (asTab) TabHeader("Students", app) { batch?.let { b ->
-            IconButton({ nav.navigate(SessionsRoute(b.id)) }) { Icon(Icons.Default.HowToReg, "Attendance") }
-            IconButton({ nav.navigate(FeesRoute(b.id)) }) { Icon(Icons.Default.Payments, "Fees") }
-            IconButton({ nav.navigate(LeaderboardRoute()) }) { Icon(Icons.Default.Leaderboard, "Leaderboard") }
-        } } else AppTopBar("Students", onBack = { nav.popBackStack() }) },
+        topBar = { if (withTopBar) AppTopBar("Students", onBack = { nav.popBackStack() }) },
         floatingActionButton = { ExtendedFloatingActionButton(onClick = { adding = true }, icon = { Icon(Icons.Default.PersonAdd, null) }, text = { Text("New student") }) },
         snackbarHost = { SnackbarHost(snack) },
         contentWindowInsets = WindowInsets(0),

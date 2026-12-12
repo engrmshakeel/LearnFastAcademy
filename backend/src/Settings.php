@@ -22,6 +22,8 @@ final class Settings
         'live_classes_enabled'         => true,  // live online classes (video room) for students
         'lead_forms_enabled'           => true,  // public "Find a tutor" / "Become a tutor" ad forms accept requests
         'courses_enabled'              => true,  // paid courses catalog and enrolment requests for students
+        // v1.9
+        'notifications_required'       => false, // on = the Android app cannot be used until phone notifications are allowed
     ];
 
     /** Text settings (v1.4). Value rules are checked in setText(). */

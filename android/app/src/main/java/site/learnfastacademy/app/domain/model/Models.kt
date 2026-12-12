@@ -173,6 +173,7 @@ data class AccessSettings(
     val liveClassesEnabled: Boolean = true,
     val leadFormsEnabled: Boolean = true,
     val coursesEnabled: Boolean = true,
+    val notificationsRequired: Boolean = false, // v1.9: the app cannot be used until phone notifications are allowed
 )
 
 /** auth/register answers either tokens (signed in) or pending=true (waiting for approval). */
@@ -964,3 +965,25 @@ data class WhatsAppShare(
     val kind: String, val id: Long, val studentName: String? = null, val to: String? = null, val toLabel: String? = null,
     val message: String = "", val link: String = "", val waUrl: String = "", val appUrl: String = "",
 )
+
+// ---------------------------------------------------------------- v1.9 News, teacher accounts
+@Serializable
+data class NewsMedia(val fileId: Long, val kind: String = "image", val mime: String? = null, val name: String? = null, val size: Long? = null)
+
+@Serializable
+data class NewsPost(
+    val id: Long, val title: String, val body: String = "", val summary: String = "", val videoUrl: String? = null, val youtubeId: String? = null,
+    val media: List<NewsMedia> = emptyList(), val isPublished: Boolean = true, val isPinned: Boolean = false,
+    val publishedAt: String? = null, val createdAt: String? = null, val authorName: String? = null,
+)
+
+@Serializable
+data class TeacherAccount(
+    val id: Long, val name: String, val phone: String? = null, val email: String? = null, val username: String? = null,
+    val isActive: Boolean = true, val approvalStatus: String = "approved", val isCoAdmin: Boolean = false,
+    val qualification: String? = null, val skills: String? = null, val subjects: String? = null,
+    val classCount: Int = 0, val subjectCount: Int = 0, val classNames: String? = null, val createdAt: String? = null,
+)
+
+@Serializable
+data class DeleteResult(val deleted: Boolean = false, val itemsMoved: Int = 0)

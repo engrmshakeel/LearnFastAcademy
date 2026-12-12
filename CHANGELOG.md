@@ -1,5 +1,30 @@
 # Changelog
 
+## Version 1.9 (versionCode 9)
+
+- **News**: `news_posts` / `news_media` (`cron/migrate_v19.php`), `GET /news`, `GET /news/{id}`, `POST|PATCH|DELETE /news/{id}`
+  (admin with the new `news.manage` permission). Text with links, pictures (`news_image`, 10 MB) and videos (`news_video`,
+  500 MB, resumable upload) or a YouTube / web link; drafts, pinning. Pictures and videos of published posts are readable by
+  every signed-in user. Publishing (first time) notifies everyone. Web: sidebar **News**, post pages, editor, latest post on
+  Home. App: More → News, latest post on Home, editor with picture / video upload.
+- **Notifications for new content**: notices (class or everyone), homework, published tests, newly published courses and
+  News now create inbox notifications (`Notify::everyone`). The Android app's background sync (every 30 min) shows new inbox
+  items as phone notifications that open the matching screen when tapped.
+- **Notifications required** (`notifications_required` access rule, default off): on = the Android app shows a full-screen
+  notice until notifications are allowed (Android 13+ permission or phone settings); off = users are asked once.
+- **Teacher management**: `GET|POST /admin/teacher-accounts`, `DELETE /admin/teacher-accounts/{id}?confirm_name=` (`users.manage`).
+  Add a teacher (approved, temporary password); delete after typing the name — everything the teacher created (classes,
+  lessons, tests, files, notices, live classes …) moves to the main admin first; subjects become "no teacher". Web: Admin → Teachers.
+  App: Admin → Teachers tab / Access → Teachers.
+- **Archive / delete**: web class editor gains "Delete class…" (type the name); the app's class page gains Archive / Delete.
+  Courses already had archive and delete (delete only without enrolments).
+- **Tests from CSV in the app**: Tasks → Tests & MCQs → **From CSV** creates the test and opens the import (validate, preview, import).
+- **App updates**: the update dialog appears once per version (start-up, returning to the app, or a phone notification from the
+  background check); after that a red notice on top and a red dot on More stay until the update is installed.
+  "Download in background" downloads with a progress notification, checks the SHA-256, then notifies "ready — tap to install"
+  (Android always asks the user to confirm the install).
+- **Collapsing headers** on every main tab (Library, Content, Tasks, Progress, Students), as on the admin panel in 1.7.
+
 ## Version 1.8 (versionCode 8)
 
 - **WhatsApp to parents (free "one tap", no WhatsApp API)**: `POST /admin/whatsapp/prepare {kind: invoice|receipt|report, id}`

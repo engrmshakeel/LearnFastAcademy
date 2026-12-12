@@ -90,6 +90,15 @@ final class App
         $r->post('/admin/whatsapp/prepare', [C\WhatsAppController::class, 'prepare'], 'admin');
         $r->get('/admin/whatsapp/log', [C\WhatsAppController::class, 'log'], 'admin');
         $r->get('/share/{kind}/{id}', [C\WhatsAppController::class, 'shared'], null);
+        // v1.9 News (everyone reads, admins with news.manage write) and teacher management
+        $r->get('/news', [C\NewsController::class, 'index']);
+        $r->get('/news/{id}', [C\NewsController::class, 'show']);
+        $r->post('/news', [C\NewsController::class, 'create'], 'admin');
+        $r->patch('/news/{id}', [C\NewsController::class, 'update'], 'admin');
+        $r->delete('/news/{id}', [C\NewsController::class, 'delete'], 'admin');
+        $r->get('/admin/teacher-accounts', [C\TeacherController::class, 'index'], 'admin');
+        $r->post('/admin/teacher-accounts', [C\TeacherController::class, 'create'], 'admin');
+        $r->delete('/admin/teacher-accounts/{id}', [C\TeacherController::class, 'delete'], 'admin');
         // v1.8 third-party API keys (main admin only, checked inside)
         $r->get('/admin/integrations', [C\IntegrationController::class, 'index'], 'admin');
         $r->put('/admin/integrations/{name}', [C\IntegrationController::class, 'save'], 'admin');

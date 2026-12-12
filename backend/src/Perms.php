@@ -26,6 +26,7 @@ final class Perms
         'fees.manage'              => ['admin', 'Change fee records', 'Mark fees paid, due or waived.', true],
         'settings.manage'          => ['admin', 'Access rules, payment accounts and lists', 'Sign-up, discussion, live class and course switches; managed lists.', true],
         'leads.manage'             => ['admin', 'Website ad leads', 'Find a tutor / Become a tutor requests.', true],
+        'news.manage'              => ['admin', 'Post News', 'Write, publish, pin and delete News posts with pictures and videos.', true],
         'audit.view'               => ['admin', 'See the activity log', 'Who approved, changed or deleted what.', true],
         // every teacher
         'teacher.create_classes'   => ['teacher', 'Create their own classes', 'A teacher who creates a class teaches it.', true],
