@@ -1,12 +1,12 @@
 // v1.4 open sign-up: students see every class (tuition batch) and ask to join; the admin approves and picks each
 // subject's teacher for the student. v1.5: a payment screenshot is required for a class with a fee; teachers see every
 // class too and ask the admin to teach a subject.
-import { html, mount, $, get, post, del, modal, toast, confirmBox, ago } from '../core.js?v=15';
-import { header, state, isTeacher, isAdmin, empty, route, nav, loadSession } from '../app.js?v=15';
-import { input, urlTabs } from './_ui.js?v=15';
-import { rs } from './courses.js?v=15';
-import { paymentFields, wirePayment, paymentBody, checkChips } from './payment.js?v=15';
-import { askToTeach, requestsTab } from './requests.js?v=15';
+import { html, mount, $, get, post, del, modal, toast, confirmBox, ago } from '../core.js?v=21';
+import { header, state, isTeacher, isAdmin, empty, route, nav, loadSession } from '../app.js?v=21';
+import { input, urlTabs } from './_ui.js?v=21';
+import { rs } from './courses.js?v=21';
+import { payAccounts, wireCopy, paymentFields, wirePayment, paymentBody, checkChips } from './payment.js?v=21';
+import { askToTeach, requestsTab } from './requests.js?v=21';
 
 const A = '/app';
 const scoped = () => isTeacher() && !isAdmin();
@@ -92,7 +92,7 @@ export async function klass({ el, params }) {
     await del(`/classes/${c.id}/join`); toast('Request cancelled'); route();
   });
   if (isAdmin()) {
-    const { enrolList } = await import('./courses.js?v=15');
+    const { enrolList } = await import('./courses.js?v=21');
     enrolList($('#req', el), { course_id: c.id }, true);
   }
 }
@@ -111,12 +111,12 @@ function joinForm(c) {
   modal({ title: `Join ${c.name}`, submit: 'Send request',
     body: html`<div class="card tonal-card"><div class="spread"><span class="t">Monthly fee</span><span class="t">${paid ? rs(c.monthly_fee) : 'No fee set'}</span></div><div class="small muted">${when(c)}</div></div>
       ${paid ? html`<div><div class="t" style="margin-bottom:4px">1. Pay the fee</div>
-          ${c.payment_instructions ? html`<div class="pay-box">${c.payment_instructions}</div>` : html`<div class="small muted">Ask the academy for payment details on WhatsApp 0300-4097608.</div>`}</div>
+          ${payAccounts(c.payment_accounts || [], c.payment_instructions)}</div>
         <div class="t">2. Add your payment screenshot</div>
         ${paymentFields(Number(c.monthly_fee), r)}` : ''}
       ${input('note', 'Message (optional)', r?.note || '', { textarea: true, rows: 2 })}
       <div class="small muted">The admin checks your payment, approves your request and assigns your subject teachers. You will see the class on your home page.</div>`,
-    onOpen: (f) => { if (paid) wirePayment(f, Number(c.monthly_fee)); },
+    onOpen: (f) => { wireCopy(f); if (paid) wirePayment(f, Number(c.monthly_fee)); },
     onSubmit: async (fd) => {
       const body = paid ? paymentBody(fd) : { note: fd.get('note') || null };
       await post(`/classes/${c.id}/join`, body);

@@ -97,8 +97,10 @@ fun StudentProgressTab(app: AppViewModel, user: User, nav: NavHostController, vm
     LaunchedEffect(user.id) { vm.load(user.id) }
     val sb by vm.scoreboard.state.collectAsStateWithLifecycle()
     val hist by vm.history.state.collectAsStateWithLifecycle()
-    Column {
+    // v1.9: the header slides away while the list scrolls, so the list gets the whole screen
+    CollapsingHeaderLayout(header = {
         TabHeader("My progress", app, subtitle = "Scores, ranks and test history")
+    }) {
         LfaTabs(listOf(TabSpec("Overview", Icons.Default.Insights), TabSpec("History", Icons.Default.History))) { page ->
             if (page == 0) StateContent(sb, vm::refresh, isEmpty = { false }) { s ->
                 LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {

@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace LFA\Controllers;
 
-use LFA\{Auth, Db, HttpError, Request, Scope, V};
+use LFA\{Audit, Auth, Db, HttpError, Perms, Request, Scope, V};
 
 final class UserController
 {
@@ -46,6 +46,8 @@ final class UserController
         ]);
         // v1.5: a teacher's new student joins classes only after the admin approves (teacher_requests).
         $scoped = Auth::isScopedTeacher($r->user);
+        // v1.6: co-admins need "users.manage", other teachers "teacher.create_students"
+        Perms::require($r->user, Auth::isCoAdmin($r->user) ? 'users.manage' : 'teacher.create_students');
         foreach ($d['batch_ids'] ?? [] as $b) {
             if ($scoped && !Auth::teaches($r->user, (int) $b)) throw HttpError::forbidden('You can only add students to a class you teach.');
             if (!$scoped) Auth::assertCanManageBatch($r->user, (int) $b);
@@ -75,36 +77,43 @@ final class UserController
     public static function update(Request $r): array
     {
         $id = $r->int('id');
-        self::student($id);
-        Auth::assertStudentVisible($r->user, $id);
+        self::guard($r, $id);
         $d = V::check($r->body(), [
             'name' => 'min:2|max:120', 'email' => 'email|max:190', 'phone' => 'phone',
             'roll_no' => 'max:30', 'guardian_phone' => 'phone', 'is_active' => 'bool', 'handle' => 'max:40',
         ]);
         if (isset($d['phone'])) $d['phone'] = V::normalizePhone($d['phone']);
         Db::update('users', $id, $d);
+        Audit::log($r->user, 'student.update', 'user', $id, $d);
         return Auth::publicUser(self::student($id));
     }
 
     public static function deactivate(Request $r): ?array
     {
         $id = $r->int('id');
-        self::student($id);
-        Auth::assertStudentVisible($r->user, $id);
+        self::guard($r, $id);
         Db::update('users', $id, ['is_active' => 0]);
         Db::exec('UPDATE refresh_tokens SET revoked = 1 WHERE user_id = ?', [$id]);
+        Audit::log($r->user, 'student.deactivate', 'user', $id);
         return null;
     }
 
     public static function resetPassword(Request $r): array
     {
         $id = $r->int('id');
-        self::student($id);
-        Auth::assertStudentVisible($r->user, $id);
+        self::guard($r, $id);
         $temp = substr(str_replace(['+', '/', '='], '', base64_encode(random_bytes(9))), 0, 10);
         Db::update('users', $id, ['password_hash' => password_hash($temp, PASSWORD_DEFAULT)]);
         Db::exec('UPDATE refresh_tokens SET revoked = 1 WHERE user_id = ?', [$id]);
         return ['temporary_password' => $temp];
+    }
+
+    /** The student exists and is the caller's; v1.6: a co-admin also needs "users.manage". */
+    private static function guard(Request $r, int $id): void
+    {
+        self::student($id);
+        Auth::assertStudentVisible($r->user, $id);
+        if (Auth::isCoAdmin($r->user)) Perms::require($r->user, 'users.manage');
     }
 
     private static function student(int $id): array

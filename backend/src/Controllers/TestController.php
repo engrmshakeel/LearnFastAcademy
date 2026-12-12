@@ -63,7 +63,12 @@ final class TestController
         if (!empty($d['is_published']) && !Db::value('SELECT 1 FROM questions WHERE test_id = ?', [$id])) {
             throw HttpError::validation(['is_published' => 'Add at least one question before publishing.']);
         }
+        $was = (int) Db::value('SELECT is_published FROM tests WHERE id = ?', [$id]);
         Db::update('tests', $id, $d);
+        if (!empty($d['is_published']) && !$was) { // v1.9
+            $t = Db::one('SELECT title, batch_id FROM tests WHERE id = ?', [$id]);
+            \LFA\Notify::batchStudents((int) $t['batch_id'], 'test_new', '📝 New test: ' . $t['title'], null, '/app/tests/' . $id);
+        }
         return self::show($r);
     }
 

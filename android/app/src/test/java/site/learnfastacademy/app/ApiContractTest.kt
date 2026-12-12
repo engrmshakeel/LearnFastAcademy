@@ -22,6 +22,77 @@ class ApiContractTest {
     }
     private fun <T> list(s: KSerializer<T>) = ListSerializer(s)
 
+    /** v1.6: lists, public site settings (payment accounts), notification inbox, course type / category, Student ID. */
+    @Test fun v16() {
+        val l = decode("v16_lookups", Lookups.serializer())
+        assertTrue(l.classLevel.first().name == "KG" && l.freelanceCategory.size >= 16 && l.subject.any { it.group == "Arabic and Quran Education" })
+        val site = decode("v16_site_config", SiteConfig.serializer())
+        assertTrue(site.paymentAccounts.any { it.method == "jazzcash" && it.number == "03004097608" })
+        assertTrue(site.paymentAccounts.any { it.method == "bank" && it.bank == "Bank Al Habib" })
+        decode("v16_notifications", NotificationPage.serializer())
+        val c = decode("v16_course", Course.serializer())
+        assertTrue(c.categoryName != null && c.paymentAccounts.isNotEmpty())
+        val me = decode("v16_me_student", User.serializer())
+        assertTrue(me.studentCode!!.startsWith("LFA-") && me.username != null && me.profile?.fatherName != null)
+    }
+
+    /** v1.6 stage 2: permission screen and the user's own permissions. */
+    @Test fun v16Permissions() {
+        val p = decode("v16_permissions", UserPermissions.serializer())
+        assertTrue(p.isCoAdmin && p.permissions.size == 14)
+        val me = decode("v16_me_coadmin", User.serializer())
+        assertTrue(me.isCoAdmin && me.permissions != null && !me.can("leads.manage") && me.can("academics.manage"))
+    }
+
+    /** v1.6 stage 3: invoices and fee payments. */
+    @Test fun v16Fees() {
+        val o = decode("v16_me_fees", FeeOverview.serializer())
+        assertTrue(o.invoices.isNotEmpty() && o.payments.isNotEmpty() && o.student.studentCode!!.startsWith("LFA-"))
+        assertTrue(o.payments.any { it.status == "approved" && it.receiptNo != null })
+        val l = decode("v16_payments_admin", list(FeePayment.serializer()))
+        assertTrue(l.isNotEmpty() && l.all { it.ref.startsWith("PAY-") })
+    }
+
+    /** v1.7: the version check carries the signed APK's address, SHA-256, size and notes for the in-app updater. */
+    @Test fun v17Version() {
+        val v = decode("v17_version", AppVersionInfo.serializer())
+        assertEquals(7, v.latestVersionCode)
+        assertTrue(v.downloadUrl!!.startsWith("https://learnfastacademy.site/download/") && v.apkSha256!!.length == 64 && (v.apkSize ?: 0) > 0)
+        assertTrue(v.releaseNotes.isNotEmpty())
+    }
+
+    /** v1.8: API keys (secrets come back masked only), editable academy WhatsApp number, WhatsApp to parents. */
+    @Test fun v18() {
+        val l = decode("v18_integrations", IntegrationList.serializer()).integrations
+        assertEquals(listOf("jaas", "whatsapp_cloud", "zoom", "google", "smtp"), l.map { it.name })
+        val wa = l.first { it.name == "whatsapp_cloud" }
+        val token = wa.fields.first { it.key == "access_token" }
+        assertTrue(wa.configured && token.secret && token.isSet && token.value == null && token.masked == "••••1234")
+        assertTrue(l.first { it.name == "jaas" }.fields.first { it.key == "private_key" }.multiline)
+        val site = decode("v18_site_config", SiteConfig.serializer())
+        assertTrue(site.academyWhatsapp!!.isNotBlank() && site.academyWhatsappIntl!!.startsWith("92"))
+        val s = decode("v18_whatsapp", WhatsAppShare.serializer())
+        assertTrue(s.kind == "receipt" && s.to!!.startsWith("92") && s.waUrl.startsWith("https://wa.me/") && s.appUrl.startsWith("whatsapp://send?"))
+        assertTrue(s.message.contains(s.link) && s.link.startsWith("https://learnfastacademy.site/share/"))
+        val f = decode("v18_fees_batch", list(FeeRecord.serializer()))
+        assertTrue(f.any { it.id != null && it.invoiceNo!!.startsWith("INV-") })
+        val texts = NetworkModule.json().decodeFromString<Map<String, String>>(javaClass.classLoader!!.getResource("api/v18_site_settings.json")!!.readText())
+        assertTrue(texts.containsKey("academy_whatsapp") && texts.containsKey("jazzcash_number"))
+    }
+
+    /** v1.9: News with pictures and a YouTube link, teacher accounts, the notifications switch. */
+    @Test fun v19() {
+        val n = decode("v19_news", list(NewsPost.serializer()))
+        val p = n.first()
+        assertTrue(p.isPinned && p.youtubeId == "dQw4w9WgXcQ" && p.media.first().kind == "image" && p.body.contains("https://"))
+        val t = decode("v19_teachers", list(TeacherAccount.serializer()))
+        assertTrue(t.any { it.qualification == "MSc" && it.isActive })
+        val c = decode("v19_teacher_created", User.serializer())
+        assertTrue(c.temporaryPassword!!.length >= 8 && c.role == Role.teacher)
+        assertTrue(decode("v19_teacher_deleted", DeleteResult.serializer()).deleted)
+        decode("v19_admin_settings", AccessSettings.serializer()).also { assertTrue(!it.notificationsRequired) }
+    }
+
     @Test fun authAndProfile() {
         val t = decode("login", AuthTokens.serializer())
         assertEquals(Role.teacher, t.user.role)

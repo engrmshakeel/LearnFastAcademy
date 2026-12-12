@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace LFA\Controllers;
 
-use LFA\{Auth, Db, HttpError, Request, V};
+use LFA\{Audit, Auth, Db, HttpError, Perms, Request, V};
 
 /** Home-tuition notice board + fee/payment status. */
 final class NoticeController
@@ -34,6 +34,10 @@ final class NoticeController
         $d = V::check($r->body(), self::RULES);
         if (!empty($d['batch_id'])) Auth::assertBatchAccess($r->user, $d['batch_id']);
         $id = Db::insert('notices', $d + ['created_by' => $r->user['id']]);
+        // v1.9: students get it in the inbox (and on the phone)
+        $nb = mb_strlen((string) ($d['body'] ?? '')) > 140 ? rtrim(mb_substr((string) $d['body'], 0, 137)) . '…' : ($d['body'] ?? null);
+        if (!empty($d['batch_id'])) \LFA\Notify::batchStudents((int) $d['batch_id'], 'notice', '📢 ' . $d['title'], $nb, '/app/notices');
+        else \LFA\Notify::everyone('notice', '📢 ' . $d['title'], $nb, '/app/notices');
         return self::map(Db::one('SELECT n.*, b.name AS batch_name FROM notices n LEFT JOIN batches b ON b.id = n.batch_id WHERE n.id = ?', [$id]));
     }
 
@@ -70,6 +74,7 @@ final class NoticeController
         $period = $r->query['period'] ?? date('Y-m');
         return array_map([self::class, 'fee'], Db::all(
             'SELECT u.id AS student_id, u.name, u.roll_no, f.id, f.amount, f.status, f.due_date, f.paid_at, f.note,
+                    f.invoice_no, f.paid_amount, f.last_payment_at, b.monthly_fee,
                     COALESCE(f.amount, b.monthly_fee) AS expected_amount
              FROM batch_students bs JOIN users u ON u.id = bs.student_id JOIN batches b ON b.id = bs.batch_id
              LEFT JOIN fee_records f ON f.student_id = u.id AND f.batch_id = bs.batch_id AND f.period = ?
@@ -81,7 +86,7 @@ final class NoticeController
     /** DECIMAL columns arrive as strings from PDO; send real numbers to the app. */
     private static function fee(array $f): array
     {
-        foreach (['amount', 'expected_amount'] as $k) {
+        foreach (['amount', 'expected_amount', 'paid_amount', 'monthly_fee'] as $k) {
             if (array_key_exists($k, $f)) $f[$k] = $f[$k] === null ? null : (float) $f[$k];
         }
         foreach (['id', 'batch_id', 'student_id'] as $k) {
@@ -97,6 +102,9 @@ final class NoticeController
             'amount' => 'required|num', 'status' => 'required|in:due,paid,waived', 'due_date' => 'max:10', 'note' => 'max:255',
         ]);
         if (!preg_match('/^\d{4}-\d{2}$/', $d['period'])) throw HttpError::validation(['period' => 'Use YYYY-MM.']);
+        // v1.6: teachers see their students' fees read-only; only the admin (or a co-admin) changes financial records.
+        if (empty($r->user['is_admin'])) throw HttpError::forbidden('Only the academy admin can change fees. You can view them.');
+        Perms::require($r->user, 'fees.manage'); // v1.6: per co-admin
         Auth::assertBatchAccess($r->user, $d['batch_id']);
         Auth::assertStudentVisible($r->user, $d['student_id']);
         Db::exec(
@@ -107,6 +115,15 @@ final class NoticeController
             [$d['batch_id'], $d['student_id'], $d['period'], $d['amount'], $d['status'], $d['due_date'] ?? null,
              $d['status'] === 'paid' ? date('Y-m-d H:i:s') : null, $d['note'] ?? null],
         );
+        // v1.6 stage 3: keep the invoice number and paid amount in step when the admin edits a record directly
+        FeeController::numberInvoices();
+        try {
+            Db::exec("UPDATE fee_records SET paid_amount = IF(status = 'paid', GREATEST(paid_amount, amount), paid_amount),
+                      last_payment_at = IF(status = 'paid', COALESCE(last_payment_at, paid_at), last_payment_at)
+                      WHERE batch_id = ? AND student_id = ? AND period = ?", [$d['batch_id'], $d['student_id'], $d['period']]);
+        } catch (\PDOException) {
+        }
+        Audit::log($r->user, 'fee.upsert', 'fee', null, $d);
         return self::fee(Db::one('SELECT * FROM fee_records WHERE batch_id = ? AND student_id = ? AND period = ?', [$d['batch_id'], $d['student_id'], $d['period']]));
     }
 

@@ -37,7 +37,14 @@ data class User(
     // v1.4: co-admin = teacher with extended admin access, granted by the main admin
     val isMainAdmin: Boolean = false,
     val extendedAccess: Boolean = false,
+    // v1.6
+    val username: String? = null,
+    val studentCode: String? = null,        // Student ID, e.g. LFA-00042
+    val permissions: Map<String, Boolean>? = null, // v1.6 stage 2 (from GET /me)
 ) {
+    /** v1.6 per-user permission; the server checks it too. Older servers send none = allowed. */
+    fun can(perm: String) = permissions?.get(perm) != false
+    val isCoAdmin get() = isAdmin && !mainAdmin
     /** Admins get every teacher feature ("all access") plus the admin panel. */
     val isTeacher get() = role != Role.student
     val admin get() = isAdmin || role == Role.admin
@@ -60,7 +67,96 @@ data class UserProfile(
     val qualification: String? = null,
     val experienceYears: Int? = null,
     val bio: String? = null,
+    // v1.6
+    val fatherName: String? = null,
+    val dob: String? = null,
+    val gender: String? = null,
+    val school: String? = null,
+    val guardianWhatsapp: String? = null,
+    val skills: String? = null,
+    val otherSkills: String? = null,
 )
+
+// ---------------------------------------------------------------- v1.6 stage 3: invoices and fee payments
+@Serializable
+data class StudentInfo(val id: Long, val studentCode: String? = null, val name: String? = null, val rollNo: String? = null,
+                       val phone: String? = null, val parentName: String? = null, val `class`: String? = null, val batch: String? = null)
+
+@Serializable
+data class Invoice(
+    val id: Long, val invoiceNo: String? = null, val period: String, val batchId: Long = 0, val batchName: String? = null,
+    val amount: Double = 0.0, val paidAmount: Double = 0.0, val balance: Double = 0.0, val status: String = "due",
+    val dueDate: String? = null, val paidAt: String? = null, val pendingPayment: Boolean = false,
+)
+
+@Serializable
+data class FeePaymentChecks(
+    val amountMatches: Boolean? = null, val receiptAmountMatches: Boolean? = null, val accountMatches: Boolean? = null,
+    val refOnReceipt: Boolean? = null, val duplicateRef: Boolean = false, val duplicateImage: Boolean = false,
+)
+
+@Serializable
+data class FeePayment(
+    val id: Long, val ref: String, val studentId: Long = 0, val studentName: String? = null, val rollNo: String? = null,
+    val feeId: Long? = null, val invoiceNo: String? = null, val period: String? = null, val batchName: String? = null,
+    val amount: Double = 0.0, val method: String = "", val methodLabel: String? = null, val txnRef: String = "", val paidOn: String? = null,
+    val proofFileId: Long? = null, val note: String? = null, val status: String = "pending", val statusLabel: String? = null,
+    val adminNote: String? = null, val decidedAt: String? = null, val receiptNo: String? = null, val createdAt: String? = null,
+    val studentPhone: String? = null, val invoiceBalance: Double? = null, val checks: FeePaymentChecks? = null,
+)
+
+@Serializable
+data class FeeOverview(val student: StudentInfo, val outstanding: Double = 0.0, val invoices: List<Invoice> = emptyList(),
+                       val payments: List<FeePayment> = emptyList())
+
+/** v1.6 stage 2: one permission as the admin's permission screen shows it. */
+@Serializable
+data class PermissionItem(val key: String, val group: String, val label: String, val hint: String? = null,
+                          val default: Boolean = true, val allowed: Boolean = true, val customised: Boolean = false)
+
+@Serializable
+data class UserPermissions(val userId: Long, val editable: Boolean = false, val isCoAdmin: Boolean = false,
+                           val permissions: List<PermissionItem> = emptyList())
+
+/** v1.6 one item of an admin-managed list (class levels, subjects, course types, categories, skills). */
+@Serializable
+data class LookupItem(val id: Long, val kind: String, val name: String, val group: String? = null, val seq: Int = 0, val isActive: Boolean = true)
+
+@Serializable
+data class Lookups(
+    val classLevel: List<LookupItem> = emptyList(),
+    val subject: List<LookupItem> = emptyList(),
+    val courseType: List<LookupItem> = emptyList(),
+    val freelanceCategory: List<LookupItem> = emptyList(),
+    val teacherSkill: List<LookupItem> = emptyList(),
+)
+
+/** v1.6 the academy's payment accounts (JazzCash, Bank Al Habib) shown with copy buttons. */
+@Serializable
+data class PaymentAccount(val method: String, val label: String, val title: String, val number: String, val bank: String? = null)
+
+/** v1.6 public site settings used by the app. */
+@Serializable
+data class SiteConfig(
+    val academyPhone: String? = null,
+    val academyWhatsapp: String? = null,       // v1.8: set by the admin
+    val academyWhatsappIntl: String? = null,
+    val paymentAccounts: List<PaymentAccount> = emptyList(),
+    val paymentInstructions: String? = null,
+    val studentSignupEnabled: Boolean = true,
+    val teacherSignupEnabled: Boolean = true,
+)
+
+/** v1.6 notification inbox. */
+@Serializable
+data class AppNotification(val id: Long, val kind: String, val title: String, val body: String? = null, val link: String? = null,
+                           val read: Boolean = false, val createdAt: String? = null)
+
+@Serializable
+data class NotificationPage(val unread: Int = 0, val items: List<AppNotification> = emptyList())
+
+@Serializable
+data class UnreadCount(val unread: Int = 0)
 
 /** Academy-wide on/off switches, managed in the admin panel. */
 @Serializable
@@ -77,6 +173,7 @@ data class AccessSettings(
     val liveClassesEnabled: Boolean = true,
     val leadFormsEnabled: Boolean = true,
     val coursesEnabled: Boolean = true,
+    val notificationsRequired: Boolean = false, // v1.9: the app cannot be used until phone notifications are allowed
 )
 
 /** auth/register answers either tokens (signed in) or pending=true (waiting for approval). */
@@ -171,6 +268,11 @@ data class Course(
     val myExpiresAt: String? = null, val hasAccess: Boolean = false,
     val outline: List<CourseSubject>? = null, val paymentInstructions: String? = null, val myRequest: Enrollment? = null,
     val canEdit: Boolean = false,          // v1.5: teaches it (a teacher who only bought access can view, not edit)
+    // v1.6
+    val courseTypeId: Long? = null, val courseTypeName: String? = null,
+    val categoryId: Long? = null, val categoryName: String? = null,
+    val durationText: String? = null, val isProfessional: Boolean = false,
+    val paymentAccounts: List<PaymentAccount> = emptyList(),
 ) {
     val isFree get() = price <= 0.0
     val accessLabel get() = accessDays?.let { "$it days access" } ?: "Lifetime access"
@@ -250,6 +352,7 @@ data class ClassInfo(
     val hasAccess: Boolean = false, val paymentInstructions: String? = null, val myRequest: Enrollment? = null,
     val teacherOptions: List<TeacherOption>? = null,
     val iTeach: Boolean = false,            // v1.5: the signed-in teacher teaches in this class
+    val paymentAccounts: List<PaymentAccount> = emptyList(), // v1.6
 ) {
     val timing get() = listOfNotNull(days, timeSlot).joinToString(" · ")
 }
@@ -794,6 +897,7 @@ data class FeeRecord(
     val dueDate: String? = null,
     val paidAt: String? = null,
     val note: String? = null,
+    val invoiceNo: String? = null,   // v1.8: WhatsApp the invoice to the parent
 )
 
 @Serializable
@@ -828,4 +932,58 @@ data class AppVersionInfo(
     val latestVersionCode: Int,
     val minSupportedVersionCode: Int,
     val domain: String,
+    // v1.7 in-app update: the signed APK on learnfastacademy.site and its SHA-256 (checked before installing)
+    val downloadUrl: String? = null,
+    val apkSha256: String? = null,
+    val apkSize: Long? = null,
+    val releaseNotes: List<String> = emptyList(),
 )
+
+// ---------------------------------------------------------------- v1.8 integrations (API keys) and WhatsApp to parents
+@Serializable
+data class IntegrationList(val integrations: List<Integration> = emptyList(), val changed: List<String> = emptyList())
+
+@Serializable
+data class Integration(
+    val name: String, val label: String, val hint: String = "", val configured: Boolean = false,
+    val fields: List<IntegrationField> = emptyList(), val updatedAt: String? = null, val updatedByName: String? = null, val testable: Boolean = false,
+)
+
+/** A secret's value never comes back: only [masked] ("••••1234") and [isSet]. */
+@Serializable
+data class IntegrationField(
+    val key: String, val label: String, val secret: Boolean = false, val multiline: Boolean = false, val placeholder: String = "",
+    val isSet: Boolean = false, val source: String? = null, val value: String? = null, val masked: String? = null,
+)
+
+@Serializable
+data class IntegrationTest(val ok: Boolean = false, val message: String = "")
+
+/** The message the server prepared for a parent; the app opens WhatsApp with it (nothing is sent automatically). */
+@Serializable
+data class WhatsAppShare(
+    val kind: String, val id: Long, val studentName: String? = null, val to: String? = null, val toLabel: String? = null,
+    val message: String = "", val link: String = "", val waUrl: String = "", val appUrl: String = "",
+)
+
+// ---------------------------------------------------------------- v1.9 News, teacher accounts
+@Serializable
+data class NewsMedia(val fileId: Long, val kind: String = "image", val mime: String? = null, val name: String? = null, val size: Long? = null)
+
+@Serializable
+data class NewsPost(
+    val id: Long, val title: String, val body: String = "", val summary: String = "", val videoUrl: String? = null, val youtubeId: String? = null,
+    val media: List<NewsMedia> = emptyList(), val isPublished: Boolean = true, val isPinned: Boolean = false,
+    val publishedAt: String? = null, val createdAt: String? = null, val authorName: String? = null,
+)
+
+@Serializable
+data class TeacherAccount(
+    val id: Long, val name: String, val phone: String? = null, val email: String? = null, val username: String? = null,
+    val isActive: Boolean = true, val approvalStatus: String = "approved", val isCoAdmin: Boolean = false,
+    val qualification: String? = null, val skills: String? = null, val subjects: String? = null,
+    val classCount: Int = 0, val subjectCount: Int = 0, val classNames: String? = null, val createdAt: String? = null,
+)
+
+@Serializable
+data class DeleteResult(val deleted: Boolean = false, val itemsMoved: Int = 0)

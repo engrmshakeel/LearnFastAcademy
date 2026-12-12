@@ -79,6 +79,8 @@ class ClassViewModel @Inject constructor(handle: SavedStateHandle, private val r
     fun reject(e: Enrollment, note: String?) = act("Request rejected", { courses.reject(e.id, note) }) { requests.refresh(); klass.refresh() }
     fun revoke(e: Enrollment) = act("Removed from the class", { courses.revoke(e.id) }) { requests.refresh(); klass.refresh() }
     suspend fun load(classId: Long) = repo.get(classId)
+    fun setArchived(on: Boolean) = act(if (on) "Class archived — hidden from students, nothing deleted" else "Class open again", { repo.setArchived(id, on) }) { klass.refresh() }
+    fun delete(typed: String, after: () -> Unit) = act("Class deleted", { repo.delete(id, typed.trim()) }) { after() }
 }
 
 @HiltViewModel
@@ -187,7 +189,21 @@ fun ClassScreen(app: AppViewModel, user: User, nav: NavHostController, vm: Class
     MessageEffect(reqMsg, snack, requests::clearMessage)
     val scoped = user.isTeacher && !user.admin
 
-    Scaffold(topBar = { AppTopBar(s.data?.name ?: "Class", s.data?.let { c -> listOfNotNull(c.grade?.let { "Class $it" }, c.timing.ifBlank { null }).joinToString(" · ") }, onBack = { nav.popBackStack() }) },
+    var menu by remember { mutableStateOf(false) }
+    var deleting by remember { mutableStateOf(false) }
+    Scaffold(topBar = { AppTopBar(s.data?.name ?: "Class", s.data?.let { c -> listOfNotNull(c.grade?.let { "Class $it" }, c.timing.ifBlank { null }).joinToString(" · ") }, onBack = { nav.popBackStack() }) {
+        // v1.9: archive or delete the class (admin)
+        if (user.admin && s.data != null) Box {
+            IconButton({ menu = true }) { Icon(Icons.Default.MoreVert, "More") }
+            DropdownMenu(menu, { menu = false }) {
+                val archived = s.data?.isArchived == true
+                DropdownMenuItem(text = { Text(if (archived) "Open the class again" else "Archive class") }, leadingIcon = { Icon(Icons.Default.Archive, null) },
+                    onClick = { menu = false; vm.setArchived(!archived) })
+                DropdownMenuItem(text = { Text("Delete class…", color = MaterialTheme.colorScheme.error) }, leadingIcon = { Icon(Icons.Default.DeleteForever, null, tint = MaterialTheme.colorScheme.error) },
+                    onClick = { menu = false; deleting = true })
+            }
+        }
+    } },
         snackbarHost = { SnackbarHost(snack) }) { pad ->
         StateContent(s, vm.klass::refresh, Modifier.padding(pad)) { c ->
             Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
@@ -271,6 +287,19 @@ fun ClassScreen(app: AppViewModel, user: User, nav: NavHostController, vm: Class
     }
     if (confirmCancel) ConfirmDialog("Cancel your request?", "You can ask to join again any time.", "Cancel request",
         onConfirm = { confirmCancel = false; vm.cancel() }, onDismiss = { confirmCancel = false })
+    if (deleting) s.data?.let { c ->
+        var typed by remember { mutableStateOf("") }
+        AlertDialog(onDismissRequest = { deleting = false }, icon = { Icon(Icons.Default.DeleteForever, null) }, title = { Text("Delete ${c.name}?") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("This removes the class with all its lessons, tests, homework, fees and attendance. It cannot be undone. Archive it instead to hide it and keep the records.")
+                    OutlinedTextField(typed, { typed = it }, label = { Text("Type \"${c.name}\" to confirm") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                }
+            },
+            confirmButton = { Button({ deleting = false; vm.delete(typed) { app.loadBatches(); nav.popBackStack() } }, enabled = typed.trim().equals(c.name.trim(), ignoreCase = true),
+                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)) { Text("Delete for good") } },
+            dismissButton = { TextButton({ deleting = false }) { Text("Cancel") } })
+    }
 }
 
 @Composable
@@ -289,7 +318,7 @@ private fun JoinClassDialog(c: ClassInfo, onDismiss: () -> Unit, onSend: (Paymen
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Monthly fee: ${fee?.let { rupees(it) } ?: "no fee"}", fontWeight = FontWeight.SemiBold)
-                if (fee != null) PaymentFields(form, c.paymentInstructions)
+                if (fee != null) PaymentFields(form, c.paymentInstructions, c.paymentAccounts)
                 OutlinedTextField(form.note, { form.note = it.take(500) }, label = { Text("Message (optional)") }, minLines = 2, modifier = Modifier.fillMaxWidth())
                 Text("The admin approves your request and assigns your subject teachers.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }

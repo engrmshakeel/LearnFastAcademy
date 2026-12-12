@@ -56,8 +56,9 @@ import javax.inject.Inject
 
 // ============================================================ More tab
 @Composable
-fun MoreTab(app: AppViewModel, user: User, nav: NavHostController) {
+fun MoreTab(app: AppViewModel, user: User, nav: NavHostController, updates: UpdateViewModel = androidx.hilt.navigation.compose.hiltViewModel(key = "more-updates")) {
     var confirmLogout by remember { mutableStateOf(false) }
+    UpdateDialog(updates) // v1.7
     val batch by app.selectedBatch.collectAsStateWithLifecycle()
     val sync by app.syncStatus.collectAsStateWithLifecycle()
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
@@ -65,6 +66,8 @@ fun MoreTab(app: AppViewModel, user: User, nav: NavHostController) {
         Column(Modifier.readableWidth()) {
             SectionHeader("Academy")
             SectionCard(index = 1) {
+                MoreItem(Icons.Default.Newspaper, "News", "Latest posts, pictures and videos from the academy", LfaGradients.Grape) { nav.navigate(site.learnfastacademy.app.ui.navigation.NewsRoute) } // v1.9
+                MoreItem(Icons.Default.Notifications, "Notifications", "Approvals, live classes and updates", LfaGradients.Royal) { nav.navigate(site.learnfastacademy.app.ui.navigation.NotificationsRoute) }
                 MoreItem(Icons.Default.Campaign, "Tuition notices", "Timings, holidays, homework, fee reminders", LfaGradients.Sunset) { nav.navigate(NoticesRoute) }
                 if (user.isTeacher || user.settings?.discussionEnabled != false) {
                     MoreItem(Icons.Default.Forum, "Discussion room", "Chat with your class and teachers", LfaGradients.Ocean) { nav.navigate(DiscussionRoute) }
@@ -78,10 +81,13 @@ fun MoreTab(app: AppViewModel, user: User, nav: NavHostController) {
                     nav.navigate(site.learnfastacademy.app.ui.navigation.TeacherRequestsRoute)
                 }
                 if (user.isTeacher || user.settings?.coursesEnabled != false) {
-                    MoreItem(Icons.Default.School, if (user.isTeacher) "Paid courses" else "Courses", if (user.isTeacher) "Video courses for enrolled students" else "Video courses — enrol and learn at your own pace", LfaGradients.Grape) { nav.navigate(CoursesRoute) }
+                    MoreItem(Icons.Default.School, "Paid Courses", "Academic courses and Freelancing & Skills", LfaGradients.Grape) { nav.navigate(CoursesRoute) }
                 }
                 if (user.admin) {
                     MoreItem(Icons.Default.ReceiptLong, "Requests", "Approve class join requests and course payments", LfaGradients.Mint) { nav.navigate(EnrollmentsRoute) }
+                    if (user.can("fees.manage")) MoreItem(Icons.Default.Payments, "Fee payments", "Verify payments students submitted", LfaGradients.Rose) {
+                        nav.navigate(site.learnfastacademy.app.ui.navigation.AdminPaymentsRoute)
+                    }
                     MoreItem(Icons.Default.Campaign, "Ad leads", "Find a tutor / become a tutor requests", LfaGradients.Sunset) { nav.navigate(LeadsRoute) }
                 }
                 if (user.admin) {
@@ -99,7 +105,7 @@ fun MoreTab(app: AppViewModel, user: User, nav: NavHostController) {
                     MoreItem(Icons.Default.CloudUpload, "Video uploads", "Progress of lessons being uploaded", LfaGradients.Royal) { nav.navigate(UploadsRoute) }
                 } else {
                     MoreItem(Icons.Default.EventAvailable, "My attendance", null, LfaGradients.Mint) { nav.navigate(MyAttendanceRoute) }
-                    MoreItem(Icons.Default.Payments, "My fees", null, LfaGradients.Rose) { nav.navigate(MyFeesRoute) }
+                    MoreItem(Icons.Default.Payments, "Fees & Payments", "JazzCash, Bank Al Habib and your fee history", LfaGradients.Rose) { nav.navigate(MyFeesRoute) }
                     MoreItem(Icons.Default.TrendingUp, "Improvement dashboard", null, LfaGradients.Ocean) { nav.navigate(ImprovementRoute(user.id)) }
                 }
                 MoreItem(Icons.Default.DownloadForOffline, "Offline downloads", "Videos & books saved on this phone", LfaGradients.Royal) { nav.navigate(DownloadsRoute) }
@@ -112,6 +118,9 @@ fun MoreTab(app: AppViewModel, user: User, nav: NavHostController) {
                     LfaGradients.Mint,
                 ) { app.syncNow() }
                 MoreItem(Icons.Default.Settings, "Settings", "Theme, downloads, privacy, password", LfaGradients.Ocean) { nav.navigate(SettingsRoute) }
+                val newer by updates.available.collectAsStateWithLifecycle()
+                MoreItem(Icons.Default.SystemUpdate, "Check for updates",
+                    newer?.let { "🔴 New version ${it.latestVersionName} is available — tap to update" } ?: "You have version ${AppInfo.VERSION_NAME}", LfaGradients.Royal) { updates.open() }
                 MoreItem(Icons.Default.NewReleases, "What's new", "Change log from version 1.0", LfaGradients.Sunset) { nav.navigate(ChangelogRoute) }
                 MoreItem(Icons.Default.Info, "About & credits", "${AppInfo.NAME} (Version ${AppInfo.VERSION_NAME})", LfaGradients.Grape) { nav.navigate(CreditsRoute) }
                 MoreItem(Icons.AutoMirrored.Filled.Logout, "Log out", null, LfaGradients.Rose) { confirmLogout = true }
@@ -143,7 +152,7 @@ private fun ProfileHeader(user: User, app: AppViewModel) {
             Column(Modifier.weight(1f).enterAnimation(1)) {
                 Text(user.name, style = MaterialTheme.typography.titleLarge, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
-                    listOfNotNull(user.roleLabel, user.rollNo?.let { "Roll $it" }, user.email ?: user.phone).joinToString(" · "),
+                    listOfNotNull(user.roleLabel, user.studentCode?.takeIf { !user.isTeacher }?.let { "ID $it" }, user.rollNo?.let { "Roll $it" }, user.email ?: user.phone).joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.85f), maxLines = 2,
                 )
             }

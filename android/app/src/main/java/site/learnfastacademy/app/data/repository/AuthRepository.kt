@@ -10,6 +10,7 @@ import site.learnfastacademy.app.core.storage.SettingsStore
 import site.learnfastacademy.app.core.storage.TokenStore
 import site.learnfastacademy.app.data.remote.LfaApi
 import site.learnfastacademy.app.domain.model.AuthTokens
+import site.learnfastacademy.app.domain.model.Lookups
 import site.learnfastacademy.app.domain.model.User
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -53,6 +54,9 @@ class AuthRepository @Inject constructor(
             }
         }
     }
+
+    /** v1.6 admin-managed lists for the sign-up form (null when offline: the form uses its built-in lists). */
+    suspend fun lookups(): Lookups? = (safeCall { api.lookups() } as? Outcome.Success)?.value
 
     /** Refresh profile + batch membership from the server. */
     suspend fun refreshMe(): Outcome<User> = when (val r = safeCall { api.me() }) {

@@ -126,7 +126,21 @@ fun StudentHomeTab(app: AppViewModel, user: User, nav: NavHostController, vm: Ho
 
     LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
         item { TabHeader("Assalam-o-Alaikum, ${user.name.substringBefore(' ')} 👋", app, subtitle = "Ready to learn something new today?") }
+        item { site.learnfastacademy.app.ui.news.LatestNewsCard(nav, Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) } // v1.9
         item { AnimatedVisibility(s.loading) { LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) } }
+        // v1.6 student ID card (read-only: only the admin changes assigned details)
+        item {
+            Card(Modifier.readableWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp), shape = MaterialTheme.shapes.large) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(user.name, style = MaterialTheme.typography.titleMedium)
+                    Text(listOfNotNull(user.studentCode?.let { "Student ID $it" }, user.rollNo?.let { "Roll no. $it" }).joinToString(" · ").ifBlank { "Student" },
+                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+                    Text("Class / batch: " + (batch?.let { b -> listOfNotNull(b.grade?.let { g -> if (g.all(Char::isDigit)) "Class $g" else g }, b.name).joinToString(" · ") } ?: "Not assigned yet"),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    user.profile?.subjects?.let { Text("Subjects: $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                }
+            }
+        }
         s.live?.let { l -> item { LiveClassCard(l, false, onJoin = { vm.join(l) }, onOpen = { nav.navigate(LiveClassRoute(l.id)) }, Modifier.readableWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp)) } }
         batch?.let { b ->
             item {
@@ -198,8 +212,8 @@ fun StudentHomeTab(app: AppViewModel, user: User, nav: NavHostController, vm: Ho
                         IconBubble(Icons.Default.School, LfaGradients.Sunset, size = 48.dp)
                         Spacer(Modifier.width(14.dp))
                         Column(Modifier.weight(1f)) {
-                            Text("Video courses", style = MaterialTheme.typography.titleMedium)
-                            Text("Recorded lessons, books and tests — enrol and learn at your own pace", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("Paid Courses", style = MaterialTheme.typography.titleMedium)
+                            Text("Academic courses plus Freelancing & Skills: design, web & app development, video editing, AI tools", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null)
                     }
@@ -344,6 +358,7 @@ fun TeacherHomeTab(app: AppViewModel, user: User, nav: NavHostController, vm: Ho
 
     LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
         item { TabHeader("Teacher dashboard", app, subtitle = "Welcome, ${user.name.substringBefore(' ')}") }
+        item { site.learnfastacademy.app.ui.news.LatestNewsCard(nav, Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) } // v1.9
         item { AnimatedVisibility(s.loading) { LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) } }
         s.live?.let { l -> item { LiveClassCard(l, true, onJoin = { vm.join(l) }, onOpen = { nav.navigate(LiveClassRoute(l.id)) }, Modifier.readableWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp)) } }
         item {
@@ -363,7 +378,7 @@ fun TeacherHomeTab(app: AppViewModel, user: User, nav: NavHostController, vm: Ho
                 item { QuickAction("Notice", Icons.Default.Campaign, LfaGradients.Mint, 4) { nav.navigate(NoticesRoute) } }
                 batch?.let { b -> item { QuickAction("Attendance", Icons.Default.HowToReg, LfaGradients.Royal, 5) { nav.navigate(SessionsRoute(b.id)) } } }
                 item { QuickAction("Live class", Icons.Default.Videocam, LfaGradients.Rose, 6) { nav.navigate(LiveClassesRoute) } }
-                item { QuickAction("Courses", Icons.Default.School, LfaGradients.Grape, 6) { nav.navigate(CoursesRoute) } }
+                item { QuickAction("Paid Courses", Icons.Default.School, LfaGradients.Grape, 6) { nav.navigate(CoursesRoute) } }
                 item { QuickAction("Discussion", Icons.Default.Forum, LfaGradients.Ocean, 7) { nav.navigate(DiscussionRoute) } }
                 if (user.admin) item { QuickAction("Ad leads", Icons.Default.Campaign, LfaGradients.Sunset, 8) { nav.navigate(LeadsRoute) } }
             }

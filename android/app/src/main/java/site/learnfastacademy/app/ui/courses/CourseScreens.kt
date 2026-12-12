@@ -37,7 +37,9 @@ import androidx.navigation.NavHostController
 import androidx.navigation.toRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import site.learnfastacademy.app.core.util.Dates
+import site.learnfastacademy.app.data.repository.CourseExtras
 import site.learnfastacademy.app.data.repository.CourseRepository
 import site.learnfastacademy.app.domain.model.*
 import site.learnfastacademy.app.ui.AppViewModel
@@ -82,8 +84,10 @@ private fun Pill(text: String, color: Color) {
 @HiltViewModel
 class CoursesViewModel @Inject constructor(private val repo: CourseRepository) : ActionViewModel() {
     val courses = Loader(viewModelScope) { repo.list() }
-    fun save(id: Long?, name: String, price: Double, grade: String?, days: Int?, desc: String?, published: Boolean, after: (Course) -> Unit) =
-        act(if (id == null) "Course created — now add its lessons" else "Saved", { repo.save(id, name, price, grade, days, desc, published, null) }) { courses.refresh(); after(it) }
+    val lists = MutableStateFlow<site.learnfastacademy.app.domain.model.Lookups?>(null)
+    init { viewModelScope.launch { lists.value = repo.lookups() } }
+    fun save(id: Long?, name: String, price: Double, grade: String?, days: Int?, desc: String?, published: Boolean, extras: CourseExtras?, after: (Course) -> Unit) =
+        act(if (id == null) "Course created — now add its lessons" else "Saved", { repo.save(id, name, price, grade, days, desc, published, null, extras) }) { courses.refresh(); after(it) }
 }
 
 @HiltViewModel
@@ -92,6 +96,8 @@ class CourseViewModel @Inject constructor(handle: SavedStateHandle, private val 
     val course = Loader(viewModelScope) { repo.get(id) }
     val students = Loader(viewModelScope) { repo.enrollments(null, id) }
     val deleted = MutableStateFlow(false)
+    val lists = MutableStateFlow<site.learnfastacademy.app.domain.model.Lookups?>(null)
+    init { viewModelScope.launch { lists.value = repo.lookups() } }
 
     fun enroll(p: PaymentInput, done: () -> Unit = {}) =
         act(null, { repo.enroll(id, p) }) { course.set(it); say(when {
@@ -101,8 +107,8 @@ class CourseViewModel @Inject constructor(handle: SavedStateHandle, private val 
         }); done() }
     fun cancelRequest() = act("Request cancelled", { repo.cancelRequest(id) }) { course.set(it) }
     fun setPublished(on: Boolean) = act(if (on) "Published — students can see it now" else "Hidden from students", { repo.setPublished(id, on) }) { course.refresh() }
-    fun save(name: String, price: Double, grade: String?, days: Int?, desc: String?, published: Boolean, archived: Boolean) =
-        act("Saved", { repo.save(id, name, price, grade, days, desc, published, archived) }) { course.refresh() }
+    fun save(name: String, price: Double, grade: String?, days: Int?, desc: String?, published: Boolean, archived: Boolean, extras: CourseExtras?) =
+        act("Saved", { repo.save(id, name, price, grade, days, desc, published, archived, extras) }) { course.refresh() }
     fun delete() = act("Course deleted", { repo.delete(id) }) { deleted.value = true }
     fun approve(e: Enrollment, days: Int?) = act("${e.studentName} enrolled", { repo.approve(e.id, days) }) { students.refresh(); course.refresh() }
     fun reject(e: Enrollment, note: String?) = act("Request rejected", { repo.reject(e.id, note) }) { students.refresh(); course.refresh() }
@@ -128,17 +134,20 @@ class EnrollmentsViewModel @Inject constructor(private val repo: CourseRepositor
 // ============================================================ catalog
 /** Paid courses. Students: catalog and "My courses". Teachers: every course. Admins also create courses. */
 @Composable
-fun CoursesScreen(user: User, nav: NavHostController, vm: CoursesViewModel = hiltViewModel()) {
+fun CoursesScreen(user: User, nav: NavHostController, initialKind: String = "all", vm: CoursesViewModel = hiltViewModel()) {
     val s by vm.courses.state.collectAsStateWithLifecycle()
+    // v1.7: one Paid Courses section — All / Academic / Freelancing & Skills (courses with a professional category)
+    var kind by rememberSaveable { mutableStateOf(initialKind) }
+    var cat by rememberSaveable { mutableStateOf<Long?>(null) }
     val msg by vm.message.collectAsStateWithLifecycle()
     val snack = remember { SnackbarHostState() }
     MessageEffect(msg, snack, vm::clearMessage)
     var editing by remember { mutableStateOf(false) }
 
     Scaffold(
-        topBar = { AppTopBar(if (user.isTeacher) "Paid courses" else "Courses", if (user.isTeacher) "Videos, books & tests for enrolled students" else "Learn at your own pace",
+        topBar = { AppTopBar("Paid Courses", if (user.isTeacher) "Videos, books & tests for enrolled students" else "Enrol and learn at your own pace",
             onBack = { nav.popBackStack() }) { if (user.admin) IconButton({ nav.navigate(EnrollmentsRoute) }) { Icon(Icons.Default.ReceiptLong, "Enrolments", tint = Color.White) } } },
-        floatingActionButton = { if (user.admin) ExtendedFloatingActionButton(onClick = { editing = true }, icon = { Icon(Icons.Default.Add, null) }, text = { Text("New course") }) },
+        floatingActionButton = { if (user.admin && user.can("courses.manage")) ExtendedFloatingActionButton(onClick = { editing = true }, icon = { Icon(Icons.Default.Add, null) }, text = { Text("New course") }) },
         snackbarHost = { SnackbarHost(snack) },
     ) { pad ->
         Column(Modifier.padding(pad).fillMaxSize()) {
@@ -154,8 +163,31 @@ fun CoursesScreen(user: User, nav: NavHostController, vm: CoursesViewModel = hil
                         mine -> "Open a course from All courses and tap Enrol."
                         else -> "New courses will appear here."
                     }) { all ->
-                    val shown = if (mine) all.filter { it.myStatus in listOf("active", "pending", "expired") } else all
+                    val base = if (mine) all.filter { it.myStatus in listOf("active", "pending", "expired") } else all
+                    val shown = when (kind) {
+                        "skills" -> base.filter { it.categoryId != null && (cat == null || it.categoryId == cat) }
+                        "academic" -> base.filter { it.categoryId == null }
+                        else -> base
+                    }
+                    val cats = all.filter { it.categoryId != null }.distinctBy { it.categoryId }.map { it.categoryId!! to (it.categoryName ?: "") }
                     LazyColumn(contentPadding = PaddingValues(top = 8.dp, bottom = 96.dp)) {
+                        item {
+                            LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                items(listOf("all" to "All courses", "academic" to "Academic", "skills" to "Freelancing & Skills")) { (k, l) ->
+                                    FilterChip(kind == k, { kind = k; cat = null }, label = { Text(l) })
+                                }
+                            }
+                        }
+                        if (kind == "skills" && cats.isNotEmpty()) item {
+                            LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                item { FilterChip(cat == null, { cat = null }, label = { Text("All skills") }) }
+                                items(cats, key = { it.first }) { (id, n) -> FilterChip(cat == id, { cat = id }, label = { Text(n) }) }
+                            }
+                        }
+                        if (shown.isEmpty()) item {
+                            Text(if (kind == "skills") "Freelancing and professional skill courses will appear here." else "No courses here yet.",
+                                Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                         itemsIndexed(shown, key = { _, c -> c.id }) { i, c -> CourseCard(c, user, i) { nav.navigate(CourseRoute(c.id)) } }
                     }
                 }
@@ -164,9 +196,10 @@ fun CoursesScreen(user: User, nav: NavHostController, vm: CoursesViewModel = hil
             else LfaTabs(listOf(TabSpec("All courses", Icons.Default.School), TabSpec("My courses", Icons.Default.Bookmarks))) { p -> list(p == 1) }
         }
     }
-    if (editing) CourseEditorDialog(null, onDismiss = { editing = false }, onDelete = null) { name, price, grade, days, desc, pub, _ ->
+    val lists by vm.lists.collectAsStateWithLifecycle()
+    if (editing) CourseEditorDialog(null, lists, onDismiss = { editing = false }, onDelete = null) { name, price, grade, days, desc, pub, _, extras ->
         editing = false
-        vm.save(null, name, price, grade, days, desc, pub) { nav.navigate(CourseRoute(it.id)) }
+        vm.save(null, name, price, grade, days, desc, pub, extras) { nav.navigate(CourseRoute(it.id)) }
     }
 }
 
@@ -187,8 +220,9 @@ fun CourseCard(c: Course, user: User, index: Int, onClick: () -> Unit) {
                 if (user.isTeacher) Pill(if (c.isArchived) "Archived" else if (c.isPublished) "Published" else "Draft", if (c.isPublished && !c.isArchived) LfaColors.Success else Color.Gray)
                 else statusLabel(c.myStatus)?.let { (l, col) -> Pill(l, col) }
             }
-            Text(listOfNotNull(c.grade?.let { "Class $it" }, c.teacherName, c.accessLabel).joinToString(" · "),
+            Text(listOfNotNull(c.grade?.let { "Class $it" }, c.teacherName, c.durationText, c.accessLabel).joinToString(" · "),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            (c.categoryName ?: c.courseTypeName)?.let { Text("💼 $it", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary) }
             Text(listOfNotNull(plural(c.videoCount, "video"), plural(c.materialCount, "book or note", "books & notes"), c.testCount.takeIf { it > 0 }?.let { plural(it, "test") }).joinToString(" · "),
                 style = MaterialTheme.typography.bodySmall)
             if (user.isTeacher) Text(buildString {
@@ -221,7 +255,7 @@ fun CourseScreen(app: AppViewModel, user: User, nav: NavHostController, vm: Cour
 
     Scaffold(
         topBar = { AppTopBar(s.data?.name ?: "Course", s.data?.let { c -> listOfNotNull(c.grade?.let { "Class $it" }, c.teacherName).joinToString(" · ") }, onBack = { nav.popBackStack() }) {
-            if (user.admin && s.data != null) IconButton({ editing = true }) { Icon(Icons.Default.Edit, "Edit course", tint = Color.White) }
+            if (user.admin && user.can("courses.manage") && s.data != null) IconButton({ editing = true }) { Icon(Icons.Default.Edit, "Edit course", tint = Color.White) }
         } },
         snackbarHost = { SnackbarHost(snack) },
     ) { pad ->
@@ -243,7 +277,7 @@ fun CourseScreen(app: AppViewModel, user: User, nav: NavHostController, vm: Cour
                         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             when {
                                 user.admin || c.canEdit -> {
-                                    if (user.admin) OutlinedButton({ vm.setPublished(!c.isPublished) }) { Text(if (c.isPublished) "Unpublish" else "Publish") }
+                                    if (user.admin && user.can("courses.manage")) OutlinedButton({ vm.setPublished(!c.isPublished) }) { Text(if (c.isPublished) "Unpublish" else "Publish") }
                                     Button({ openCourse(c) }) { Icon(Icons.Default.Edit, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Add lessons") }
                                 }
                                 c.hasAccess -> {
@@ -282,8 +316,9 @@ fun CourseScreen(app: AppViewModel, user: User, nav: NavHostController, vm: Cour
     }
     val c = s.data
     if (enrolling && c != null) EnrolDialog(c, teacher = user.isTeacher, onDismiss = { enrolling = false }) { p -> vm.enroll(p) { enrolling = false } }
-    if (editing && c != null) CourseEditorDialog(c, onDismiss = { editing = false }, onDelete = { editing = false; vm.delete() }) { name, price, grade, days, desc, pub, arch ->
-        editing = false; vm.save(name, price, grade, days, desc, pub, arch)
+    val lists by vm.lists.collectAsStateWithLifecycle()
+    if (editing && c != null) CourseEditorDialog(c, lists, onDismiss = { editing = false }, onDelete = { editing = false; vm.delete() }) { name, price, grade, days, desc, pub, arch, extras ->
+        editing = false; vm.save(name, price, grade, days, desc, pub, arch, extras)
     }
     if (confirmCancel) ConfirmDialog("Cancel your request?", "You can enrol again any time.", "Cancel request",
         onConfirm = { confirmCancel = false; vm.cancelRequest() }, onDismiss = { confirmCancel = false })
@@ -351,7 +386,7 @@ private fun EnrolDialog(c: Course, teacher: Boolean, onDismiss: () -> Unit, onSe
                 }
                 if (form.freeRequest) Text("The admin decides whether to give you this course for free. You can view it once approved, but only its teachers can change it.",
                     style = MaterialTheme.typography.bodyMedium)
-                else PaymentFields(form, c.paymentInstructions)
+                else PaymentFields(form, c.paymentInstructions, c.paymentAccounts)
                 OutlinedTextField(form.note, { form.note = it.take(500) }, label = { Text(if (form.freeRequest) "Why do you need it? (optional)" else "Message (optional)") },
                     minLines = 2, modifier = Modifier.fillMaxWidth())
                 if (!form.freeRequest) Text("The admin checks the screenshot and unlocks the course, usually within a few hours.", style = MaterialTheme.typography.bodySmall,
@@ -363,8 +398,11 @@ private fun EnrolDialog(c: Course, teacher: Boolean, onDismiss: () -> Unit, onSe
 }
 
 @Composable
-fun CourseEditorDialog(c: Course?, onDismiss: () -> Unit, onDelete: (() -> Unit)?,
-                       onSave: (name: String, price: Double, grade: String?, days: Int?, desc: String?, published: Boolean, archived: Boolean) -> Unit) {
+fun CourseEditorDialog(c: Course?, lists: site.learnfastacademy.app.domain.model.Lookups?, onDismiss: () -> Unit, onDelete: (() -> Unit)?,
+                       onSave: (name: String, price: Double, grade: String?, days: Int?, desc: String?, published: Boolean, archived: Boolean, extras: CourseExtras) -> Unit) {
+    var typeId by rememberSaveable { mutableStateOf(c?.courseTypeId) }
+    var categoryId by rememberSaveable { mutableStateOf(c?.categoryId) }
+    var duration by rememberSaveable { mutableStateOf(c?.durationText.orEmpty()) }
     var name by rememberSaveable { mutableStateOf(c?.name.orEmpty()) }
     var price by rememberSaveable { mutableStateOf(c?.price?.toLong()?.toString().orEmpty()) }
     var grade by rememberSaveable { mutableStateOf(c?.grade.orEmpty()) }
@@ -390,17 +428,38 @@ fun CourseEditorDialog(c: Course?, onDismiss: () -> Unit, onDelete: (() -> Unit)
                 }
                 if (limited) OutlinedTextField(days, { days = it.filter(Char::isDigit).take(4) }, label = { Text("Days of access") }, supportingText = { Text("e.g. 30, 90 or 365. Students can renew.") },
                     singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
+                LookupPicker("Course type", lists?.courseType.orEmpty(), typeId) { typeId = it }
+                LookupPicker("Freelancing / professional category", lists?.freelanceCategory.orEmpty(), categoryId) { categoryId = it }
+                OutlinedTextField(duration, { duration = it.take(60) }, label = { Text("Course duration (optional)") }, placeholder = { Text("e.g. 8 weeks") },
+                    singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(desc, { desc = it.take(5000) }, label = { Text("What students get") }, minLines = 3, modifier = Modifier.fillMaxWidth())
                 Row(verticalAlignment = Alignment.CenterVertically) { Switch(pub, { pub = it }); Spacer(Modifier.width(8.dp)); Text("Published (students can see it)") }
                 if (c != null) Row(verticalAlignment = Alignment.CenterVertically) { Switch(arch, { arch = it }); Spacer(Modifier.width(8.dp)); Text("Archived") }
                 if (onDelete != null) TextButton({ confirmDelete = true }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text("Delete course") }
             }
         },
-        confirmButton = { Button({ onSave(name, price.toDoubleOrNull() ?: 0.0, grade.ifBlank { null }, if (limited) days.toIntOrNull() else null, desc.ifBlank { null }, pub, arch) }, enabled = ok) {
+        confirmButton = { Button({ onSave(name, price.toDoubleOrNull() ?: 0.0, grade.ifBlank { null }, if (limited) days.toIntOrNull() else null, desc.ifBlank { null }, pub, arch,
+            CourseExtras(typeId, categoryId, duration.ifBlank { null })) }, enabled = ok) {
             Text(if (c == null) "Create" else "Save") } },
         dismissButton = { TextButton(onDismiss) { Text("Cancel") } })
     if (confirmDelete) ConfirmDialog("Delete this course?", "Its subjects, chapters, videos and notes are deleted too. Courses with enrolments can only be archived.",
         onConfirm = { confirmDelete = false; onDelete?.invoke() }, onDismiss = { confirmDelete = false })
+}
+
+/** v1.6 drop-down for an admin-managed list; null = none. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun LookupPicker(label: String, items: List<site.learnfastacademy.app.domain.model.LookupItem>, selected: Long?, onPick: (Long?) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    ExposedDropdownMenuBox(open, { open = it }) {
+        OutlinedTextField(items.firstOrNull { it.id == selected }?.name ?: "— None —", {}, readOnly = true, label = { Text(label) },
+            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(open) },
+            modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable))
+        ExposedDropdownMenu(open, { open = false }) {
+            DropdownMenuItem({ Text("— None —") }, { onPick(null); open = false })
+            items.forEach { i -> DropdownMenuItem({ Text(i.name) }, { onPick(i.id); open = false }) }
+        }
+    }
 }
 
 // ============================================================ admin: enrolments

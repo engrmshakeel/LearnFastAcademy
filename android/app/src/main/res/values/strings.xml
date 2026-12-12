@@ -3,4 +3,5 @@
     <string name="app_version_label">Version 1.0</string>
     <string name="channel_transfers">Downloads &amp; uploads</string>
     <string name="channel_notices">Tuition notices</string>
+    <string name="channel_updates">App updates</string>
 </resources>

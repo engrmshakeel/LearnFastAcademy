@@ -73,3 +73,15 @@ import kotlinx.serialization.Serializable
 // v1.5
 @Serializable object TeacherRequestsRoute
 @Serializable data class MeetRoute(val liveClassId: Long)
+// v1.6
+@Serializable object FreelancingRoute
+@Serializable object NotificationsRoute
+@Serializable object AdminPaymentsRoute
+// v1.8
+@Serializable object IntegrationsRoute
+@Serializable object AcademyContactRoute
+// v1.9
+@Serializable object NewsRoute
+@Serializable data class NewsPostRoute(val id: Long)
+@Serializable data class NewsEditorRoute(val id: Long = 0)
+@Serializable object TeachersRoute

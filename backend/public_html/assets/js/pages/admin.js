@@ -1,8 +1,12 @@
-import { html, mount, $, get, post, put, patch, del, modal, toast, confirmBox, ago, fmtDate, session, showFormError, clearFormErrors } from '../core.js?v=15';
-import { header, isAdmin, isMainAdmin, empty, route, roleLabel, nav, loadSession, state } from '../app.js?v=15';
-import { urlTabs, onClick } from './_ui.js?v=15';
-import { enrolmentsTab } from './courses.js?v=15';
-import { requestsTab } from './requests.js?v=15';
+import { html, mount, $, get, post, put, patch, del, modal, toast, confirmBox, ago, fmtDate, session, showFormError, clearFormErrors } from '../core.js?v=21';
+import { header, isAdmin, isMainAdmin, empty, route, roleLabel, nav, loadSession, state, can } from '../app.js?v=21';
+import { urlTabs, onClick } from './_ui.js?v=21';
+import { enrolmentsTab } from './courses.js?v=21';
+import { loadAcademy } from './payment.js?v=21';
+import { requestsTab } from './requests.js?v=21';
+import { paymentsTab } from './fees.js?v=21';
+import { integrationsTab } from './integrations.js?v=21';
+import { teachersTab } from './teachers.js?v=21';
 
 const RULES = [
   ['student_signup_enabled', 'Student sign-up', 'New students can create an account on the website and app.'],
@@ -15,9 +19,10 @@ const RULES = [
   ['live_classes_enabled', 'Live online classes', 'Students can see and join live video classes. Teachers can still schedule them.'],
   ['courses_enabled', 'Paid courses', 'Students can see the course catalog and send enrolment requests. Enrolled students keep their lessons.'],
   ['lead_forms_enabled', 'Find a tutor / Become a tutor forms', 'The public ad pages accept new requests (TikTok and other ads).'],
+  ['notifications_required', 'Phone notifications are required', 'On: the Android app asks everyone to allow notifications and cannot be used until they do. Off: each user chooses.'],
 ];
 // New students always get into their panel; each class or course they want is approved under "Requests".
-const GROUPS = [['Sign-up & approval', 0, 3], ['Students', 3, 4], ['Discussion, classes & courses', 4, 9], ['Website & ads', 9, 10]];
+const GROUPS = [['Sign-up & approval', 0, 3], ['Students', 3, 4], ['Discussion, classes & courses', 4, 9], ['Website & ads', 9, 10], ['Android app', 10, 11]];
 
 const statusBadge = (u) => !u.is_active ? html`<span class="badge bad">Inactive</span>`
   : u.approval_status === 'pending' ? html`<span class="badge warn">Pending</span>`
@@ -32,8 +37,12 @@ const userRow = (u) => html`<a class="li" href="/app/admin/users/${u.id}" data-l
 /** Details from the sign-up form, shown on approval cards and the user page. */
 const details = (u) => {
   const p = u.profile || {};
-  const rows = [['Class', p.class_level], ['Subjects', p.subjects], ['Timing', p.preferred_timing], ['Parent', [p.parent_name, u.guardian_phone].filter(Boolean).join(' · ')],
-    ['WhatsApp', u.whatsapp], ['Area', p.area], ['Qualification', p.qualification], ['Experience', p.experience_years != null ? p.experience_years + ' years' : ''], ['About', p.bio], ['Email', u.email]]
+  const rows = [['Student ID', u.role === 'student' ? u.student_code : ''], ['Username', u.username], ['Class', p.class_level], ['Subjects', p.subjects],
+    ['Timing', p.preferred_timing], ["Father's name", p.father_name], ['School', p.school],
+    ['Parent / Guardian', [p.parent_name, u.guardian_phone].filter(Boolean).join(' · ')], ['Guardian WhatsApp', p.guardian_whatsapp],
+    ['WhatsApp', u.whatsapp], ['Date of birth', p.dob ? fmtDate(p.dob) : ''], ['Gender', p.gender ? p.gender[0].toUpperCase() + p.gender.slice(1) : ''],
+    ['Area', p.area], ['Qualification', p.qualification], ['Experience', p.experience_years != null ? p.experience_years + ' years' : ''],
+    ['Professional skills', [p.skills, p.other_skills].filter(Boolean).join(', ')], ['About', p.bio], ['Email', u.email]]
     .filter(([, v]) => v);
   return rows.length ? html`<dl class="kv">${rows.map(([k, v]) => html`<dt>${k}</dt><dd>${v}</dd>`)}</dl>` : '';
 };
@@ -70,26 +79,33 @@ export async function approvals({ el }) {
 
 export async function admin({ el, query }) {
   if (!isAdmin()) { header({ title: 'Admin panel' }); mount(el, empty('🔒', 'Admins only', 'This page is for the academy admin.')); return; }
-  const tab = ['approvals', 'users', 'access', 'leads', 'enrolments', 'teachers'].includes(query.tab) ? query.tab : 'approvals';
+  // v1.6: a co-admin sees only the tabs their permissions allow
+  const allowed = { access: can('settings.manage'), lists: can('settings.manage'), leads: can('leads.manage'), audit: can('audit.view'), payments: can('fees.manage'), keys: isMainAdmin(), teachers_list: can('users.manage') || isMainAdmin() };
+  const tab = ['approvals', 'users', 'access', 'leads', 'enrolments', 'payments', 'teachers', 'lists', 'audit', 'keys', 'teachers_list'].includes(query.tab) && allowed[query.tab] !== false ? query.tab : 'approvals';
   header({ title: 'Admin panel', sub: isMainAdmin() ? 'Approvals, accounts, access rules and ad leads' : 'Co-admin · approvals, accounts, access rules and ad leads' });
   const s = await get('/admin/summary');
   const stat = (ic, v, l, g) => html`<div class="stat ${g}"><div class="ic">${ic}</div><div class="v">${v}</div><div class="l">${l}</div></div>`;
   mount(el, html`<div class="stats" style="margin-bottom:16px">${stat('🎓', s.students, 'Students', 'ocean')}${stat('🧑‍🏫', s.teachers, 'Teachers', 'grape')}
-      ${stat('⏳', s.pending, 'Waiting', 'sunset')}${stat('👥', s.batches, 'Batches', 'mint')}${stat('💬', s.messages_today, 'Messages today', 'royal')}${stat('📈', s.leads_new ?? 0, 'New ad leads', 'rose')}${stat('🎥', s.live_now ?? 0, 'Live now', 'ocean')}${stat('✋', s.enrollments_pending ?? 0, 'Join requests', 'grape')}${stat('🧑‍🏫', s.teacher_requests_pending ?? 0, 'Teacher requests', 'sunset')}</div>
-    ${urlTabs([['approvals', `Approvals${s.pending ? ' (' + s.pending + ')' : ''}`], ['users', 'All users'], ['access', 'Access rules'], ['leads', `Ad leads${s.leads_new ? ' (' + s.leads_new + ')' : ''}`], ['enrolments', `Requests${s.enrollments_pending ? ' (' + s.enrollments_pending + ')' : ''}`], ['teachers', `Teacher requests${s.teacher_requests_pending ? ' (' + s.teacher_requests_pending + ')' : ''}`]], tab)}<div id="tab"></div>`);
+      ${stat('⏳', s.pending, 'Waiting', 'sunset')}${stat('👥', s.batches, 'Batches', 'mint')}${stat('💬', s.messages_today, 'Messages today', 'royal')}${stat('📈', s.leads_new ?? 0, 'New ad leads', 'rose')}${stat('🎥', s.live_now ?? 0, 'Live now', 'ocean')}${stat('✋', s.enrollments_pending ?? 0, 'Join requests', 'grape')}${stat('🧑‍🏫', s.teacher_requests_pending ?? 0, 'Teacher requests', 'sunset')}${can('fees.manage') ? stat('💳', s.payments_pending ?? 0, 'Fee payments', 'mint') : ''}</div>
+    ${urlTabs([['approvals', `Approvals${s.pending ? ' (' + s.pending + ')' : ''}`], ['users', 'All users'], ['teachers_list', '🧑‍🏫 Teachers'], ['access', 'Access rules'], ['leads', `Ad leads${s.leads_new ? ' (' + s.leads_new + ')' : ''}`], ['enrolments', `Requests${s.enrollments_pending ? ' (' + s.enrollments_pending + ')' : ''}`], ['payments', `Fee payments${s.payments_pending ? ' (' + s.payments_pending + ')' : ''}`], ['teachers', `Teacher requests${s.teacher_requests_pending ? ' (' + s.teacher_requests_pending + ')' : ''}`], ['lists', 'Lists'], ['audit', 'Activity log'], ['keys', '🔐 Integrations']].filter(([k]) => allowed[k] !== false), tab)}<div id="tab"></div>`);
   const box = $('#tab', el);
   if (tab === 'approvals') return approvalList(box);
   if (tab === 'access') return accessRules(box, s.settings);
   if (tab === 'leads') return leads(box, query);
   if (tab === 'enrolments') return enrolmentsTab(box, query);
   if (tab === 'teachers') return requestsTab(box, query, { tab: 'teachers' });
+  if (tab === 'lists') return listsTab(box, query);
+  if (tab === 'payments') return paymentsTab(box, query);
+  if (tab === 'audit') return auditTab(box, query);
+  if (tab === 'keys') return integrationsTab(box);
+  if (tab === 'teachers_list') return teachersTab(box, query);
   return users(box, query);
 }
 
 async function users(el, query) {
   const role = query.role || '', status = query.status || '', q = query.q || '';
   mount(el, html`<form class="row wrap" id="filters" style="margin-bottom:12px">
-      <input class="input grow" type="search" name="q" value="${q}" placeholder="Search name, phone, roll no…" aria-label="Search users">
+      <input class="input grow" type="search" name="q" value="${q}" placeholder="Search name, phone, username, roll no…" aria-label="Search users">
       <select class="input" name="role" aria-label="Role" style="max-width:160px">${[['', 'All roles'], ['student', 'Students'], ['teacher', 'Teachers'], ['admin', 'Admin']].map(([v, l]) => html`<option value="${v}" ${v === role ? 'selected' : ''}>${l}</option>`)}</select>
       <select class="input" name="status" aria-label="Status" style="max-width:160px">${[['', 'Any status'], ['approved', 'Approved'], ['pending', 'Pending'], ['rejected', 'Rejected'], ['inactive', 'Inactive']].map(([v, l]) => html`<option value="${v}" ${v === status ? 'selected' : ''}>${l}</option>`)}</select>
       <button class="btn tonal">Filter</button></form><div id="list">${'…'}</div>`);
@@ -101,6 +117,57 @@ async function users(el, query) {
   });
   const list = await get('/admin/users', { role, status, q, limit: 200 });
   mount($('#list', el), list.length ? html`<div class="card flush">${list.map(userRow)}</div>` : empty('🔎', 'No users found', 'Try a different search.'));
+}
+
+const field = (name, label, value) => html`<label class="field"><span>${label}</span><input class="input" name="${name}" value="${value || ''}" autocomplete="off"></label>`;
+
+// ------------------------------------------------------------------ v1.6 managed lists and activity log
+const LISTS = [['class_level', 'Class levels', 'Shown on student sign-up.'], ['subject', 'Subjects', 'Shown on sign-up. Use a group such as "Arabic and Quran Education".'],
+  ['course_type', 'Course types', 'Used to sort paid courses.'], ['freelance_category', 'Freelancing & professional categories', 'Courses with a category appear in Freelancing & Professional Skills.'],
+  ['teacher_skill', 'Teacher professional skills', 'Shown on teacher sign-up.']];
+
+async function listsTab(el, query) {
+  const kind = LISTS.some(([k]) => k === query.kind) ? query.kind : 'class_level';
+  const all = await get('/admin/lookups');
+  const items = all[kind] || [];
+  const [, title, hint] = LISTS.find(([k]) => k === kind);
+  mount(el, html`<div class="chips" style="margin-bottom:12px">${LISTS.map(([k, t]) => html`<a class="chip ${k === kind ? 'on' : ''}" href="/app/admin?tab=lists&kind=${k}" data-link>${t}</a>`)}</div>
+    <div class="card"><div class="spread"><div><div class="t">${title}</div><div class="small muted">${hint}</div></div><button class="btn sm" id="addItem">＋ Add</button></div></div>
+    <div class="card flush" style="margin-top:10px">${items.length ? items.map((x) => html`<div class="li">
+      <span class="small muted" style="width:28px">${x.seq}</span>
+      <span class="grow"><span class="t" style="${x.is_active ? '' : 'opacity:.5;text-decoration:line-through'}">${x.name}</span>${x.group ? html`<br><span class="small muted">${x.group}</span>` : ''}</span>
+      ${x.is_active ? '' : html`<span class="badge">Off</span>`}
+      <button class="btn ghost sm" data-edit="${x.id}">Edit</button>
+      <button class="btn ghost sm" data-flip="${x.id}">${x.is_active ? 'Switch off' : 'Switch on'}</button>
+      <button class="btn ghost sm" data-del="${x.id}" style="color:var(--error)">Delete</button></div>`) : html`<div class="li small muted">No items yet.</div>`}</div>`);
+  const find = (id) => items.find((x) => String(x.id) === String(id));
+  const form = (x = null) => modal({ title: x ? 'Edit item' : 'Add to ' + title, submit: x ? 'Save' : 'Add',
+    body: html`${field('name', 'Name', x?.name)}${kind === 'subject' ? field('group', 'Group (optional)', x?.group) : ''}${field('seq', 'Order (number)', x ? String(x.seq) : '')}`,
+    onSubmit: async (fd) => {
+      const body = { name: fd.get('name'), seq: fd.get('seq') ? Number(fd.get('seq')) : undefined };
+      if (kind === 'subject') body.group = fd.get('group') || null;
+      if (x) await patch(`/admin/lookups/${x.id}`, body); else await post('/admin/lookups', { kind, ...body });
+      toast('Saved'); route();
+    } });
+  $('#addItem', el).addEventListener('click', () => form());
+  onClick(el, '[data-edit]', (d) => form(find(d.edit)));
+  onClick(el, '[data-flip]', async (d) => { const x = find(d.flip); await patch(`/admin/lookups/${x.id}`, { is_active: !x.is_active }); route(); });
+  onClick(el, '[data-del]', async (d) => {
+    const x = find(d.del);
+    if (!(await confirmBox(`Delete "${x.name}"?`, 'If courses still use it, it is switched off instead so they keep it.'))) return;
+    const r = await del(`/admin/lookups/${x.id}`); toast(r?.message || 'Deleted'); route();
+  });
+}
+
+async function auditTab(el, query) {
+  const list = await get('/admin/audit', { action: query.action || '', limit: 100 });
+  const label = (a) => a.action.replace(/[._]/g, ' ');
+  mount(el, html`<p class="small muted" style="margin-top:0">Important admin actions: approvals, account changes, fees, settings, deletions. Newest first.</p>
+    ${list.length ? html`<div class="card flush">${list.map((a) => html`<div class="li"><span class="bub sm royal">🧾</span>
+      <span class="grow"><span class="t">${label(a)}</span>${a.target_type ? html` <span class="small muted">${a.target_type} #${a.target_id ?? ''}</span>` : ''}<br>
+        <span class="small muted">${a.user_name || 'System'} · ${fmtDate(a.created_at, true)}</span>
+        ${a.details ? html`<br><code class="small" style="white-space:pre-wrap;word-break:break-word">${JSON.stringify(a.details).slice(0, 300)}</code>` : ''}</span></div>`)}</div>`
+      : empty('🧾', 'No activity yet', 'Admin actions will be listed here.')}`);
 }
 
 async function accessRules(el, settings) {
@@ -116,9 +183,18 @@ async function accessRules(el, settings) {
         <div class="hint">From TikTok Ads Manager → Tools → Events → Web events. Used only on the Find a tutor and Become a tutor pages; leave empty to send nothing to TikTok.</div></label>
       <div class="row wrap"><button class="btn tonal">Save Pixel ID</button>
         <a class="btn ghost sm" href="/find-tutor" target="_blank" rel="noopener">Open Find a tutor ↗</a><a class="btn ghost sm" href="/become-tutor" target="_blank" rel="noopener">Open Become a tutor ↗</a></div></form>
-    <div class="sec">Fees for classes and paid courses</div>
+    <div class="sec">Payment accounts</div>
+    <form class="card stack" id="accounts" novalidate><div class="form-err"></div>
+      <div class="small muted">Shown on Fees &amp; Payments, class join and paid-course checkout, with copy buttons. Leave a number empty to hide that method.</div>
+      <div class="form-grid">${field('jazzcash_number', 'JazzCash account / mobile number', site.jazzcash_number)}${field('jazzcash_title', 'JazzCash account holder', site.jazzcash_title)}</div>
+      <div class="form-grid">${field('bank_name', 'Bank name', site.bank_name)}${field('bank_title', 'Bank account title', site.bank_title)}</div>
+      ${field('bank_account', 'Bank account number', site.bank_account)}
+      <div class="form-grid">${field('academy_phone', 'Official academy contact number', site.academy_phone)}${field('academy_whatsapp', 'Academy WhatsApp number', site.academy_whatsapp)}</div>
+      <div class="small muted">The WhatsApp number is shown on the website and in the app, and is added to messages sent to parents.</div>
+      <div class="row wrap"><button class="btn tonal">Save payment accounts</button></div></form>
+    <div class="sec">Extra payment instructions (optional)</div>
     <form class="card stack" id="payinfo" novalidate><div class="form-err"></div>
-      <label class="field"><span>Payment details shown to students</span><textarea class="input" name="course_payment_instructions" rows="4" placeholder="e.g. JazzCash / Easypaisa: 0300-0000000 (Account name)&#10;Bank: Meezan Bank, IBAN PK00 MEZN 0000 0000 0000 0000&#10;Send the transaction ID in the form.">${site.course_payment_instructions || ''}</textarea>
+      <label class="field"><span>Extra payment details shown to students</span><textarea class="input" name="course_payment_instructions" rows="4" placeholder="e.g. JazzCash / Easypaisa: 0300-0000000 (Account name)&#10;Bank: Meezan Bank, IBAN PK00 MEZN 0000 0000 0000 0000&#10;Send the transaction ID in the form.">${site.course_payment_instructions || ''}</textarea>
         <div class="hint">Students see this when they ask to join a class or enrol in a paid course. Approve them in the Requests tab.</div></label>
       <div class="row wrap"><button class="btn tonal">Save payment details</button><a class="btn ghost sm" href="/app/courses" data-link>🎓 Manage courses</a></div></form>`);
   el.querySelectorAll('[data-key]').forEach((cb) => cb.addEventListener('change', async () => {
@@ -130,6 +206,12 @@ async function accessRules(el, settings) {
   $('#pixel', el).addEventListener('submit', async (e) => {
     e.preventDefault(); const f = e.target; clearFormErrors(f); $('.form-err', f).innerHTML = '';
     try { const r = await put('/admin/site-settings', { tiktok_pixel_id: f.tiktok_pixel_id.value.trim() }); f.tiktok_pixel_id.value = r.tiktok_pixel_id; toast(r.tiktok_pixel_id ? 'TikTok Pixel saved' : 'TikTok Pixel removed'); }
+    catch (err) { showFormError(f, err); }
+  });
+  $('#accounts', el).addEventListener('submit', async (e) => {
+    e.preventDefault(); const f = e.target; clearFormErrors(f); $('.form-err', f).innerHTML = '';
+    const body = {}; for (const k of ['jazzcash_number', 'jazzcash_title', 'bank_name', 'bank_title', 'bank_account', 'academy_phone', 'academy_whatsapp']) body[k] = f[k].value.trim();
+    try { await put('/admin/site-settings', body); toast('Payment accounts saved'); loadAcademy(true); }
     catch (err) { showFormError(f, err); }
   });
   $('#payinfo', el).addEventListener('submit', async (e) => {
@@ -187,6 +269,26 @@ async function leads(el, query) {
   onClick(box, '[data-ldel]', async (d) => { if (await confirmBox('Delete this request?', 'This cannot be undone.')) { await del(`/admin/leads/${d.ldel}`); toast('Deleted'); route(); } });
 }
 
+/** v1.6 main admin: switch individual permissions of a teacher or co-admin on and off (saved at once). */
+async function permissionsPanel(box, u) {
+  const p = await get(`/admin/users/${u.id}/permissions`);
+  const group = (g, title, hint) => {
+    const list = p.permissions.filter((x) => x.group === g);
+    return list.length ? html`<div class="card"><div class="t">${title}</div><div class="small muted" style="margin-bottom:8px">${hint}</div><div class="stack">
+      ${list.map((x) => html`<label class="row" style="justify-content:space-between;cursor:pointer;gap:16px">
+        <span><span class="t">${x.label}</span><br><span class="small muted">${x.hint}${x.customised ? '' : ' · default'}</span></span>
+        <span class="switch"><input type="checkbox" data-perm="${x.key}" ${x.allowed ? 'checked' : ''} ${p.editable ? '' : 'disabled'} aria-label="${x.label}"><i></i></span></label>`)}</div></div>` : '';
+  };
+  mount(box, html`${p.is_co_admin ? group('admin', 'Admin panel (co-admin)', 'What this co-admin may do in the admin panel. The server refuses anything switched off.') : ''}
+    ${group('teacher', 'Teaching', 'Applies to this teacher in the app and on the website.')}`);
+  box.querySelectorAll('[data-perm]').forEach((cb) => cb.addEventListener('change', async () => {
+    cb.disabled = true;
+    try { await put(`/admin/users/${u.id}/permissions`, { [cb.dataset.perm]: cb.checked }); toast(`${cb.closest('label').querySelector('.t').textContent}: ${cb.checked ? 'allowed' : 'not allowed'}`); }
+    catch (e) { cb.checked = !cb.checked; toast(e.message, true); }
+    finally { cb.disabled = false; }
+  }));
+}
+
 export async function adminUser({ el, params }) {
   header({ title: 'User', back: '/admin?tab=users' });
   if (!isAdmin()) { mount(el, empty('🔒', 'Admins only')); return; }
@@ -200,7 +302,8 @@ export async function adminUser({ el, params }) {
     ${details(u)}</div>
     ${u.role === 'teacher' && isMainAdmin() ? html`<div class="sec">Admin access</div><div class="card"><label class="row" style="justify-content:space-between;cursor:pointer;gap:16px">
       <span><span class="t">Extended admin access (co-admin)</span><br><span class="small muted">${u.name} also gets the admin panel: approvals, all users, access rules and ad leads. Only you can turn this on or off, and co-admins cannot change your account.</span></span>
-      <span class="switch"><input type="checkbox" id="coadmin" ${u.extended_access ? 'checked' : ''} aria-label="Extended admin access"><i></i></span></label></div>` : ''}
+      <span class="switch"><input type="checkbox" id="coadmin" ${u.extended_access ? 'checked' : ''} aria-label="Extended admin access"><i></i></span></label></div>
+    <div class="sec">Permissions</div><div id="perms"><div class="skel"></div></div>` : ''}
     ${u.role === 'student' ? html`<div class="sec spread"><span>Classes & subject teachers</span><a class="btn ghost sm" href="/app/admin?tab=enrolments&status=all&q=${encodeURIComponent(u.phone || u.name)}" data-link>Requests</a></div><div id="stt"><div class="skel"></div></div>` : ''}
     ${isAdm ? html`<div class="banner info" style="margin-top:12px">🛡️ This is the main academy admin account.${isMainAdmin() ? ' Change its password from Settings.' : ''}</div>`
     : locked ? html`<div class="banner info" style="margin-top:12px">🛡️ ${self ? 'This is your account. Ask the main admin to change it.' : 'This teacher is a co-admin. Only the main admin can change their account.'}</div>` : html`
@@ -213,11 +316,12 @@ export async function adminUser({ el, params }) {
       <button class="li" data-do="reset"><span class="bub sm sunset">🔑</span><span class="grow t">Reset password</span></button></div>`}`);
   $('#coadmin', el)?.addEventListener('change', async (e) => {
     const on = e.target.checked; e.target.disabled = true;
-    try { await patch(`/admin/users/${u.id}`, { extended_access: on }); toast(on ? `${u.name} is now a co-admin` : `${u.name} is no longer a co-admin`); }
+    try { await patch(`/admin/users/${u.id}`, { extended_access: on }); toast(on ? `${u.name} is now a co-admin` : `${u.name} is no longer a co-admin`); route(); }
     catch (err) { e.target.checked = !on; toast(err.message, true); }
     finally { e.target.disabled = false; }
   });
   if (u.role === 'student') studentTeachers($('#stt', el), u).catch((e) => mount($('#stt', el), html`<div class="card small muted">${e.message}</div>`));
+  if ($('#perms', el)) permissionsPanel($('#perms', el), u).catch((e) => mount($('#perms', el), html`<div class="card small muted">${e.message}</div>`));
   onClick(el, '[data-do]', async (d) => {
     const act = d.do;
     if (act === 'approve' || act === 'reject') {

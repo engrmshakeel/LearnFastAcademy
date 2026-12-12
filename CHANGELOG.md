@@ -1,5 +1,121 @@
 # Changelog
 
+## Version 1.9 (versionCode 9)
+
+- **News**: `news_posts` / `news_media` (`cron/migrate_v19.php`), `GET /news`, `GET /news/{id}`, `POST|PATCH|DELETE /news/{id}`
+  (admin with the new `news.manage` permission). Text with links, pictures (`news_image`, 10 MB) and videos (`news_video`,
+  500 MB, resumable upload) or a YouTube / web link; drafts, pinning. Pictures and videos of published posts are readable by
+  every signed-in user. Publishing (first time) notifies everyone. Web: sidebar **News**, post pages, editor, latest post on
+  Home. App: More → News, latest post on Home, editor with picture / video upload.
+- **Notifications for new content**: notices (class or everyone), homework, published tests, newly published courses and
+  News now create inbox notifications (`Notify::everyone`). The Android app's background sync (every 30 min) shows new inbox
+  items as phone notifications that open the matching screen when tapped.
+- **Notifications required** (`notifications_required` access rule, default off): on = the Android app shows a full-screen
+  notice until notifications are allowed (Android 13+ permission or phone settings); off = users are asked once.
+- **Teacher management**: `GET|POST /admin/teacher-accounts`, `DELETE /admin/teacher-accounts/{id}?confirm_name=` (`users.manage`).
+  Add a teacher (approved, temporary password); delete after typing the name — everything the teacher created (classes,
+  lessons, tests, files, notices, live classes …) moves to the main admin first; subjects become "no teacher". Web: Admin → Teachers.
+  App: Admin → Teachers tab / Access → Teachers.
+- **Archive / delete**: web class editor gains "Delete class…" (type the name); the app's class page gains Archive / Delete.
+  Courses already had archive and delete (delete only without enrolments).
+- **Tests from CSV in the app**: Tasks → Tests & MCQs → **From CSV** creates the test and opens the import (validate, preview, import).
+- **App updates**: the update dialog appears once per version (start-up, returning to the app, or a phone notification from the
+  background check); after that a red notice on top and a red dot on More stay until the update is installed.
+  "Download in background" downloads with a progress notification, checks the SHA-256, then notifies "ready — tap to install"
+  (Android always asks the user to confirm the install).
+- **Collapsing headers** on every main tab (Library, Content, Tasks, Progress, Students), as on the admin panel in 1.7.
+
+## Version 1.8 (versionCode 8)
+
+- **WhatsApp to parents (free "one tap", no WhatsApp API)**: `POST /admin/whatsapp/prepare {kind: invoice|receipt|report, id}`
+  returns the parent's number (Parent / Guardian WhatsApp, else parent phone, as 92…), the message and `wa_url` / `app_url`.
+  The app and website open WhatsApp with the chat and text ready; the admin presses Send. Every prepared message is logged
+  (`whatsapp_log`, `GET /admin/whatsapp/log`). Buttons: fee records, invoice page, approved payments (receipt), student
+  (progress report: attendance last 30 days, recent tests, fee balance). Invoice / receipt need `fees.manage`.
+- **Share links**: `https://learnfastacademy.site/share/?k=…&id=…&e=…&t=…` (HMAC-signed, 60 days) open a printable copy
+  (Print / save as PDF) without signing in, via public `GET /share/{kind}/{id}`. No phone numbers are shown; receipts only
+  after approval.
+- **Live classes (Android)**: the JaaS room now loads directly in the WebView (no iframe on a learnfastacademy.site page,
+  which needed third-party cookies and stayed blank on many phones). Loading screen, "still loading" hint after 20 s,
+  "Open in browser" fallback, leaving after hang-up, and recovery if the WebView renderer stops. Website: loading
+  indicator behind the room and an "Open the class in a new tab" link if it takes long.
+- **Integrations (main admin only)**: Admin → Integrations (web) / Admin → Access → Integrations & API keys (app) for JaaS,
+  WhatsApp Business Cloud API (stored only — automatic sending stays off until approved), Zoom, Google and SMTP.
+  Values are encrypted (AES-256-GCM, key derived from `jwt_secret`) in `integration_keys`; secrets are never returned (masked
+  only); the audit log records field names only. JaaS keys saved here win over `config/jaas.php`; "Test keys" signs a token.
+- **Academy WhatsApp number** (`academy_whatsapp` site setting) is editable on the website and in the app (Admin → Access →
+  Academy WhatsApp & payment accounts, which also edits JazzCash and bank details); `/site/config` returns
+  `academy_whatsapp` and `academy_whatsapp_intl`, used by payment screens and parent messages.
+- Upgrade: run `cron/migrate_v18.php` once (adds `integration_keys`, `whatsapp_log`).
+
+## Version 1.7 (versionCode 7)
+
+- **In-app updates (Android)**: More → App → **Check for updates**, plus a quiet check when the app opens. The app reads
+  `GET /app/version` (now with `download_url`, `apk_sha256`, `apk_size`, `release_notes`), downloads the signed APK from
+  `learnfastacademy.site/download/`, verifies its SHA-256 and opens Android's installer (asks once for "Install unknown apps").
+  Android accepts it only when it is signed with the academy's release key.
+- **Release files**: `public_html/download/LearnFastAcademy-<version>.apk` and `download/latest.json`
+  (`{version_name, version_code, file, sha256, size, notes}`) drive the update check; no code change per release.
+- **Website**: the home page shows the real version (was stuck at 1.4) and a **Download the Android app** link to the latest APK.
+- **Paid Courses** now include Freelancing & Skills: filters All / Academic / Freelancing & Skills with skill chips (web and app).
+  The separate Freelancing menu item and home card are gone; old `/app/freelancing` links open the filter.
+- **Android admin panel**: the header and the stat tiles slide away while the list scrolls (and return at its top); the class picker
+  that had no use there is removed.
+
+## Version 1.6 (versionCode 6) — stage 3: invoices and fee payments
+
+- **Invoices**: `fee_records` is now the invoice ledger (`invoice_no` INV-YYYYMM-00042, `paid_amount`, `issued_at`,
+  `last_payment_at`; `cron/migrate_v16_3.php` numbers existing records and balances paid ones). Admin → Fee records →
+  **Generate invoices** creates one per active student at the class's monthly fee, never twice (`POST /admin/invoices/generate`).
+- **Payment submission** (`POST /payments`, students): invoice (or general payment), amount, JazzCash / Bank Al Habib,
+  transaction ID, payment date and the required screenshot (read on the device to fill the form). Student details are filled in
+  from the account. Saved as **Pending Verification** with a unique reference (PAY-YYMMDD-XXXXXX). The same transaction ID or
+  screenshot cannot be sent twice; a rejected payment can be corrected and sent again.
+- **Verification** (Admin → Fee payments, app More → Fee payments; needs `fees.manage`): screenshot, invoice balance and hints
+  (amount matches, academy account on the receipt, transaction ID on the receipt, duplicates). **Approve** adds the amount to the
+  invoice (partial payments add up; the invoice turns Paid when covered) and issues a receipt number (RCT-YYMM-00042).
+  **Reject** needs a reason; the payment and screenshot are kept. Nothing is ever confirmed from a screenshot alone.
+- **Student dashboard**: pending fee on the home page; Fees & Payments page with invoices, payment options, the form and history.
+- Printable **invoice** and **receipt** pages on the website (Print / save as PDF). Teachers' fee list shows paid amount, last payment
+  date and invoice number (read only). Notifications for new invoices, submissions, approvals and rejections; all decisions logged.
+
+## Version 1.6 (versionCode 6) — stage 2: permissions
+
+- **Per-user permissions** (`user_permissions`, `cron/migrate_v16_2.php`). Co-admins: create/edit batches, classes and subjects;
+  assign teachers; assign students and approve class requests; approve paid-course enrolments; create/edit paid courses; manage
+  accounts; approve teacher requests; change fees; access rules / payment accounts / lists; ad leads; activity log. Every teacher:
+  create their own classes, create student accounts, create live classes.
+- Everything defaults to **on**, so nobody loses access on upgrade; only the **main admin** changes permissions
+  (`GET/PUT /admin/users/{id}/permissions`, website Admin → user → Permissions, app Admin → user).
+- Enforced on the server for every route (`'admin:perm'` / `'teacher:perm'` route guards plus checks inside controllers);
+  `GET /me` returns `permissions` so the web app and Android app hide buttons the user may not use.
+- Permission changes are written to the activity log and the person is notified.
+
+## Version 1.6 (versionCode 6) — stage 1
+
+### New
+- **Freelancing & Professional Skills** (web tab and app screen): paid courses with a professional category (graphic design,
+  web and app development, video editing, AI tools, digital marketing, SEO, e-commerce and more).
+- **Admin-managed lists** (`GET /lookups`, Admin → Lists): class levels (KG … A Level), subjects grouped into General Academic and
+  Arabic & Quran Education, course types, freelancing categories and teacher skills. Items in use are switched off, not deleted.
+- **Fees & Payments**: JazzCash (Muhammad Shakeel, 03004097608) and Bank Al Habib (Muhammad Shakeel, 10960081001678010) shown with
+  working Copy buttons ("Copied Successfully!") on the fees page, class join and course checkout. Editable in Admin → Access rules.
+- **Sign-up fields**: father's name, date of birth, gender, school, Parent / Guardian WhatsApp, optional username (sign in with it),
+  teachers' professional skills and other skills. Duplicate usernames, phones and emails are refused; equal names are fine.
+- **Student ID** (`LFA-00042`, from the account number) on the student home page and profile.
+- **Notifications inbox** (`GET /notifications`, 🔔 bell): enrolment / class approvals and rejections with the reason, live classes,
+  teacher requests, and new sign-ups / payment requests for admins.
+- **Activity log** (`GET /admin/audit`, Admin → Activity log) of approvals, account changes, fees, settings, list changes and deletions.
+- Paid courses have a **course type, category and duration**.
+
+### Changed
+- "Video courses" are now **Paid Courses** everywhere (no data changed).
+- "Parent" fields are labelled **Parent / Guardian**.
+- **Teachers see fees read-only**; only the admin / co-admin changes fee records (`PUT /fees` is admin-only).
+- **Deleting a class** needs the admin and the class name typed in (`?confirm_name=`); archiving is the safe option.
+- Official academy number **0300-4097608** on the About / credits pages (the admin's sign-in number is unchanged).
+- Payment methods offered: JazzCash and Bank Al Habib (older Easypaisa / Other requests still display).
+
 ## Version 1.5 (versionCode 5)
 
 ### New

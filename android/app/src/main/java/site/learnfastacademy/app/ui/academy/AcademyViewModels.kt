@@ -142,8 +142,15 @@ class FeesViewModel @Inject constructor(handle: SavedStateHandle, private val re
 }
 
 @HiltViewModel
-class MyRecordsViewModel @Inject constructor(academy: AcademyRepository, insights: InsightsRepository) : ViewModel() {
+class MyRecordsViewModel @Inject constructor(academy: AcademyRepository, insights: InsightsRepository, api: site.learnfastacademy.app.data.remote.LfaApi) : ViewModel() {
     val attendance = CachedLoader(viewModelScope) { academy.myAttendance() }
     val fees = CachedLoader(viewModelScope) { insights.myFees() }
+    /** v1.6 payment accounts for Fees & Payments (null while loading or offline). */
+    val siteConfig = MutableStateFlow<site.learnfastacademy.app.domain.model.SiteConfig?>(null)
+    init {
+        viewModelScope.launch {
+            (site.learnfastacademy.app.core.network.safeCall { api.siteConfig() } as? site.learnfastacademy.app.core.network.Outcome.Success)?.let { siteConfig.value = it.value }
+        }
+    }
 }
 

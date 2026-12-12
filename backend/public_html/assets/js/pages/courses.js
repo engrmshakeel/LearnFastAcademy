@@ -1,14 +1,16 @@
 // v1.4 paid courses: catalog, course page with enrolment (manual payment approval), admin course editor.
-import { html, mount, $, get, post, patch, del, modal, toast, confirmBox, fmtDate, ago, fileUrl } from '../core.js?v=15';
-import { header, state, isTeacher, isAdmin, empty, route, nav, loadSession } from '../app.js?v=15';
-import { input, onClick, toggle, urlTabs } from './_ui.js?v=15';
-import { approveClass } from './classes.js?v=15';
-import { paymentFields, wirePayment, paymentBody, checkChips } from './payment.js?v=15';
+// v1.6: "Paid Courses" name, course types and freelancing / professional categories from the admin's lists,
+// Freelancing & Professional Skills page, JazzCash / Bank Al Habib accounts with copy buttons.
+import { html, mount, $, get, post, patch, del, modal, toast, confirmBox, fmtDate, ago, fileUrl } from '../core.js?v=21';
+import { header, state, isTeacher, isAdmin, empty, route, nav, loadSession, can } from '../app.js?v=21';
+import { input, onClick, toggle, urlTabs } from './_ui.js?v=21';
+import { approveClass } from './classes.js?v=21';
+import { payAccounts, wireCopy, paymentFields, wirePayment, paymentBody, checkChips } from './payment.js?v=21';
 
 const A = '/app';
 export const rs = (n) => !n ? 'Free' : 'Rs ' + Number(n).toLocaleString('en-PK', { maximumFractionDigits: 0 });
 const accessText = (c) => c.access_days ? `${c.access_days} days access` : 'Lifetime access';
-const METHODS = [['jazzcash', 'JazzCash'], ['easypaisa', 'Easypaisa'], ['bank', 'Bank transfer'], ['cash', 'Cash (paid in person)'], ['other', 'Other'],
+const METHODS = [['jazzcash', 'JazzCash'], ['easypaisa', 'Easypaisa'], ['bank', 'Bank Al Habib'], ['cash', 'Cash (paid in person)'], ['other', 'Other'],
   ['free_request', 'Asks for free access'], ['teacher', 'Added by a teacher'], ['admin', 'Enrolled by admin'], ['free', 'Free course']];
 // v1.5: a teacher who does not teach a course sees it like a student: asks for access (paid, or free) and only views it.
 const viewer = (c) => !isAdmin() && !c.can_edit;
@@ -17,6 +19,8 @@ const wa = (n) => 'https://wa.me/' + String(n || '').replace(/\D/g, '').replace(
 const pl = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
 const RANK = { pending: 0, active: 1 };
 const GRAD = ['royal', 'ocean', 'grape', 'sunset', 'mint', 'rose'];
+let listsCache = null;
+const lists = () => (listsCache ??= get('/lookups').catch(() => ({})));
 
 function myBadge(c) {
   if (isTeacher() && !isAdmin() && c.can_edit) return html`<span class="badge ok">You teach</span>`;
@@ -28,7 +32,8 @@ function myBadge(c) {
 const courseCard = (c) => html`<a class="card course-card" href="${A}/courses/${c.id}" data-link>
   <div class="course-top ${GRAD[c.id % GRAD.length]}"><span class="course-ic">🎓</span><span class="course-price">${rs(c.price)}</span></div>
   <div class="course-body"><div class="spread" style="align-items:flex-start;gap:8px"><div class="t">${c.name}</div>${myBadge(c)}</div>
-    <div class="small muted">${[c.grade && 'Class ' + c.grade, c.teacher_name, accessText(c)].filter(Boolean).join(' · ')}</div>
+    <div class="small muted">${[c.grade && 'Class ' + c.grade, c.teacher_name, c.duration_text, accessText(c)].filter(Boolean).join(' · ')}</div>
+    ${c.category_name || c.course_type_name ? html`<div class="chips" style="margin-top:6px">${c.category_name ? html`<span class="chip">💼 ${c.category_name}</span>` : ''}${c.course_type_name ? html`<span class="chip">🏷️ ${c.course_type_name}</span>` : ''}</div>` : ''}
     <div class="chips" style="margin-top:8px"><span class="chip">🎬 ${pl(c.video_count, 'video')}</span><span class="chip">📄 ${pl(c.material_count, 'book or note', 'books & notes')}</span>${c.test_count ? html`<span class="chip">📝 ${pl(c.test_count, 'test')}</span>` : ''}</div>
     ${c.student_count != null ? html`<div class="small muted" style="margin-top:6px">👥 ${pl(c.student_count, 'student')} enrolled${c.pending_count ? html` · <b style="color:var(--warn,#b45309)">${c.pending_count} waiting</b>` : ''}</div>`
       : c.my_status === 'active' && c.my_expires_at ? html`<div class="small muted" style="margin-top:6px">Access until ${fmtDate(c.my_expires_at)}</div>` : ''}
@@ -36,16 +41,29 @@ const courseCard = (c) => html`<a class="card course-card" href="${A}/courses/${
 
 /** /app/courses — catalog for students; every course (with drafts) for teachers and admins. */
 export async function courses({ el, query }) {
-  header({ title: 'Courses', sub: isTeacher() ? 'Paid courses: videos, books and tests for enrolled students' : 'Learn at your own pace with video courses',
-    actions: isAdmin() ? html`<button class="btn sm" id="new">＋ New course</button>` : '' });
+  header({ title: 'Paid Courses', sub: isTeacher() ? 'Videos, books and tests for enrolled students' : 'Enrol and learn at your own pace',
+    actions: isAdmin() && can('courses.manage') ? html`<button class="btn sm" id="new">＋ New course</button>` : '' });
   $('#new')?.addEventListener('click', () => editor());
   let list;
   try { list = await get('/courses'); } catch (e) { mount(el, empty('🔒', e.message)); return; }
   const tab = !isAdmin() && query.tab === 'mine' ? 'mine' : 'all';
-  const shown = tab === 'mine' ? list.filter((c) => ['active', 'pending', 'expired'].includes(c.my_status)) : list;
+  // v1.7: one Paid Courses section — All / Academic / Freelancing & Skills (courses with a professional category)
+  const kind = ['academic', 'skills'].includes(query.kind) ? query.kind : 'all';
+  const cat = Number(query.cat) || null;
+  let shown = tab === 'mine' ? list.filter((c) => ['active', 'pending', 'expired'].includes(c.my_status)) : list;
+  if (kind === 'skills') shown = shown.filter((c) => c.category_id);
+  if (kind === 'academic') shown = shown.filter((c) => !c.category_id);
+  if (kind === 'skills' && cat) shown = shown.filter((c) => c.category_id === cat);
+  const cats = [...new Map(list.filter((c) => c.category_id).map((c) => [c.category_id, c.category_name])).entries()];
+  const link = (k, c = null) => `${A}/courses?${new URLSearchParams({ ...(tab === 'mine' ? { tab: 'mine' } : {}), ...(k !== 'all' ? { kind: k } : {}), ...(c ? { cat: c } : {}) })}`;
   const off = isTeacher() && state.user?.settings?.courses_enabled === false;
   mount(el, html`${off ? html`<div class="banner error" style="margin-bottom:12px">⚠️ <span>Courses are turned off for students in the access rules. Students cannot see the catalog.</span></div>` : ''}
     ${!isAdmin() ? urlTabs([['all', 'All courses'], ['mine', 'My courses']], tab) : ''}
+    <div class="chips" style="margin-bottom:10px">${[['all', '🎓 All courses'], ['academic', '📘 Academic'], ['skills', '💼 Freelancing & Skills']].map(([k, l]) =>
+      html`<a class="chip ${kind === k ? 'on' : ''}" href="${link(k)}" data-link>${l}</a>`)}</div>
+    ${kind === 'skills' && cats.length ? html`<div class="chips" style="margin-bottom:12px"><a class="chip ${cat ? '' : 'on'}" href="${link('skills')}" data-link>All skills</a>
+      ${cats.map(([id, n]) => html`<a class="chip ${cat === id ? 'on' : ''}" href="${link('skills', id)}" data-link>${n}</a>`)}</div>` : ''}
+    ${kind === 'skills' ? html`<div class="banner info" style="margin-bottom:12px">💼 <span>Freelancing, design, web and app development, video editing, AI tools, digital marketing and more — enrol like any paid course.</span></div>` : ''}
     ${isTeacher() && !isAdmin() && tab === 'all' ? html`<div class="banner info" style="margin-bottom:12px">🎓 <span>You can open a course after the admin approves: pay the fee with a screenshot, or ask for free access.</span></div>` : ''}
     ${shown.length ? html`<div class="course-grid">${shown.map(courseCard)}</div>`
       : empty('🎓', tab === 'mine' ? 'You have not enrolled yet' : 'No courses yet',
@@ -55,11 +73,16 @@ export async function courses({ el, query }) {
     ${isAdmin() ? howTo() : ''}`);
 }
 
+/** v1.7: Freelancing & Skills is part of Paid Courses; the old /app/freelancing link opens that filter. */
+export async function freelancing({ query }) {
+  nav('/courses?' + new URLSearchParams({ kind: 'skills', ...(query.cat ? { cat: query.cat } : {}) }), true);
+}
+
 const howTo = () => html`<details class="card" style="margin-top:14px"><summary class="t" style="cursor:pointer">How paid courses work</summary>
   <ol class="small" style="line-height:1.7;margin:10px 0 0;padding-left:20px">
     <li>Create a course with its price and how long students keep access (or lifetime).</li>
     <li>Open it and press <b>Add lessons</b>: add subjects, chapters, videos, books, notes and tests exactly like a batch.</li>
-    <li>Set your JazzCash / Easypaisa / bank details in <b>Admin → Access rules → Paid courses</b>, then <b>Publish</b> the course.</li>
+    <li>Check your JazzCash and Bank Al Habib details in <b>Admin → Access rules → Payment accounts</b>, then <b>Publish</b> the course.</li>
     <li>Students press <b>Enrol</b>, pay and enter the transaction ID. Check your account, then approve in <b>Admin → Enrolments</b>.</li>
     <li>The lessons unlock at once and lock again when access ends. Students can renew from the course page.</li>
   </ol></details>`;
@@ -68,8 +91,9 @@ const howTo = () => html`<details class="card" style="margin-top:14px"><summary 
 export async function course({ el, params }) {
   header({ title: 'Course', back: '/courses' });
   const c = await get(`/courses/${params.id}`);
-  header({ title: c.name, sub: [c.grade && 'Class ' + c.grade, c.teacher_name].filter(Boolean).join(' · '), back: '/courses',
-    actions: isAdmin() ? html`<button class="btn tonal sm" id="edit">Edit</button>` : '' });
+  header({ title: c.name, sub: [c.category_name || c.course_type_name, c.grade && 'Class ' + c.grade, c.teacher_name, c.duration_text].filter(Boolean).join(' · '),
+    back: c.category_id ? '/courses?kind=skills' : '/courses',
+    actions: isAdmin() && can('courses.manage') ? html`<button class="btn tonal sm" id="edit">Edit</button>` : '' });
   const lessons = c.outline.reduce((n, s) => n + s.chapters.length, 0);
   const st = c.my_status;
   const req = c.my_request;
@@ -97,7 +121,7 @@ export async function course({ el, params }) {
 
 function cta(c) {
   if (!viewer(c)) {
-    return html`${isAdmin() ? html`<button class="btn ghost sm" id="pub">${c.is_published ? 'Unpublish' : '🚀 Publish'}</button>` : ''}
+    return html`${isAdmin() && can('courses.manage') ? html`<button class="btn ghost sm" id="pub">${c.is_published ? 'Unpublish' : '🚀 Publish'}</button>` : ''}
       <button class="btn sm" id="open">✏️ Add lessons</button>`;
   }
   if (c.has_access) return html`${c.my_expires_at ? html`<button class="btn ghost sm" id="enrol">Renew</button>` : ''}<button class="btn" id="open">▶ Open course</button>`;
@@ -133,7 +157,7 @@ function enrolForm(c) {
         <input type="hidden" name="free_request" value="${r?.free_request ? '1' : ''}">` : ''}
       <div id="paypart" class="stack">
         <div><div class="t" style="margin-bottom:4px">1. Pay the fee</div>
-          ${c.payment_instructions ? html`<div class="pay-box">${c.payment_instructions}</div>` : html`<div class="small muted">Ask the academy for payment details on WhatsApp 0300-4097608.</div>`}</div>
+          ${payAccounts(c.payment_accounts || [], c.payment_instructions)}</div>
         <div class="t">2. Add your payment screenshot</div>
         ${paymentFields(Number(c.price), r)}
       </div>
@@ -141,7 +165,7 @@ function enrolForm(c) {
       ${input('note', 'Message (optional)', r?.note || '', { textarea: true, rows: 2 })}
       <div class="small muted">The admin checks the request and unlocks the course, usually within a few hours.</div>`,
     onOpen: (f) => {
-      wirePayment(f, Number(c.price));
+      wireCopy(f); wirePayment(f, Number(c.price));
       const seg = $('#how', f);
       if (!seg) return;
       const set = (free) => {
@@ -171,11 +195,17 @@ async function addStudent(c) {
     } });
 }
 
-function editor(c = null) {
+async function editor(c = null, professional = false) {
+  const l = await lists();
+  const opt = (k) => [['', '— None —'], ...(l[k] || []).map((x) => [String(x.id), x.name])];
+  const freelancing = (l.course_type || []).find((x) => /freelanc/i.test(x.name));
   modal({ title: c ? 'Edit course' : 'New paid course', submit: c ? 'Save' : 'Create course', wide: true,
     body: html`${input('name', 'Course name', c?.name || '', { required: true, ph: 'e.g. Matric Physics complete course' })}
       <div class="form-grid">${input('price', 'Price (Rs)', c ? String(c.price || 0) : '', { type: 'number', min: 0, required: true, hint: '0 = free course' })}
         ${input('grade', 'Class (optional)', c?.grade || '', { ph: 'e.g. 10' })}</div>
+      <div class="form-grid">${input('course_type_id', 'Course type', c?.course_type_id ? String(c.course_type_id) : professional && freelancing ? String(freelancing.id) : '', { options: opt('course_type') })}
+        ${input('category_id', 'Freelancing / professional category', c?.category_id ? String(c.category_id) : '', { options: opt('freelance_category'), hint: 'Shows the course in Freelancing & Professional Skills' })}</div>
+      ${input('duration_text', 'Course duration (optional)', c?.duration_text || '', { ph: 'e.g. 8 weeks, 3 months' })}
       ${input('access', 'Access', c?.access_days ? 'days' : 'life', { options: [['life', 'Lifetime access'], ['days', 'Limited number of days']] })}
       ${input('access_days', 'Days of access', c?.access_days ? String(c.access_days) : '90', { type: 'number', min: 1, hint: 'e.g. 30, 90 or 365. Students can renew.' })}
       ${input('description', 'What students get', c?.description || '', { textarea: true, rows: 5 })}
@@ -194,7 +224,9 @@ function editor(c = null) {
     },
     onSubmit: async (fd) => {
       const body = { name: fd.get('name'), price: Number(fd.get('price') || 0), grade: fd.get('grade') || null, description: fd.get('description') || null,
-        access_days: fd.get('access') === 'days' ? Number(fd.get('access_days')) : null, is_published: fd.get('is_published') === 'on' };
+        access_days: fd.get('access') === 'days' ? Number(fd.get('access_days')) : null, is_published: fd.get('is_published') === 'on',
+        course_type_id: fd.get('course_type_id') ? Number(fd.get('course_type_id')) : null, category_id: fd.get('category_id') ? Number(fd.get('category_id')) : null,
+        duration_text: fd.get('duration_text') || null };
       if (c) body.is_archived = fd.get('is_archived') === 'on';
       const r = c ? await patch(`/courses/${c.id}`, body) : await post('/courses', body);
       await loadSession(true);

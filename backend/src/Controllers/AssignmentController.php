@@ -50,6 +50,7 @@ final class AssignmentController
             Citations::replace('assignment', $id, $r->input('citations'));
             return $id;
         });
+        \LFA\Notify::batchStudents((int) $d['batch_id'], 'homework_new', '📚 New homework: ' . $d['title'], null, '/app/tasks'); // v1.9
         $r->params['id'] = (string) $id;
         return self::show($r);
     }

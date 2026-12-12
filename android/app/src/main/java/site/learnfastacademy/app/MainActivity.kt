@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Modifier
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dagger.hilt.android.AndroidEntryPoint
@@ -26,11 +27,20 @@ import site.learnfastacademy.app.ui.theme.LfaTheme
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+    private var appVm: AppViewModel? = null
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        appVm?.openLink(intent.getStringExtra(site.learnfastacademy.app.data.work.Notifications.EXTRA_LINK))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
             val app: AppViewModel = hiltViewModel()
+            appVm = app
+            LaunchedEffect(Unit) { app.openLink(intent?.getStringExtra(site.learnfastacademy.app.data.work.Notifications.EXTRA_LINK)) }
             val settings by app.settings.collectAsStateWithLifecycle()
             val dark = when (settings.themeMode) {
                 ThemeMode.SYSTEM -> isSystemInDarkTheme()

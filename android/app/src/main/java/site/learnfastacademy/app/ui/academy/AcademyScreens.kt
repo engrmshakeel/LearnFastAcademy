@@ -10,6 +10,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Assignment
 import androidx.compose.material.icons.automirrored.filled.MenuBook
+import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -36,10 +37,12 @@ import site.learnfastacademy.app.ui.theme.LfaColors
 @Composable
 fun TeacherContentTab(app: AppViewModel, nav: NavHostController) {
     val batch by app.selectedBatch.collectAsStateWithLifecycle()
-    Column {
+    // v1.9: the header slides away while the list scrolls, so the list gets the whole screen
+    CollapsingHeaderLayout(header = {
         TabHeader("Content", app, subtitle = "Syllabus, books and video lessons") {
             IconButton({ nav.navigate(UploadsRoute) }) { Icon(Icons.Default.CloudUpload, "Upload queue") }
         }
+    }) {
         LfaTabs(listOf(
             TabSpec("Syllabus", Icons.Default.AccountTree),
             TabSpec("Books", Icons.AutoMirrored.Filled.MenuBook),
@@ -74,7 +77,11 @@ private fun SyllabusPane(app: AppViewModel, nav: NavHostController, vm: Structur
         LazyColumn(Modifier.padding(pad), contentPadding = PaddingValues(bottom = 80.dp)) {
             item {
                 Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton({ newBatch = true }) { Icon(Icons.Default.GroupAdd, null); Spacer(Modifier.width(6.dp)); Text("New batch") }
+                    // v1.6: co-admins need academics.manage, other teachers teacher.create_classes (main admin: always)
+                    val me = (app.session.collectAsStateWithLifecycle().value as? site.learnfastacademy.app.ui.SessionState.SignedIn)?.user
+                    if (me == null || me.can(if (me.isCoAdmin) "academics.manage" else "teacher.create_classes")) {
+                        OutlinedButton({ newBatch = true }) { Icon(Icons.Default.GroupAdd, null); Spacer(Modifier.width(6.dp)); Text("New batch") }
+                    }
                     batch?.let { b -> OutlinedButton({ nav.navigate(BatchDetailRoute(b.id)) }) { Icon(Icons.Default.Groups, null); Spacer(Modifier.width(6.dp)); Text("Members") } }
                 }
             }
@@ -359,6 +366,19 @@ fun TeacherStudentsTab(app: AppViewModel, nav: NavHostController) = StudentsScre
 
 @Composable
 fun StudentsScreen(app: AppViewModel, nav: NavHostController, asTab: Boolean = false, vm: StudentsViewModel = hiltViewModel()) {
+    val batch by app.selectedBatch.collectAsStateWithLifecycle()
+    val studentsHeader: @Composable () -> Unit = { TabHeader("Students", app) { batch?.let { b ->
+        IconButton({ nav.navigate(SessionsRoute(b.id)) }) { Icon(Icons.Default.HowToReg, "Attendance") }
+        IconButton({ nav.navigate(FeesRoute(b.id)) }) { Icon(Icons.Default.Payments, "Fees") }
+        IconButton({ nav.navigate(LeaderboardRoute()) }) { Icon(Icons.Default.Leaderboard, "Leaderboard") }
+    } } }
+    // v1.9: as a main tab the header slides away while the list scrolls
+    if (asTab) CollapsingHeaderLayout(header = { studentsHeader() }) { StudentsBody(app, nav, false, vm) }
+    else StudentsBody(app, nav, true, vm)
+}
+
+@Composable
+private fun StudentsBody(app: AppViewModel, nav: NavHostController, withTopBar: Boolean, vm: StudentsViewModel) {
     val s by vm.students.state.collectAsStateWithLifecycle()
     val created by vm.created.collectAsStateWithLifecycle()
     val batches by app.batches.collectAsStateWithLifecycle()
@@ -368,13 +388,8 @@ fun StudentsScreen(app: AppViewModel, nav: NavHostController, asTab: Boolean = f
     MessageEffect(msg, snack, vm::clearMessage)
     var adding by remember { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
-
     Scaffold(
-        topBar = { if (asTab) TabHeader("Students", app) { batch?.let { b ->
-            IconButton({ nav.navigate(SessionsRoute(b.id)) }) { Icon(Icons.Default.HowToReg, "Attendance") }
-            IconButton({ nav.navigate(FeesRoute(b.id)) }) { Icon(Icons.Default.Payments, "Fees") }
-            IconButton({ nav.navigate(LeaderboardRoute()) }) { Icon(Icons.Default.Leaderboard, "Leaderboard") }
-        } } else AppTopBar("Students", onBack = { nav.popBackStack() }) },
+        topBar = { if (withTopBar) AppTopBar("Students", onBack = { nav.popBackStack() }) },
         floatingActionButton = { ExtendedFloatingActionButton(onClick = { adding = true }, icon = { Icon(Icons.Default.PersonAdd, null) }, text = { Text("New student") }) },
         snackbarHost = { SnackbarHost(snack) },
         contentWindowInsets = WindowInsets(0),
@@ -445,12 +460,13 @@ private fun NewStudentDialog(batches: List<Batch>, current: Batch?, onDismiss: (
 
 // ============================================================ Fees
 @Composable
-fun FeesScreen(onBack: () -> Unit, vm: FeesViewModel = hiltViewModel()) {
+fun FeesScreen(user: site.learnfastacademy.app.domain.model.User, onBack: () -> Unit, vm: FeesViewModel = hiltViewModel()) {
     val s by vm.fees.state.collectAsStateWithLifecycle()
     val period by vm.period.collectAsStateWithLifecycle()
     val msg by vm.message.collectAsStateWithLifecycle()
     val snack = remember { SnackbarHostState() }
     MessageEffect(msg, snack, vm::clearMessage)
+    val sendWhatsApp = site.learnfastacademy.app.ui.admin.rememberWhatsAppSender("fees")
     Scaffold(topBar = { AppTopBar("Tuition fees", period, onBack = onBack) {
         IconButton({ vm.setPeriod(shiftMonth(period, -1)) }) { Icon(Icons.Default.ChevronLeft, "Previous month") }
         IconButton({ vm.setPeriod(shiftMonth(period, 1)) }) { Icon(Icons.Default.ChevronRight, "Next month") }
@@ -459,13 +475,23 @@ fun FeesScreen(onBack: () -> Unit, vm: FeesViewModel = hiltViewModel()) {
             val paid = rows.count { it.status == "paid" }
             LazyColumn {
                 item { Text("$paid of ${rows.size} paid", Modifier.padding(16.dp), style = MaterialTheme.typography.titleMedium) }
+                // v1.6 teachers see fees read-only; only the admin changes them
+                if (!user.admin || !user.can("fees.manage")) item {
+                    Text("You can see your students' fees. Only the academy admin can change them.", Modifier.padding(horizontal = 16.dp),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 items(rows, key = { it.studentId ?: 0 }) { r ->
                     ListItem(
                         headlineContent = { Text(r.name.orEmpty()) },
                         supportingContent = { Text("PKR %.0f".format(r.amount ?: r.expectedAmount ?: 0.0) + (r.paidAt?.let { " · paid ${Dates.day(it)}" } ?: "")) },
                         trailingContent = {
-                            if (r.status == "paid") StatusChip("paid")
-                            else FilledTonalButton({ vm.mark(r, "paid") }) { Text("Mark paid") }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                // v1.8: send the invoice to the parent on WhatsApp (opens WhatsApp with the message ready)
+                                if (user.admin && user.can("fees.manage") && r.id != null && r.invoiceNo != null)
+                                    IconButton({ sendWhatsApp("invoice", r.id) }) { Icon(Icons.AutoMirrored.Filled.Send, "Send invoice to parent on WhatsApp", tint = androidx.compose.ui.graphics.Color(0xFF16A34A)) }
+                                if (r.status == "paid" || !user.admin || !user.can("fees.manage")) StatusChip(r.status ?: "due")
+                                else FilledTonalButton({ vm.mark(r, "paid") }) { Text("Mark paid") }
+                            }
                         },
                     )
                 }
@@ -500,9 +526,22 @@ fun MyAttendanceScreen(onBack: () -> Unit, vm: MyRecordsViewModel = hiltViewMode
 @Composable
 fun MyFeesScreen(onBack: () -> Unit, vm: MyRecordsViewModel = hiltViewModel()) {
     val s by vm.fees.state.collectAsStateWithLifecycle()
-    Scaffold(topBar = { AppTopBar("Fee status", onBack = onBack) }) { pad ->
-        StateContent(s, vm.fees::refresh, Modifier.padding(pad), emptyTitle = "No fee records", emptyMessage = "Your teacher hasn't recorded any fees yet.") { list ->
+    val cfg by vm.siteConfig.collectAsStateWithLifecycle()
+    Scaffold(topBar = { AppTopBar("Fees & Payments", onBack = onBack) }) { pad ->
+        StateContent(s, vm.fees::refresh, Modifier.padding(pad), isEmpty = { false }) { list ->
             LazyColumn {
+                // v1.6 how to pay: JazzCash and Bank Al Habib with copy buttons
+                item {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        val due = list.filter { it.status == "due" }
+                        if (due.isNotEmpty()) Text("${due.size} unpaid month(s) · PKR %.0f pending".format(due.sumOf { it.amount ?: 0.0 }),
+                            color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.titleSmall)
+                        Text("How to pay", style = MaterialTheme.typography.titleMedium)
+                        site.learnfastacademy.app.ui.payment.PaymentAccounts(cfg?.paymentAccounts.orEmpty(), cfg?.paymentInstructions, formBelow = false, whatsapp = cfg?.academyWhatsapp)
+                        Text("Payment history", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
+                        if (list.isEmpty()) Text("No fee records yet.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
                 items(list, key = { "${it.batchId}-${it.period}" }) { f ->
                     ListItem(headlineContent = { Text("${f.period} · ${f.batchName ?: ""}") },
                         supportingContent = { Text("PKR %.0f".format(f.amount ?: 0.0) + (f.dueDate?.let { " · due $it" } ?: "")) },

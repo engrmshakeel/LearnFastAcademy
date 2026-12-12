@@ -40,6 +40,12 @@ class AppViewModel @Inject constructor(
 
     val settings: StateFlow<AppSettings> = settingsStore.settings.stateIn(viewModelScope, SharingStarted.Eagerly, AppSettings())
 
+    // v1.9: link from a tapped phone notification, opened once the signed-in shell is shown
+    private val _pendingLink = MutableStateFlow<String?>(null)
+    val pendingLink = _pendingLink.asStateFlow()
+    fun openLink(link: String?) { if (!link.isNullOrBlank()) _pendingLink.value = link }
+    fun linkOpened() { _pendingLink.value = null }
+
     val session: StateFlow<SessionState> = auth.currentUser
         .map { if (it == null) SessionState.SignedOut else SessionState.SignedIn(it) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, SessionState.Loading)

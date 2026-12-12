@@ -1,0 +1,36 @@
+[
+ {
+  "id": 11,
+  "name": "Fixture Teacher",
+  "phone": "+923277089625",
+  "email": null,
+  "username": null,
+  "is_active": true,
+  "approval_status": "approved",
+  "is_co_admin": false,
+  "qualification": "MSc",
+  "skills": null,
+  "subjects": null,
+  "class_count": 0,
+  "subject_count": 0,
+  "class_names": null,
+  "created_at": "2026-12-12 20:33:45"
+ },
+ {
+  "id": 3,
+  "name": "New Teacher 7088944",
+  "phone": "+923257088944",
+  "email": null,
+  "username": null,
+  "is_active": true,
+  "approval_status": "approved",
+  "is_co_admin": false,
+  "qualification": "MSc Physics",
+  "skills": null,
+  "subjects": "Physics",
+  "class_count": 0,
+  "subject_count": 0,
+  "class_names": null,
+  "created_at": "2026-12-12 20:22:24"
+ }
+]

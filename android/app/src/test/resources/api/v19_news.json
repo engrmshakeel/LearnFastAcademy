@@ -1,0 +1,94 @@
+[
+ {
+  "id": 6,
+  "title": "Fixture post",
+  "body": "Admissions open.\n\nhttps://learnfastacademy.site",
+  "summary": "Admissions open.\n\nhttps://learnfastacademy.site",
+  "video_url": "https://youtu.be/dQw4w9WgXcQ",
+  "youtube_id": "dQw4w9WgXcQ",
+  "media": [
+   {
+    "file_id": 6,
+    "kind": "image",
+    "mime": "image/png",
+    "name": "f.png",
+    "size": 86
+   }
+  ],
+  "is_published": true,
+  "is_pinned": true,
+  "published_at": "2026-12-12 20:33:45",
+  "created_at": "2026-12-12 20:33:45",
+  "updated_at": "2026-12-12 20:33:45",
+  "author_name": "Academy Admin"
+ },
+ {
+  "id": 5,
+  "title": "Web post 1797089154205",
+  "body": "Line one.\n\nSee https://learnfastacademy.site for more.",
+  "summary": "Line one.\n\nSee https://learnfastacademy.site for more.",
+  "video_url": "https://youtu.be/dQw4w9WgXcQ",
+  "youtube_id": "dQw4w9WgXcQ",
+  "media": [
+   {
+    "file_id": 5,
+    "kind": "image",
+    "mime": "image/png",
+    "name": "receipt.png",
+    "size": 389
+   }
+  ],
+  "is_published": true,
+  "is_pinned": false,
+  "published_at": "2026-12-12 20:25:55",
+  "created_at": "2026-12-12 20:25:55",
+  "updated_at": "2026-12-12 20:25:55",
+  "author_name": "Academy Admin"
+ },
+ {
+  "id": 4,
+  "title": "Web post 1797089135957",
+  "body": "Line one.\n\nSee https://learnfastacademy.site for more.",
+  "summary": "Line one.\n\nSee https://learnfastacademy.site for more.",
+  "video_url": "https://youtu.be/dQw4w9WgXcQ",
+  "youtube_id": "dQw4w9WgXcQ",
+  "media": [
+   {
+    "file_id": 4,
+    "kind": "image",
+    "mime": "image/png",
+    "name": "receipt.png",
+    "size": 389
+   }
+  ],
+  "is_published": true,
+  "is_pinned": false,
+  "published_at": "2026-12-12 20:25:37",
+  "created_at": "2026-12-12 20:25:37",
+  "updated_at": "2026-12-12 20:25:37",
+  "author_name": "Academy Admin"
+ },
+ {
+  "id": 3,
+  "title": "Web post 1797089086793",
+  "body": "Line one.\n\nSee https://learnfastacademy.site for more.",
+  "summary": "Line one.\n\nSee https://learnfastacademy.site for more.",
+  "video_url": "https://youtu.be/dQw4w9WgXcQ",
+  "youtube_id": "dQw4w9WgXcQ",
+  "media": [
+   {
+    "file_id": 3,
+    "kind": "image",
+    "mime": "image/png",
+    "name": "receipt.png",
+    "size": 389
+   }
+  ],
+  "is_published": true,
+  "is_pinned": false,
+  "published_at": "2026-12-12 20:24:48",
+  "created_at": "2026-12-12 20:24:48",
+  "updated_at": "2026-12-12 20:24:48",
+  "author_name": "Academy Admin"
+ }
+]

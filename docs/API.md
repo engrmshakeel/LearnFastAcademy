@@ -338,3 +338,51 @@ Classes and subjects return `i_teach` and `my_teach_request`; courses return `ca
 `{provider: "jaas", domain: "8x8.vc", room, jwt, script_url, display_name, subject, is_moderator, url}`.
 Open it with Jitsi's `JitsiMeetExternalAPI(domain, {roomName: room, jwt})`. `embed` is null without keys.
 
+
+
+## v1.6 (stage 1)
+
+| Method | Path | Who | Notes |
+|---|---|---|---|
+| GET | /lookups?kind= | public | `{class_level:[], subject:[], course_type:[], freelance_category:[], teacher_skill:[]}`; items `{id, kind, name, group, seq, is_active}`, active only |
+| GET | /admin/lookups | admin | every item, including switched-off ones |
+| POST | /admin/lookups | admin | `{kind, name, group?, seq?}` |
+| PATCH | /admin/lookups/{id} | admin | `{name?, group?, seq?, is_active?}` |
+| DELETE | /admin/lookups/{id} | admin | deleted when unused, otherwise switched off: `{deleted, deactivated, message?}` |
+| GET | /notifications?limit=&offset= | any | `{unread, items:[{id, kind, title, body, link, read, created_at}]}` |
+| POST | /notifications/read | any | `{ids?: [..]}` (no ids = all) → `{unread}` |
+| GET | /admin/audit?action= | admin | `[{id, user_id, user_name, action, target_type, target_id, details, created_at}]` |
+
+Also: `POST /auth/register` and `PATCH /me` accept `username, father_name, dob (YYYY-MM-DD), gender (male|female|other), school,
+guardian_whatsapp, skills, other_skills`; `POST /auth/login` accepts a username as `identifier`; users carry `username` and
+`student_code`. Courses accept and return `course_type_id, category_id, duration_text` (+ `course_type_name, category_name,
+is_professional`). Course and class details, and `GET /site/config`, include `payment_accounts:[{method, label, title, number, bank}]`.
+`PUT /fees` is admin-only. `DELETE /batches/{id}` is admin-only and needs `confirm_name` equal to the class name (409 otherwise).
+
+## v1.6 (stage 2: permissions)
+
+| Method | Path | Who | Notes |
+|---|---|---|---|
+| GET | /admin/users/{id}/permissions | main admin (or the user themself) | `{user_id, editable, is_co_admin, permissions:[{key, group: admin|teacher, label, hint, default, allowed, customised}]}` |
+| PUT | /admin/users/{id}/permissions | main admin | `{perm_key: bool, …}` for a teacher / co-admin; logged and notified |
+
+`GET /me` adds `permissions: {key: bool}`. A refused action returns 403 "The academy admin has not given you permission to …".
+Keys: `academics.manage, assign.teachers, assign.students, enrollments.approve, courses.manage, users.manage, teacher_requests.approve,
+fees.manage, settings.manage, leads.manage, audit.view` (co-admins) and `teacher.create_classes, teacher.create_students,
+teacher.live_classes` (all teachers). Missing = default (on). The main admin always has all.
+
+## v1.6 (stage 3: invoices and fee payments)
+
+| Method | Path | Who | Notes |
+|---|---|---|---|
+| GET | /me/fees | student | `{student:{id, student_code, name, roll_no, phone, parent_name, class, batch}, outstanding, invoices:[…], payments:[…]}` |
+| POST | /payments | student | `{fee_id?, amount, method: jazzcash|bank, txn_ref, paid_on: YYYY-MM-DD, proof_file_id, ocr_text?, note?}` → payment (status `pending`, `status_label` "Pending Verification", `ref`). 409 `duplicate_payment` for a reused transaction ID or screenshot |
+| GET | /payments?status=&q=&student_id= | student (own) / admin | admins also get `student_phone, invoice_amount, invoice_balance, checks` |
+| GET | /payments/{id} | payer / admin | adds `student`, `academy`; `receipt_no`, `decided_at`, `decided_by_name` once approved |
+| GET | /invoices/{id} | student (own) / admin / teacher of the student | invoice + `student`, `payments`, `academy` |
+| POST | /admin/payments/{id}/approve | admin + fees.manage | `{fee_id?, admin_note?}`; adds to the invoice's `paid_amount`, marks it paid when covered, issues `receipt_no` |
+| POST | /admin/payments/{id}/reject | admin + fees.manage | `{admin_note}` (required) |
+| POST | /admin/invoices/generate | admin + fees.manage | `{batch_id, period: YYYY-MM, amount?, due_date?}` → `{created, skipped, students}` |
+
+Invoice: `{id, invoice_no, period, batch_id, batch_name, student_id, amount, paid_amount, balance, status: due|paid|waived, due_date, paid_at,
+issued_at, last_payment_at, note, pending_payment}`. `GET /fees?batch_id=` rows add `invoice_no, paid_amount, last_payment_at, monthly_fee`.

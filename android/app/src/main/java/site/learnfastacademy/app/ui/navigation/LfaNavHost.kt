@@ -129,9 +129,16 @@ private fun SessionGraph(app: AppViewModel, session: SessionState) {
                 composable<SessionsRoute> { SessionsScreen(nav) }
                 composable<AttendanceRoute> { AttendanceScreen(onBack = { nav.popBackStack() }) }
                 composable<StudentsRoute> { StudentsScreen(app, nav) }
-                composable<FeesRoute> { FeesScreen(onBack = { nav.popBackStack() }) }
+                composable<FeesRoute> { FeesScreen(user, onBack = { nav.popBackStack() }) }
                 composable<MyAttendanceRoute> { MyAttendanceScreen(onBack = { nav.popBackStack() }) }
-                composable<MyFeesRoute> { MyFeesScreen(onBack = { nav.popBackStack() }) }
+                composable<MyFeesRoute> { site.learnfastacademy.app.ui.payment.StudentFeesScreen(onBack = { nav.popBackStack() }) }
+                composable<AdminPaymentsRoute> { site.learnfastacademy.app.ui.payment.AdminPaymentsScreen(onBack = { nav.popBackStack() }) }
+                composable<IntegrationsRoute> { site.learnfastacademy.app.ui.admin.IntegrationsScreen(onBack = { nav.popBackStack() }) }
+                composable<NewsRoute> { site.learnfastacademy.app.ui.news.NewsScreen(user, nav, onBack = { nav.popBackStack() }) }
+                composable<NewsPostRoute> { site.learnfastacademy.app.ui.news.NewsPostScreen(user, nav) }
+                composable<NewsEditorRoute> { site.learnfastacademy.app.ui.news.NewsEditorScreen(nav) }
+                composable<TeachersRoute> { site.learnfastacademy.app.ui.admin.TeachersScreen(user, nav) }
+                composable<AcademyContactRoute> { site.learnfastacademy.app.ui.admin.AcademyContactScreen(onBack = { nav.popBackStack() }) }
 
                 composable<AssignmentDetailRoute> { AssignmentDetailScreen(nav, user) }
                 composable<AssignmentEditorRoute> { AssignmentEditorScreen(app, onBack = { nav.popBackStack() }) }
@@ -165,6 +172,8 @@ private fun SessionGraph(app: AppViewModel, session: SessionState) {
                 composable<LiveClassRoute> { LiveClassScreen(nav) }
                 composable<LeadsRoute> { LeadsScreen(onBack = { nav.popBackStack() }) }
                 composable<CoursesRoute> { CoursesScreen(user, nav) }
+                composable<FreelancingRoute> { CoursesScreen(user, nav, initialKind = "skills") } // v1.7: part of Paid Courses
+                composable<NotificationsRoute> { site.learnfastacademy.app.ui.notices.NotificationsScreen(nav) }
                 composable<CourseRoute> { CourseScreen(app, user, nav) }
                 composable<EnrollmentsRoute> { EnrollmentsScreen(onBack = { nav.popBackStack() }) }
                 composable<ClassesRoute> { ClassesScreen(user, nav) }

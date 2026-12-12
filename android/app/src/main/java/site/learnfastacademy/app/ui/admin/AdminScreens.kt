@@ -102,6 +102,7 @@ class AdminViewModel @Inject constructor(private val repo: AdminRepository) : Ac
         "live_classes_enabled" -> s.copy(liveClassesEnabled = on)
         "lead_forms_enabled" -> s.copy(leadFormsEnabled = on)
         "courses_enabled" -> s.copy(coursesEnabled = on)
+        "notifications_required" -> s.copy(notificationsRequired = on)
         else -> s
     }
 }
@@ -119,7 +120,12 @@ class AdminUserViewModel @Inject constructor(handle: SavedStateHandle, private v
     fun setActive(on: Boolean) = act(if (on) "Account activated" else "Account deactivated", { repo.setActive(id, on) }) { user.set(it) }
     fun setRole(role: String) = act("Role changed to $role", { repo.setRole(id, role) }) { user.set(it) }
     fun resetPassword() = act(null, { repo.resetPassword(id) }) { _temp.value = it }
-    fun setCoAdmin(on: Boolean) = act(if (on) "Co-admin access turned on" else "Co-admin access turned off", { repo.setExtendedAccess(id, on) }) { user.set(it) }
+    fun setCoAdmin(on: Boolean) = act(if (on) "Co-admin access turned on" else "Co-admin access turned off", { repo.setExtendedAccess(id, on) }) { user.set(it); loadPerms() }
+    // v1.6 stage 2: per-user permissions (main admin)
+    private val _perms = MutableStateFlow<site.learnfastacademy.app.domain.model.UserPermissions?>(null)
+    val perms = _perms.asStateFlow()
+    fun loadPerms() = viewModelScope.launch { (repo.permissions(id) as? Outcome.Success)?.let { _perms.value = it.value } }
+    fun setPermission(key: String, on: Boolean) = act(if (on) "Allowed" else "Not allowed", { repo.setPermission(id, key, on) }) { _perms.value = it }
 }
 
 // ============================================================ admin tab
@@ -133,11 +139,12 @@ fun AdminTab(app: AppViewModel, nav: NavHostController, vm: AdminViewModel = hil
     MessageEffect(msg, snack, vm::clearMessage)
     MessageEffect(msg2, snack, approvals::clearMessage)
     Scaffold(
-        topBar = { TabHeader("Admin panel", app, subtitle = "Approvals, accounts & access rules") },
         snackbarHost = { SnackbarHost(snack) },
         contentWindowInsets = WindowInsets(0),
     ) { pad ->
-        Column(Modifier.padding(pad).fillMaxSize()) {
+        // v1.7: the header and the stat tiles slide away while the list below is scrolled, and come back at its top
+        CollapsingHeaderLayout(modifier = Modifier.padding(pad), header = {
+            GradientHeader("Admin panel", app, subtitle = "Approvals, accounts & access rules", showBatch = false) // the class picker has no use here
             summary.data?.let { s ->
                 StatGrid(Modifier.padding(horizontal = 16.dp, vertical = 10.dp).readableWidth(), minItemWidth = 80.dp) { m ->
                     GradientStat("Students", s.students.toString(), Icons.Default.School, LfaGradients.Ocean, m, 0)
@@ -150,11 +157,20 @@ fun AdminTab(app: AppViewModel, nav: NavHostController, vm: AdminViewModel = hil
                     if (s.liveNow > 0) GradientStat("Live now", s.liveNow.toString(), Icons.Default.Videocam, LfaGradients.Mint, m, 6)
                 }
             }
-            LfaTabs(listOf(TabSpec("Approvals", Icons.Default.HowToReg), TabSpec("Users", Icons.Default.Groups), TabSpec("Access", Icons.Default.ToggleOn))) { p ->
+        }) {
+            LfaTabs(listOf(TabSpec("Approvals", Icons.Default.HowToReg), TabSpec("Users", Icons.Default.Groups), TabSpec("Teachers", Icons.Default.CoPresent), TabSpec("Access", Icons.Default.ToggleOn))) { p ->
                 when (p) {
                     0 -> ApprovalsList(approvals, onChanged = { vm.summary.refresh(); vm.users.refresh() }) { nav.navigate(AdminUserRoute(it.id)) }
                     1 -> UsersPage(vm) { nav.navigate(AdminUserRoute(it.id)) }
-                    else -> AccessRulesPage(vm) { nav.navigate(LeadsRoute) }
+                    2 -> TeachersTabPage { nav.navigate(site.learnfastacademy.app.ui.navigation.TeachersRoute) }
+                    else -> {
+                        val session by app.session.collectAsStateWithLifecycle()
+                        val me = (session as? site.learnfastacademy.app.ui.SessionState.SignedIn)?.user
+                        AccessRulesPage(vm, onLeads = { nav.navigate(LeadsRoute) },
+                            onContact = if (me?.can("settings.manage") != false) ({ nav.navigate(site.learnfastacademy.app.ui.navigation.AcademyContactRoute) }) else null,
+                            onKeys = if (me?.mainAdmin == true) ({ nav.navigate(site.learnfastacademy.app.ui.navigation.IntegrationsRoute) }) else null,
+                            onTeachers = { nav.navigate(site.learnfastacademy.app.ui.navigation.TeachersRoute) })
+                    }
                 }
             }
         }
@@ -298,13 +314,16 @@ private val RULES = listOf(
         Rule("live_classes_enabled", "Live online classes", "Students can join live video classes their teacher starts", Icons.Default.Videocam, LfaGradients.Rose) { it.liveClassesEnabled },
         Rule("courses_enabled", "Paid courses", "Students see the course catalog and can send enrolment requests", Icons.Default.School, LfaGradients.Royal) { it.coursesEnabled },
     ),
+    "Phone notifications" to listOf( // v1.9
+        Rule("notifications_required", "Notifications are required", "On: everyone must allow notifications before using the app. Off: each user chooses", Icons.Default.NotificationsActive, LfaGradients.Mint) { it.notificationsRequired },
+    ),
     "Website" to listOf(
         Rule("lead_forms_enabled", "Find / become a tutor forms", "The ad pages on the website accept new requests", Icons.Default.Campaign, LfaGradients.Sunset) { it.leadFormsEnabled },
     ),
 )
 
 @Composable
-private fun AccessRulesPage(vm: AdminViewModel, onLeads: () -> Unit) {
+private fun AccessRulesPage(vm: AdminViewModel, onLeads: () -> Unit, onContact: (() -> Unit)? = null, onKeys: (() -> Unit)? = null, onTeachers: (() -> Unit)? = null) {
     val s by vm.settings.collectAsStateWithLifecycle()
     val settings = s
     if (settings == null) { LoadingSkeleton(4); return }
@@ -326,10 +345,24 @@ private fun AccessRulesPage(vm: AdminViewModel, onLeads: () -> Unit) {
             }
         }
         ActionRow(Icons.Default.Campaign, "Ad leads", "Find a tutor / become a tutor requests from the website", LfaGradients.Sunset) { onLeads() }
+        // v1.8
+        onContact?.let { ActionRow(Icons.Default.Phone, "Academy WhatsApp & payment accounts", "Change the WhatsApp number, JazzCash and bank details", LfaGradients.Mint) { it() } }
+        onTeachers?.let { ActionRow(Icons.Default.CoPresent, "Teachers", "Add, open or delete teacher accounts", LfaGradients.Grape) { it() } } // v1.9
+        onKeys?.let { ActionRow(Icons.Default.Key, "Integrations & API keys", "Live classes (JaaS), WhatsApp Business, Zoom, Google, email", LfaGradients.Royal) { it() } }
         Text("Changes apply immediately for everyone. The admin account always keeps full access. " +
-            "The TikTok Pixel ID and course payment details are set on the website admin panel (Admin → Access rules).",
+            "The TikTok Pixel ID and extra payment instructions are set on the website admin panel (Admin → Access rules).",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(16.dp))
+    }
+}
+
+/** v1.9: short entry to Teacher management from the admin panel. */
+@Composable
+private fun TeachersTabPage(onOpen: () -> Unit) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).readableWidth()) {
+        ActionRow(Icons.Default.CoPresent, "Manage teachers", "See every teacher and what they teach, add a teacher or delete one", LfaGradients.Grape) { onOpen() }
+        Text("Deleting a teacher keeps their classes, lessons, tests and files: they move to the admin. To pause a teacher, open the account and deactivate it.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp))
     }
 }
 
@@ -343,6 +376,7 @@ fun AdminUserScreen(me: User, onBack: () -> Unit, vm: AdminUserViewModel = hiltV
     MessageEffect(msg, snack, vm::clearMessage)
     var confirm by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
     val ctx = LocalContext.current
+    val sendWhatsApp = rememberWhatsAppSender("user")
 
     Scaffold(topBar = { AppTopBar(s.data?.name ?: "Account", s.data?.roleLabel, onBack = onBack) }, snackbarHost = { SnackbarHost(snack) }) { pad ->
         StateContent(s, vm.user::refresh, Modifier.padding(pad)) { u ->
@@ -361,6 +395,9 @@ fun AdminUserScreen(me: User, onBack: () -> Unit, vm: AdminUserViewModel = hiltV
                         } + (u.createdAt?.let { " · joined ${it.take(10)}" } ?: ""))
                     }
                     ProfileLines(u, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                    // v1.8: progress report (attendance, tests, fees) to the parent on WhatsApp
+                    if (u.role == Role.student) WhatsAppButton("Send progress report to parent", { sendWhatsApp("report", u.id) },
+                        Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
                 }
                 if (u.role == Role.admin) {
                     Text("This is the academy admin account. Change its password from Settings.",
@@ -384,6 +421,23 @@ fun AdminUserScreen(me: User, onBack: () -> Unit, vm: AdminUserViewModel = hiltV
                             trailingContent = { Switch(u.extendedAccess, { on -> if (on) confirm = "Make ${u.name} a co-admin?" to { vm.setCoAdmin(true); Unit } else vm.setCoAdmin(false) }) },
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                         )
+                    }
+                }
+                if (me.mainAdmin && u.role == Role.teacher) {
+                    val p by vm.perms.collectAsStateWithLifecycle()
+                    LaunchedEffect(u.id, u.extendedAccess) { vm.loadPerms() }
+                    p?.let { perms ->
+                        SectionHeader("Permissions")
+                        SectionCard(index = 1) {
+                            perms.permissions.forEach { x ->
+                                ListItem(
+                                    headlineContent = { Text(x.label, fontWeight = FontWeight.SemiBold) },
+                                    supportingContent = { Text((if (x.group == "admin") "Admin panel · " else "Teaching · ") + (x.hint ?: "")) },
+                                    trailingContent = { Switch(x.allowed, { on -> vm.setPermission(x.key, on) }, enabled = perms.editable) },
+                                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                                )
+                            }
+                        }
                     }
                 }
                 if (u.role == Role.student) site.learnfastacademy.app.ui.courses.StudentTeachersSection(u.id)

@@ -32,6 +32,15 @@ class TestListViewModel @Inject constructor(private val repo: TestRepository) : 
     private val batchId = MutableStateFlow<Long?>(null)
     val list = CachedLoader(viewModelScope) { batchId.value?.let { repo.list(it) } ?: Outcome.Success(Cached(emptyList(), false)) }
     fun setBatch(id: Long?) { if (id != batchId.value) { batchId.value = id; list.refresh() } }
+
+    /** v1.9: a new (unpublished) test for the class, then the CSV import screen opens for it. */
+    fun createForImport(title: String, minutes: Int, open: (Long) -> Unit) {
+        val b = batchId.value ?: return say("Choose a class first.")
+        act(null, { repo.save(null, kotlinx.serialization.json.buildJsonObject {
+            put("batch_id", kotlinx.serialization.json.JsonPrimitive(b)); put("title", kotlinx.serialization.json.JsonPrimitive(title.trim()))
+            put("duration_min", kotlinx.serialization.json.JsonPrimitive(minutes))
+        }) }) { list.refresh(); open(it.id) }
+    }
 }
 
 @HiltViewModel

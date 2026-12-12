@@ -1,0 +1,26 @@
+{
+ "tiktok_pixel_id": null,
+ "lead_forms_enabled": true,
+ "student_signup_enabled": true,
+ "teacher_signup_enabled": true,
+ "academy_phone": "0300-4097608",
+ "academy_whatsapp": "0300-4097608",
+ "academy_whatsapp_intl": "923004097608",
+ "payment_accounts": [
+  {
+   "method": "jazzcash",
+   "label": "JazzCash",
+   "title": "Muhammad Shakeel",
+   "number": "03004097608",
+   "bank": null
+  },
+  {
+   "method": "bank",
+   "label": "Bank Al Habib",
+   "title": "Muhammad Shakeel",
+   "number": "10960081001678010",
+   "bank": "Bank Al Habib"
+  }
+ ],
+ "payment_instructions": null
+}

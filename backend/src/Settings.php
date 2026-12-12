@@ -22,13 +22,37 @@ final class Settings
         'live_classes_enabled'         => true,  // live online classes (video room) for students
         'lead_forms_enabled'           => true,  // public "Find a tutor" / "Become a tutor" ad forms accept requests
         'courses_enabled'              => true,  // paid courses catalog and enrolment requests for students
+        // v1.9
+        'notifications_required'       => false, // on = the Android app cannot be used until phone notifications are allowed
     ];
 
     /** Text settings (v1.4). Value rules are checked in setText(). */
     public const TEXT_DEFAULTS = [
         'tiktok_pixel_id' => '', // TikTok Ads pixel for the ad landing pages; empty = nothing is sent to TikTok
         'course_payment_instructions' => '', // shown to students before they pay for a course (JazzCash / Easypaisa / bank)
+        // v1.6 official academy contact and the two payment accounts shown on Fees & Payments (with copy buttons)
+        'academy_phone'   => '0300-4097608',
+        'academy_whatsapp' => '0300-4097608', // v1.8: the academy's WhatsApp number (website button, app contact, messages)
+        'jazzcash_title'  => 'Muhammad Shakeel',
+        'jazzcash_number' => '03004097608',
+        'bank_name'       => 'Bank Al Habib',
+        'bank_title'      => 'Muhammad Shakeel',
+        'bank_account'    => '10960081001678010',
     ];
+
+    /** v1.6: the payment accounts as structured data for the apps (empty accounts are left out). */
+    public static function paymentAccounts(): array
+    {
+        $t = self::texts();
+        $out = [];
+        if ($t['jazzcash_number'] !== '') {
+            $out[] = ['method' => 'jazzcash', 'label' => 'JazzCash', 'title' => $t['jazzcash_title'], 'number' => $t['jazzcash_number'], 'bank' => null];
+        }
+        if ($t['bank_account'] !== '') {
+            $out[] = ['method' => 'bank', 'label' => $t['bank_name'] ?: 'Bank', 'title' => $t['bank_title'], 'number' => $t['bank_account'], 'bank' => $t['bank_name']];
+        }
+        return $out;
+    }
     private static ?array $textCache = null;
 
     public static function texts(): array
@@ -65,6 +89,15 @@ final class Settings
             }
             if ($k === 'course_payment_instructions' && mb_strlen($v) > 1000) {
                 $errors[$k] = 'Please keep the payment details under 1000 characters.';
+            }
+            if (in_array($k, ['jazzcash_number', 'bank_account'], true) && $v !== '' && !preg_match('/^[0-9 \-]{6,34}$/', $v)) {
+                $errors[$k] = 'Use digits only (spaces and dashes are allowed).';
+            }
+            if ($k === 'academy_whatsapp' && $v !== '' && (!preg_match('/^\+?[0-9 \-]{10,20}$/', $v) || strlen(preg_replace('/\D/', '', $v)) < 10)) {
+                $errors[$k] = 'Enter a mobile number such as 0300-4097608 or +923004097608.';
+            }
+            if (in_array($k, ['academy_phone', 'jazzcash_title', 'bank_name', 'bank_title'], true) && mb_strlen($v) > 120) {
+                $errors[$k] = 'Must be at most 120 characters.';
             }
         }
         if ($errors) throw HttpError::validation($errors);

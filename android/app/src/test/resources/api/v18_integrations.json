@@ -1,0 +1,246 @@
+{
+ "integrations": [
+  {
+   "name": "jaas",
+   "label": "Live classes \u2014 JaaS (8x8)",
+   "hint": "Opens live classes inside the app and website. From jaas.8x8.vc \u2192 API Keys.",
+   "configured": false,
+   "fields": [
+    {
+     "key": "app_id",
+     "label": "App ID",
+     "secret": false,
+     "multiline": false,
+     "placeholder": "vpaas-magic-cookie-\u2026",
+     "is_set": false,
+     "source": null,
+     "value": null,
+     "masked": null
+    },
+    {
+     "key": "key_id",
+     "label": "API key ID",
+     "secret": false,
+     "multiline": false,
+     "placeholder": "vpaas-magic-cookie-\u2026/abc123",
+     "is_set": false,
+     "source": null,
+     "value": null,
+     "masked": null
+    },
+    {
+     "key": "private_key",
+     "label": "Private key (PEM)",
+     "secret": true,
+     "multiline": true,
+     "placeholder": "-----BEGIN PRIVATE KEY-----",
+     "is_set": false,
+     "source": null,
+     "value": null,
+     "masked": null
+    }
+   ],
+   "updated_at": null,
+   "updated_by_name": null,
+   "testable": true
+  },
+  {
+   "name": "whatsapp_cloud",
+   "label": "WhatsApp Business Cloud API",
+   "hint": "Saved for later only. Messages to parents are sent free with one tap from WhatsApp; automatic sending through the paid Cloud API stays off until you approve it.",
+   "configured": true,
+   "fields": [
+    {
+     "key": "phone_number_id",
+     "label": "Phone number ID",
+     "secret": false,
+     "multiline": false,
+     "placeholder": "1234567890",
+     "is_set": true,
+     "source": "admin",
+     "value": "123456789",
+     "masked": null
+    },
+    {
+     "key": "business_account_id",
+     "label": "WhatsApp Business account ID",
+     "secret": false,
+     "multiline": false,
+     "placeholder": "1234567890",
+     "is_set": false,
+     "source": null,
+     "value": null,
+     "masked": null
+    },
+    {
+     "key": "access_token",
+     "label": "Permanent access token",
+     "secret": true,
+     "multiline": false,
+     "placeholder": "EAAG\u2026",
+     "is_set": true,
+     "source": "admin",
+     "value": null,
+     "masked": "\u2022\u2022\u2022\u20221234"
+    }
+   ],
+   "updated_at": "2026-12-12 20:00:51",
+   "updated_by_name": "Academy Admin",
+   "testable": false
+  },
+  {
+   "name": "zoom",
+   "label": "Zoom (Server-to-Server OAuth)",
+   "hint": "For Zoom meeting links in live classes (planned).",
+   "configured": false,
+   "fields": [
+    {
+     "key": "account_id",
+     "label": "Account ID",
+     "secret": false,
+     "multiline": false,
+     "placeholder": "",
+     "is_set": false,
+     "source": null,
+     "value": null,
+     "masked": null
+    },
+    {
+     "key": "client_id",
+     "label": "Client ID",
+     "secret": false,
+     "multiline": false,
+     "placeholder": "",
+     "is_set": false,
+     "source": null,
+     "value": null,
+     "masked": null
+    },
+    {
+     "key": "client_secret",
+     "label": "Client secret",
+     "secret": true,
+     "multiline": false,
+     "placeholder": "",
+     "is_set": false,
+     "source": null,
+     "value": null,
+     "masked": null
+    }
+   ],
+   "updated_at": null,
+   "updated_by_name": null,
+   "testable": false
+  },
+  {
+   "name": "google",
+   "label": "Google (Meet / Sign-in)",
+   "hint": "For Google Meet links and Google sign-in (planned).",
+   "configured": false,
+   "fields": [
+    {
+     "key": "client_id",
+     "label": "OAuth client ID",
+     "secret": false,
+     "multiline": false,
+     "placeholder": "\u2026.apps.googleusercontent.com",
+     "is_set": false,
+     "source": null,
+     "value": null,
+     "masked": null
+    },
+    {
+     "key": "client_secret",
+     "label": "OAuth client secret",
+     "secret": true,
+     "multiline": false,
+     "placeholder": "GOCSPX-\u2026",
+     "is_set": false,
+     "source": null,
+     "value": null,
+     "masked": null
+    },
+    {
+     "key": "api_key",
+     "label": "API key",
+     "secret": true,
+     "multiline": false,
+     "placeholder": "AIza\u2026",
+     "is_set": false,
+     "source": null,
+     "value": null,
+     "masked": null
+    }
+   ],
+   "updated_at": null,
+   "updated_by_name": null,
+   "testable": false
+  },
+  {
+   "name": "smtp",
+   "label": "Email (SMTP)",
+   "hint": "For password-reset and notice emails (planned). Hostinger mail: smtp.hostinger.com, port 465.",
+   "configured": false,
+   "fields": [
+    {
+     "key": "host",
+     "label": "SMTP server",
+     "secret": false,
+     "multiline": false,
+     "placeholder": "smtp.hostinger.com",
+     "is_set": false,
+     "source": null,
+     "value": null,
+     "masked": null
+    },
+    {
+     "key": "port",
+     "label": "Port",
+     "secret": false,
+     "multiline": false,
+     "placeholder": "465",
+     "is_set": false,
+     "source": null,
+     "value": null,
+     "masked": null
+    },
+    {
+     "key": "username",
+     "label": "Username",
+     "secret": false,
+     "multiline": false,
+     "placeholder": "info@learnfastacademy.site",
+     "is_set": false,
+     "source": null,
+     "value": null,
+     "masked": null
+    },
+    {
+     "key": "password",
+     "label": "Password",
+     "secret": true,
+     "multiline": false,
+     "placeholder": "",
+     "is_set": false,
+     "source": null,
+     "value": null,
+     "masked": null
+    },
+    {
+     "key": "from_email",
+     "label": "From address",
+     "secret": false,
+     "multiline": false,
+     "placeholder": "info@learnfastacademy.site",
+     "is_set": false,
+     "source": null,
+     "value": null,
+     "masked": null
+    }
+   ],
+   "updated_at": null,
+   "updated_by_name": null,
+   "testable": false
+  }
+ ]
+}

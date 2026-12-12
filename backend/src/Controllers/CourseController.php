@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace LFA\Controllers;
 
-use LFA\{Auth, Db, HttpError, Payments, RateLimiter, Request, Settings, V};
+use LFA\{Audit, Auth, Db, HttpError, Lookups, Notify, Payments, Perms, RateLimiter, Request, Settings, V};
 
 /**
  * v1.4 paid courses.
@@ -19,6 +19,7 @@ final class CourseController
     private const COURSE_RULES = [
         'name' => 'required|min:2|max:120', 'grade' => 'max:40', 'description' => 'max:5000', 'price' => 'num',
         'access_days' => 'int', 'is_published' => 'bool', 'is_archived' => 'bool',
+        'course_type_id' => 'int', 'category_id' => 'int', 'duration_text' => 'max:60', // v1.6
     ];
 
     // ------------------------------------------------------------------ catalog
@@ -68,6 +69,7 @@ final class CourseController
             ], $chapters)];
         }, $subjects);
         $out['payment_instructions'] = Settings::text('course_payment_instructions') ?: null;
+        $out['payment_accounts'] = Settings::paymentAccounts(); // v1.6 JazzCash + Bank Al Habib with copy buttons
         $out['my_request'] = empty($r->user['is_admin']) ? self::mapEnrollment(Db::one(
             "SELECT e.*, NULL AS student_name, NULL AS course_name FROM course_enrollments e
              WHERE e.batch_id = ? AND e.student_id = ? ORDER BY e.id DESC LIMIT 1", [$id, $r->user['id']])) : null;
@@ -80,6 +82,8 @@ final class CourseController
     {
         $d = self::validCourse(V::check($r->body(), self::COURSE_RULES));
         $id = Db::insert('batches', $d + ['is_course' => 1, 'created_by' => $r->user['id']]);
+        Audit::log($r->user, 'course.create', 'course', $id, ['name' => $d['name']]);
+        if (!empty($d['is_published']) && empty($d['is_archived'])) self::announce($id, $d['name']);
         $r->params['id'] = (string) $id;
         return self::show($r);
     }
@@ -88,12 +92,20 @@ final class CourseController
     public static function update(Request $r): array
     {
         $id = $r->int('id');
-        self::course($id, $r->user);
+        $before = self::course($id, $r->user);
         $rules = self::COURSE_RULES;
         $rules['name'] = 'min:2|max:120';
         $d = self::validCourse(V::check($r->body(), $rules));
         if ($d) Db::update('batches', $id, $d);
+        if (!empty($d['is_published']) && empty($before['is_published'])) self::announce($id, $d['name'] ?? $before['name']); // v1.9
+        if ($d) Audit::log($r->user, 'course.update', 'course', $id, $d);
         return self::show($r);
+    }
+
+    /** v1.9: a newly published course is announced to every student. */
+    private static function announce(int $id, string $name): void
+    {
+        Notify::everyone('course_new', '🎓 New course: ' . $name, 'Open Paid Courses to see the details and enrol.', '/app/courses/' . $id, ['student']);
     }
 
     /** DELETE /courses/{id} (admin) — only while nobody has enrolled; otherwise archive it. */
@@ -105,6 +117,7 @@ final class CourseController
             throw new HttpError(409, 'has_enrollments', 'Students have enrolled in this course. Archive it instead, so their records stay.');
         }
         Db::exec('DELETE FROM batches WHERE id = ? AND is_course = 1', [$id]);
+        Audit::log($r->user, 'course.delete', 'course', $id);
         return null;
     }
 
@@ -143,6 +156,8 @@ final class CourseController
         } else {
             Db::insert('course_enrollments', $d + ['batch_id' => $id, 'student_id' => $sid]);
         }
+        Notify::admins('enrollment_request', 'New enrolment request: ' . $c['name'],
+            $r->user['name'] . ($teacher ? ' (teacher)' : '') . ' sent a payment for review.', '/app/admin');
         return self::show($r);
     }
 
@@ -194,6 +209,7 @@ final class CourseController
     public static function approve(Request $r): array
     {
         $e = self::enrollment($r->int('id'));
+        self::assertDecide($r, $e);
         if (!in_array($e['status'], ['pending', 'rejected', 'expired', 'cancelled'], true)) {
             throw new HttpError(409, 'already_active', 'This enrolment is already active.');
         }
@@ -204,6 +220,9 @@ final class CourseController
             self::activate((int) $e['id'], $d['days'] ?? null, (int) $r->user['id'], $d['admin_note'] ?? null);
             ClassController::assignTeachers((int) $e['batch_id'], (int) $e['student_id'], $teachers, (int) $r->user['id']);
         });
+        Audit::log($r->user, 'enrollment.approve', 'enrollment', (int) $e['id'], ['batch_id' => (int) $e['batch_id'], 'student_id' => (int) $e['student_id']]);
+        Notify::users((int) $e['student_id'], 'enrollment_approved', ($e['is_course'] ? 'Enrolment approved: ' : 'Class request approved: ') . $e['course_name'],
+            'You can open it now.' . (!empty($d['admin_note']) ? ' Note: ' . $d['admin_note'] : ''), ($e['is_course'] ? '/app/courses/' : '/app/classes/') . $e['batch_id']);
         return self::mapEnrollment(self::enrollment((int) $e['id']));
     }
 
@@ -211,10 +230,15 @@ final class CourseController
     public static function reject(Request $r): array
     {
         $e = self::enrollment($r->int('id'));
+        self::assertDecide($r, $e);
         if ($e['status'] !== 'pending') throw new HttpError(409, 'not_pending', 'Only waiting requests can be rejected. Use Remove access for active students.');
         $d = V::check($r->body(), ['admin_note' => 'max:500']);
         Db::update('course_enrollments', (int) $e['id'], ['status' => 'rejected', 'decided_at' => date('Y-m-d H:i:s'),
             'decided_by' => $r->user['id'], 'admin_note' => $d['admin_note'] ?? null]);
+        Audit::log($r->user, 'enrollment.reject', 'enrollment', (int) $e['id'], ['reason' => $d['admin_note'] ?? null]);
+        Notify::users((int) $e['student_id'], 'enrollment_rejected', ($e['is_course'] ? 'Enrolment not approved: ' : 'Class request not approved: ') . $e['course_name'],
+            ($d['admin_note'] ?? null) ? 'Reason: ' . $d['admin_note'] . ' You can send a corrected request.' : 'Please contact the academy, or send a corrected request.',
+            ($e['is_course'] ? '/app/courses/' : '/app/classes/') . $e['batch_id']);
         return self::mapEnrollment(self::enrollment((int) $e['id']));
     }
 
@@ -222,12 +246,14 @@ final class CourseController
     public static function revoke(Request $r): array
     {
         $e = self::enrollment($r->int('id'));
+        self::assertDecide($r, $e);
         Db::tx(static function () use ($e, $r) {
             Db::exec("UPDATE course_enrollments SET status = 'cancelled', decided_at = NOW(), decided_by = ?
                       WHERE batch_id = ? AND student_id = ? AND status IN ('active', 'pending')", [$r->user['id'], $e['batch_id'], $e['student_id']]);
             Db::exec('DELETE FROM batch_students WHERE batch_id = ? AND student_id = ?', [$e['batch_id'], $e['student_id']]);
             Db::exec('DELETE FROM teacher_access WHERE batch_id = ? AND teacher_id = ?', [$e['batch_id'], $e['student_id']]);
         });
+        Audit::log($r->user, 'enrollment.revoke', 'enrollment', (int) $e['id'], ['batch_id' => (int) $e['batch_id'], 'student_id' => (int) $e['student_id']]);
         return self::mapEnrollment(self::enrollment((int) $e['id']));
     }
 
@@ -243,6 +269,8 @@ final class CourseController
         $eid = Db::insert('course_enrollments', ['batch_id' => $c['id'], 'student_id' => $d['student_id'],
             'amount' => $d['amount'] ?? $c['price'], 'method' => 'admin', 'note' => $d['note'] ?? null]);
         self::activate($eid, $d['days'] ?? null, (int) $r->user['id']);
+        Audit::log($r->user, 'course.add_student', 'course', (int) $c['id'], ['student_id' => $d['student_id']]);
+        Notify::users($d['student_id'], 'course_enrolled', 'You are enrolled: ' . $c['name'], 'The academy added you to this course.', '/app/courses/' . $c['id']);
         return self::mapEnrollment(self::enrollment($eid));
     }
 
@@ -288,6 +316,12 @@ final class CourseController
         });
     }
 
+    /** v1.6: class requests need "assign.students", paid-course requests "enrollments.approve". */
+    private static function assertDecide(Request $r, array $e): void
+    {
+        Perms::require($r->user, (int) $e['is_course'] ? 'enrollments.approve' : 'assign.students');
+    }
+
     private static function assertEnabled(Request $r): void
     {
         if ($r->user['role'] === 'student' && !Settings::on('courses_enabled')) {
@@ -302,10 +336,13 @@ final class CourseController
             throw HttpError::validation(['access_days' => 'Enter 1 to 3650 days, or leave empty for lifetime access.']);
         }
         if (($d['is_archived'] ?? 0) === 1) $d['is_published'] = 0;
+        // v1.6: course type and freelancing / professional category come from the admin's lists
+        Lookups::assertKind($d['course_type_id'] ?? null, 'course_type', 'course_type_id');
+        Lookups::assertKind($d['category_id'] ?? null, 'freelance_category', 'category_id');
         return $d;
     }
 
-    private const SELECT = "SELECT b.*, u.name AS teacher_name,
+    private const SELECT = "SELECT b.*, u.name AS teacher_name, lt.name AS course_type_name, lc.name AS category_name,
           (SELECT COUNT(*) FROM videos v WHERE v.batch_id = b.id) AS video_count,
           (SELECT COUNT(*) FROM materials m WHERE m.batch_id = b.id) AS material_count,
           (SELECT COUNT(*) FROM tests t WHERE t.batch_id = b.id AND t.is_published = 1) AS test_count,
@@ -314,7 +351,8 @@ final class CourseController
           (SELECT COUNT(*) FROM course_enrollments pe WHERE pe.batch_id = b.id AND pe.status = 'pending') AS pending_count,
           (SELECT CONCAT(e.id, '|', e.status, '|', COALESCE(e.expires_at, '')) FROM course_enrollments e
             WHERE e.batch_id = b.id AND e.student_id = ? ORDER BY e.id DESC LIMIT 1) AS my_latest
-        FROM batches b JOIN users u ON u.id = b.created_by";
+        FROM batches b JOIN users u ON u.id = b.created_by
+        LEFT JOIN lookups lt ON lt.id = b.course_type_id LEFT JOIN lookups lc ON lc.id = b.category_id";
 
     private static function course(int $id, array $user): array
     {
@@ -357,6 +395,11 @@ final class CourseController
             'my_expires_at' => !$admin && !$teaches && $status === 'active' && $expires !== '' ? $expires : null,
             'has_access' => $hasAccess,
             'can_edit' => $teaches, // v1.5: viewing a course does not let a teacher change it
+            // v1.6
+            'course_type_id' => isset($c['course_type_id']) ? (int) $c['course_type_id'] : null, 'course_type_name' => $c['course_type_name'] ?? null,
+            'category_id' => isset($c['category_id']) ? (int) $c['category_id'] : null, 'category_name' => $c['category_name'] ?? null,
+            'duration_text' => $c['duration_text'] ?? null,
+            'is_professional' => isset($c['category_id']),
         ];
     }
 

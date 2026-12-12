@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace LFA\Controllers;
 
-use LFA\{Auth, Db, HttpError, Request, Scope, Settings, V};
+use LFA\{Audit, Auth, Db, HttpError, Notify, Perms, Request, Scope, Settings, V};
 
 /**
  * Admin panel (v1.3): approvals, every user account, and the access rules.
@@ -33,6 +33,7 @@ final class AdminController
             'enrollments_pending' => self::safeCount("SELECT COUNT(*) FROM course_enrollments WHERE status = 'pending'"),
             'courses' => self::safeCount('SELECT COUNT(*) FROM batches WHERE is_course = 1 AND is_archived = 0'),
             'teacher_requests_pending' => self::safeCount("SELECT COUNT(*) FROM teacher_requests WHERE status = 'pending'"), // v1.5
+            'payments_pending' => self::safeCount("SELECT COUNT(*) FROM payments WHERE status = 'pending'"),                  // v1.6 stage 3
             'settings' => Settings::all(),
         ];
     }
@@ -49,8 +50,8 @@ final class AdminController
         if (in_array($status, ['approved', 'pending', 'rejected'], true)) { $where[] = 'u.approval_status = ?'; $args[] = $status; }
         if ($status === 'inactive') $where[] = 'u.is_active = 0';
         if (($q = trim((string) ($r->query['q'] ?? ''))) !== '') {
-            $where[] = '(u.name LIKE ? OR u.phone LIKE ? OR u.email LIKE ? OR u.roll_no LIKE ?)';
-            array_push($args, "%$q%", "%$q%", "%$q%", "%$q%");
+            $where[] = '(u.name LIKE ? OR u.phone LIKE ? OR u.email LIKE ? OR u.roll_no LIKE ? OR u.username LIKE ?)';
+            array_push($args, "%$q%", "%$q%", "%$q%", "%$q%", "%$q%");
         }
         $rows = Db::all(
             'SELECT u.* FROM users u WHERE ' . implode(' AND ', $where) .
@@ -81,7 +82,13 @@ final class AdminController
     {
         $u = self::find($r->int('id'));
         $d = V::check($r->body(), ['is_active' => 'bool', 'role' => 'in:teacher,student', 'name' => 'min:2|max:120', 'roll_no' => 'max:30',
-            'extended_access' => 'bool']);
+            'extended_access' => 'bool', 'username' => 'max:30']);
+        if (isset($d['username'])) { // v1.6
+            $d['username'] = Auth::cleanUsername($d['username']) ?? throw HttpError::validation(['username' => 'Use 3–30 letters, numbers, dot or underscore, starting with a letter.']);
+            if (Db::value('SELECT 1 FROM users WHERE username = ? AND id <> ?', [$d['username'], $u['id']])) {
+                throw HttpError::validation(['username' => 'This username is taken.']);
+            }
+        }
         if ($u['role'] === 'admin' && (isset($d['role']) || (isset($d['is_active']) && !$d['is_active']) || isset($d['extended_access']))) {
             throw HttpError::forbidden('The admin account cannot be demoted or deactivated.');
         }
@@ -96,6 +103,7 @@ final class AdminController
         if (($d['role'] ?? null) === 'student') $d['extended_access'] = 0; // a student is never a co-admin
         Db::update('users', (int) $u['id'], $d);
         if (isset($d['is_active']) && !$d['is_active']) Db::exec('UPDATE refresh_tokens SET revoked = 1 WHERE user_id = ?', [$u['id']]);
+        Audit::log($r->user, 'user.update', 'user', (int) $u['id'], $d);
         return self::row(self::find((int) $u['id']));
     }
 
@@ -107,6 +115,7 @@ final class AdminController
         $temp = substr(str_replace(['+', '/', '='], '', base64_encode(random_bytes(9))), 0, 10);
         Db::update('users', (int) $u['id'], ['password_hash' => password_hash($temp, PASSWORD_DEFAULT)]);
         Db::exec('UPDATE refresh_tokens SET revoked = 1 WHERE user_id = ?', [$u['id']]);
+        Audit::log($r->user, 'user.reset_password', 'user', (int) $u['id']);
         return ['temporary_password' => $temp];
     }
 
@@ -117,7 +126,9 @@ final class AdminController
     {
         $values = [];
         foreach ($r->body() as $k => $v) $values[(string) $k] = filter_var($v, FILTER_VALIDATE_BOOLEAN);
-        return Settings::set($values);
+        $out = Settings::set($values);
+        Audit::log($r->user, 'settings.update', 'settings', null, $values);
+        return $out;
     }
 
     private static function decide(Request $r, string $status): array
@@ -127,9 +138,12 @@ final class AdminController
             throw HttpError::forbidden('Only the academy admin can approve teachers.');
         }
         if ($u['role'] === 'admin') throw HttpError::forbidden('The admin account is always approved.');
+        if (Auth::isCoAdmin($r->user)) Perms::require($r->user, 'users.manage'); // v1.6
         self::assertCanManage($r, $u);
         Db::update('users', (int) $u['id'], ['approval_status' => $status]);
         if ($status === 'rejected') Db::exec('UPDATE refresh_tokens SET revoked = 1 WHERE user_id = ?', [$u['id']]);
+        Audit::log($r->user, 'user.' . ($status === 'approved' ? 'approve' : 'reject'), 'user', (int) $u['id']);
+        if ($status === 'approved') Notify::users((int) $u['id'], 'account_approved', 'Welcome to Learn Fast Academy', 'Your account was approved.');
         return self::row(self::find((int) $u['id']));
     }
 
@@ -155,7 +169,9 @@ final class AdminController
     public static function saveSiteSettings(Request $r): array
     {
         $body = array_map(static fn ($v) => is_scalar($v) || $v === null ? (string) $v : '', $r->body());
-        return Settings::setText($body);
+        $out = Settings::setText($body);
+        Audit::log($r->user, 'site_settings.update', 'settings', null, array_keys($body));
+        return $out;
     }
 
     /** GET /site/config — public, for the website's ad landing pages. */
@@ -166,7 +182,39 @@ final class AdminController
             'lead_forms_enabled' => Settings::on('lead_forms_enabled'),
             'student_signup_enabled' => Settings::on('student_signup_enabled'),
             'teacher_signup_enabled' => Settings::on('teacher_signup_enabled'),
+            'academy_phone' => Settings::text('academy_phone'), // v1.6 official contact number
+            'academy_whatsapp' => Settings::text('academy_whatsapp') ?: Settings::text('academy_phone'), // v1.8 editable by the admin
+            'academy_whatsapp_intl' => WhatsAppController::waNumber(Settings::text('academy_whatsapp') ?: Settings::text('academy_phone')),
+            'payment_accounts' => Settings::paymentAccounts(),   // v1.6 JazzCash / Bank Al Habib (public, shown with copy buttons)
+            'payment_instructions' => Settings::text('course_payment_instructions') ?: null,
         ];
+    }
+
+    // ---- v1.6 permissions ---------------------------------------------------
+    /** GET /admin/users/{id}/permissions → {user_id, editable, permissions:[{key, group, label, hint, default, allowed, customised}]} */
+    public static function permissions(Request $r): array
+    {
+        $u = self::find($r->int('id'));
+        if ($u['role'] === 'student') throw HttpError::validation(['user' => 'Students have no permissions to set.']);
+        if (empty($r->user['is_main_admin']) && (int) $u['id'] !== (int) $r->user['id']) {
+            throw HttpError::forbidden('Only the main admin can see or change permissions.');
+        }
+        return ['user_id' => (int) $u['id'], 'editable' => !empty($r->user['is_main_admin']) && $u['role'] !== 'admin',
+            'is_co_admin' => $u['role'] === 'teacher' && !empty($u['extended_access']), 'permissions' => Perms::describe(Auth::effective($u))];
+    }
+
+    /** PUT /admin/users/{id}/permissions {perm_key: bool, …} — main admin only. */
+    public static function savePermissions(Request $r): array
+    {
+        if (empty($r->user['is_main_admin'])) throw HttpError::forbidden('Only the main admin can change permissions.');
+        $u = self::find($r->int('id'));
+        if ($u['role'] !== 'teacher') throw HttpError::validation(['user' => 'Permissions are set for teachers and co-admins.']);
+        $values = [];
+        foreach ($r->body() as $k => $v) $values[(string) $k] = filter_var($v, FILTER_VALIDATE_BOOLEAN);
+        Perms::set((int) $u['id'], $values);
+        Audit::log($r->user, 'user.permissions', 'user', (int) $u['id'], $values);
+        Notify::users((int) $u['id'], 'permissions_changed', 'Your permissions were updated', 'The academy admin changed what you can do in the app.');
+        return self::permissions($r);
     }
 
     private static function find(int $id): array

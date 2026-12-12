@@ -30,10 +30,42 @@ interface LfaApi {
     @PATCH("me") suspend fun updateMe(@Body body: JsonObject): User
     @POST("me/password") suspend fun changePassword(@Body body: Map<String, String>)
 
+    // ---- v1.6 lists, site settings, notification inbox --------------------------
+    @GET("lookups") suspend fun lookups(): Lookups
+    // v1.6 stage 3: invoices and fee payments
+    @GET("me/fees") suspend fun myFeeOverview(): FeeOverview
+    @POST("payments") suspend fun submitPayment(@Body body: JsonObject): FeePayment
+    @GET("payments") suspend fun feePayments(@Query("status") status: String? = null, @Query("q") q: String? = null): List<FeePayment>
+    @POST("admin/payments/{id}/approve") suspend fun approvePayment(@Path("id") id: Long, @Body body: JsonObject): FeePayment
+    @POST("admin/payments/{id}/reject") suspend fun rejectPayment(@Path("id") id: Long, @Body body: JsonObject): FeePayment
+    @GET("site/config") suspend fun siteConfig(): SiteConfig
+    // v1.8 academy contact / payment accounts, API keys and WhatsApp to parents
+    @GET("admin/site-settings") suspend fun siteSettings(): Map<String, String>
+    @PUT("admin/site-settings") suspend fun saveSiteSettings(@Body body: JsonObject): Map<String, String>
+    @GET("admin/integrations") suspend fun integrations(): IntegrationList
+    @PUT("admin/integrations/{name}") suspend fun saveIntegration(@Path("name") name: String, @Body body: JsonObject): IntegrationList
+    @DELETE("admin/integrations/{name}") suspend fun clearIntegration(@Path("name") name: String): IntegrationList
+    @POST("admin/integrations/{name}/test") suspend fun testIntegration(@Path("name") name: String): IntegrationTest
+    @POST("admin/whatsapp/prepare") suspend fun prepareWhatsApp(@Body body: JsonObject): WhatsAppShare
+    // v1.9 News and teacher accounts
+    @GET("news") suspend fun news(@Query("all") all: Int? = null, @Query("limit") limit: Int = 30): List<NewsPost>
+    @GET("news/{id}") suspend fun newsPost(@Path("id") id: Long): NewsPost
+    @POST("news") suspend fun createNews(@Body body: JsonObject): NewsPost
+    @PATCH("news/{id}") suspend fun updateNews(@Path("id") id: Long, @Body body: JsonObject): NewsPost
+    @DELETE("news/{id}") suspend fun deleteNews(@Path("id") id: Long)
+    @GET("admin/teacher-accounts") suspend fun teacherAccounts(@Query("q") q: String? = null, @Query("status") status: String? = null): List<TeacherAccount>
+    @POST("admin/teacher-accounts") suspend fun createTeacher(@Body body: JsonObject): User
+    @DELETE("admin/teacher-accounts/{id}") suspend fun deleteTeacher(@Path("id") id: Long, @Query("confirm_name") confirmName: String): DeleteResult
+    @DELETE("batches/{id}") suspend fun deleteBatchConfirmed(@Path("id") id: Long, @Query("confirm_name") confirmName: String)
+    @GET("notifications") suspend fun notifications(@Query("limit") limit: Int = 100): NotificationPage
+    @POST("notifications/read") suspend fun markNotificationsRead(@Body body: JsonObject): UnreadCount
+
     // ---- admin panel & approvals (v1.3) ---------------------------------
     @GET("admin/summary") suspend fun adminSummary(): AdminSummary
     @GET("admin/users") suspend fun adminUsers(@Query("role") role: String? = null, @Query("status") status: String? = null, @Query("q") q: String? = null): List<User>
     @GET("admin/users/{id}") suspend fun adminUser(@Path("id") id: Long): User
+    @GET("admin/users/{id}/permissions") suspend fun userPermissions(@Path("id") id: Long): UserPermissions      // v1.6
+    @PUT("admin/users/{id}/permissions") suspend fun saveUserPermissions(@Path("id") id: Long, @Body body: JsonObject): UserPermissions
     @PATCH("admin/users/{id}") suspend fun adminUpdateUser(@Path("id") id: Long, @Body body: JsonObject): User
     @POST("admin/users/{id}/reset-password") suspend fun adminResetPassword(@Path("id") id: Long): JsonObject
     @GET("admin/settings") suspend fun adminSettings(): AccessSettings

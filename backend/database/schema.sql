@@ -1,5 +1,5 @@
 -- =====================================================================
--- Learn Fast Academy v1.4 — MySQL 8 / MariaDB 10.6+ schema
+-- Learn Fast Academy v1.6 — MySQL 8 / MariaDB 10.6+ schema
 -- Hosted on learnfastacademy.site (shared/cloud hosting MySQL)
 -- Charset utf8mb4 so Urdu/English content and emoji are stored safely.
 -- =====================================================================
@@ -15,6 +15,7 @@ CREATE TABLE IF NOT EXISTS users (
   name            VARCHAR(120) NOT NULL,
   email           VARCHAR(190) NULL UNIQUE,
   phone           VARCHAR(20)  NULL UNIQUE,
+  username        VARCHAR(40)  NULL,             -- v1.6 optional sign-in name
   password_hash   VARCHAR(255) NULL,
   roll_no         VARCHAR(30)  NULL,
   handle          VARCHAR(40)  NULL,             -- public leaderboard alias
@@ -27,7 +28,8 @@ CREATE TABLE IF NOT EXISTS users (
   is_active       TINYINT(1)   NOT NULL DEFAULT 1,
   created_at      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  INDEX idx_users_role (role)
+  INDEX idx_users_role (role),
+  UNIQUE KEY uq_users_username (username)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Sign-up details (v1.3). Student: class, subjects, timing, parent. Teacher: qualification, experience, bio.
@@ -41,6 +43,13 @@ CREATE TABLE IF NOT EXISTS user_profiles (
   qualification    VARCHAR(160) NULL,
   experience_years TINYINT UNSIGNED NULL,
   bio              VARCHAR(600) NULL,
+  father_name      VARCHAR(120) NULL,             -- v1.6
+  dob              DATE NULL,
+  gender           VARCHAR(10) NULL,
+  school           VARCHAR(160) NULL,
+  guardian_whatsapp VARCHAR(20) NULL,
+  skills           VARCHAR(500) NULL,             -- teacher professional skills, comma-separated
+  other_skills     VARCHAR(300) NULL,
   updated_at       DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -48,7 +57,7 @@ CREATE TABLE IF NOT EXISTS user_profiles (
 -- Admin access rules (v1.3): on/off switches, see LFA\Settings for keys and defaults.
 CREATE TABLE IF NOT EXISTS app_settings (
   setting_key VARCHAR(60) PRIMARY KEY,
-  value       VARCHAR(255) NOT NULL,
+  value       TEXT NOT NULL,
   updated_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
@@ -86,6 +95,9 @@ CREATE TABLE IF NOT EXISTS batches (
   description  TEXT NULL,
   access_days  SMALLINT UNSIGNED NULL,           -- NULL = lifetime access
   is_published TINYINT(1) NOT NULL DEFAULT 0,    -- visible in the students' course catalog
+  course_type_id BIGINT UNSIGNED NULL,           -- v1.6 lookups (kind course_type)
+  category_id  BIGINT UNSIGNED NULL,             -- v1.6 lookups (kind freelance_category) → Freelancing & Professional Skills tab
+  duration_text VARCHAR(60) NULL,                -- v1.6 e.g. "8 weeks"
   created_by   BIGINT UNSIGNED NOT NULL,
   created_at   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (created_by) REFERENCES users(id)
@@ -183,7 +195,7 @@ CREATE TABLE IF NOT EXISTS attendance (
 CREATE TABLE IF NOT EXISTS files (
   id            BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   owner_id      BIGINT UNSIGNED NOT NULL,
-  purpose       ENUM('material','video','thumbnail','assignment_prompt','submission','avatar','import','payment') NOT NULL,
+  purpose       ENUM('material','video','thumbnail','assignment_prompt','submission','avatar','import','payment','news_image','news_video') NOT NULL,
   original_name VARCHAR(255) NOT NULL,
   mime          VARCHAR(100) NOT NULL,
   size_bytes    BIGINT UNSIGNED NOT NULL,
@@ -449,7 +461,12 @@ CREATE TABLE IF NOT EXISTS fee_records (
   due_date    DATE NULL,
   paid_at     DATETIME NULL,
   note        VARCHAR(255) NULL,
+  invoice_no  VARCHAR(30) NULL,                  -- v1.6 stage 3: fee_records is the invoice ledger
+  paid_amount DECIMAL(10,2) NOT NULL DEFAULT 0,  -- sum of approved payments (partial payments)
+  issued_at   DATETIME NULL,
+  last_payment_at DATETIME NULL,
   UNIQUE KEY uq_fee (student_id, batch_id, period),
+  UNIQUE KEY uq_fee_invoice (invoice_no),
   FOREIGN KEY (batch_id)   REFERENCES batches(id) ON DELETE CASCADE,
   FOREIGN KEY (student_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
@@ -615,3 +632,110 @@ CREATE TABLE IF NOT EXISTS discussion_messages (
   FOREIGN KEY (batch_id) REFERENCES batches(id) ON DELETE CASCADE,
   FOREIGN KEY (user_id)  REFERENCES users(id)   ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------------
+-- v1.6 admin-managed lists, audit log, notification inbox
+-- (lists are filled by cron/migrate_v16.php; run it once after importing this file)
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS lookups (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  kind VARCHAR(30) NOT NULL, name VARCHAR(120) NOT NULL, grp VARCHAR(60) NULL,
+  seq INT NOT NULL DEFAULT 0, is_active TINYINT(1) NOT NULL DEFAULT 1,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_lookup (kind, name), INDEX idx_lookup_kind (kind, is_active, seq)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+ALTER TABLE batches
+  ADD CONSTRAINT fk_batches_course_type FOREIGN KEY (course_type_id) REFERENCES lookups(id) ON DELETE SET NULL,
+  ADD CONSTRAINT fk_batches_category FOREIGN KEY (category_id) REFERENCES lookups(id) ON DELETE SET NULL;
+
+CREATE TABLE IF NOT EXISTS audit_log (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  user_id BIGINT UNSIGNED NULL, action VARCHAR(60) NOT NULL,
+  target_type VARCHAR(40) NULL, target_id BIGINT UNSIGNED NULL,
+  details TEXT NULL, ip VARCHAR(45) NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_audit_time (created_at), INDEX idx_audit_target (target_type, target_id), INDEX idx_audit_user (user_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS notifications (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  user_id BIGINT UNSIGNED NOT NULL, kind VARCHAR(40) NOT NULL,
+  title VARCHAR(190) NOT NULL, body VARCHAR(1000) NULL, link VARCHAR(255) NULL,
+  read_at DATETIME NULL, created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_notif_user (user_id, read_at, id),
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- v1.6 stage 2: per-user permission overrides (missing row = default from LFA\Perms::CATALOG)
+CREATE TABLE IF NOT EXISTS user_permissions (
+  user_id BIGINT UNSIGNED NOT NULL, perm VARCHAR(40) NOT NULL, allowed TINYINT(1) NOT NULL,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (user_id, perm),
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- v1.6 stage 3: fee payments submitted by students (Pending Verification until an admin decides)
+CREATE TABLE IF NOT EXISTS payments (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  ref VARCHAR(30) NOT NULL UNIQUE,
+  student_id BIGINT UNSIGNED NOT NULL, fee_id BIGINT UNSIGNED NULL, batch_id BIGINT UNSIGNED NULL,
+  amount DECIMAL(10,2) NOT NULL, method VARCHAR(20) NOT NULL, txn_ref VARCHAR(80) NOT NULL, paid_on DATE NOT NULL,
+  proof_file_id BIGINT UNSIGNED NULL, ocr_json TEXT NULL, note VARCHAR(500) NULL,
+  status ENUM('pending','approved','rejected') NOT NULL DEFAULT 'pending',
+  admin_note VARCHAR(500) NULL, decided_by BIGINT UNSIGNED NULL, decided_at DATETIME NULL, receipt_no VARCHAR(30) NULL UNIQUE,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_pay_status (status, created_at), INDEX idx_pay_student (student_id, created_at), INDEX idx_pay_txn (txn_ref),
+  FOREIGN KEY (student_id) REFERENCES users(id) ON DELETE CASCADE,
+  FOREIGN KEY (fee_id) REFERENCES fee_records(id) ON DELETE SET NULL,
+  FOREIGN KEY (batch_id) REFERENCES batches(id) ON DELETE SET NULL,
+  FOREIGN KEY (proof_file_id) REFERENCES files(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- v1.8 third-party API keys (encrypted, see LFA\Integrations) and WhatsApp messages prepared for parents
+CREATE TABLE IF NOT EXISTS integration_keys (
+  integration VARCHAR(40) NOT NULL,
+  field       VARCHAR(40) NOT NULL,
+  value_enc   TEXT NOT NULL,
+  updated_by  BIGINT UNSIGNED NULL,
+  updated_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (integration, field)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS whatsapp_log (
+  id         BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  kind       VARCHAR(20) NOT NULL,
+  ref_id     BIGINT UNSIGNED NOT NULL,
+  student_id BIGINT UNSIGNED NULL,
+  to_phone   VARCHAR(20) NULL,
+  sent_by    BIGINT UNSIGNED NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_wa_student (student_id, created_at),
+  FOREIGN KEY (student_id) REFERENCES users(id) ON DELETE SET NULL,
+  FOREIGN KEY (sent_by) REFERENCES users(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- v1.9 News: articles with pictures and videos for every signed-in user
+CREATE TABLE IF NOT EXISTS news_posts (
+  id           BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  title        VARCHAR(190) NOT NULL,
+  body         MEDIUMTEXT NULL,
+  video_url    VARCHAR(500) NULL,
+  is_published TINYINT(1) NOT NULL DEFAULT 0,
+  is_pinned    TINYINT(1) NOT NULL DEFAULT 0,
+  published_at DATETIME NULL,
+  created_by   BIGINT UNSIGNED NULL,
+  created_at   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  INDEX idx_news_pub (is_published, is_pinned, published_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS news_media (
+  post_id BIGINT UNSIGNED NOT NULL,
+  file_id BIGINT UNSIGNED NOT NULL,
+  seq     INT NOT NULL DEFAULT 0,
+  PRIMARY KEY (post_id, file_id),
+  INDEX idx_news_media_file (file_id),
+  FOREIGN KEY (post_id) REFERENCES news_posts(id) ON DELETE CASCADE,
+  FOREIGN KEY (file_id) REFERENCES files(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

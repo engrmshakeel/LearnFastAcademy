@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace LFA\Controllers;
 
-use LFA\{Auth, Config, Db, HttpError, RateLimiter, Request, Settings, V};
+use LFA\{Auth, Config, Db, HttpError, Notify, Perms, RateLimiter, Request, Settings, V};
 
 final class AuthController
 {
@@ -31,11 +31,15 @@ final class AuthController
             'preferred_timing' => 'required|max:200',
             'area' => 'max:160',
             'teacher_code' => 'max:100',
+            // v1.6 optional extras (older app versions simply do not send them)
+            'username' => 'max:30', 'father_name' => 'max:120', 'dob' => 'max:10', 'gender' => 'in:male,female,other',
+            'school' => 'max:160',
         ];
         $extra = $role === 'student'
-            ? ['class_level' => 'required|max:60', 'guardian_phone' => 'required|phone', 'parent_name' => 'max:120']
-            : ['qualification' => 'required|max:160', 'experience_years' => 'int', 'bio' => 'max:600'];
+            ? ['class_level' => 'required|max:60', 'guardian_phone' => 'required|phone', 'parent_name' => 'max:120', 'guardian_whatsapp' => 'phone']
+            : ['qualification' => 'required|max:160', 'experience_years' => 'int', 'bio' => 'max:600', 'skills' => 'max:500', 'other_skills' => 'max:300'];
         $d = V::check($r->body(), $common + $extra);
+        self::checkExtras($d);
         if (isset($d['experience_years']) && ($d['experience_years'] < 0 || $d['experience_years'] > 60)) {
             throw HttpError::validation(['experience_years' => 'Enter years between 0 and 60.']);
         }
@@ -47,6 +51,10 @@ final class AuthController
         if ($email && Db::value('SELECT 1 FROM users WHERE email = ?', [$email])) {
             throw HttpError::validation(['email' => 'An account with this email already exists. Sign in instead.']);
         }
+        $username = $d['username'] ?? null;
+        if ($username !== null && Db::value('SELECT 1 FROM users WHERE username = ?', [$username])) {
+            throw HttpError::validation(['username' => 'This username is taken. Please choose another.']);
+        }
 
         // v1.4: students always go straight to their panel; each class or course they want needs approval instead.
         $needsApproval = $role === 'teacher' && Settings::on('teacher_approval_required');
@@ -56,7 +64,7 @@ final class AuthController
             throw HttpError::validation(['teacher_code' => 'Enter the academy teacher code.']);
         }
 
-        $id = Db::tx(static function () use ($d, $role, $phone, $email, $needsApproval) {
+        $id = Db::tx(static function () use ($d, $role, $phone, $email, $needsApproval, $username) {
             $id = Db::insert('users', [
                 'role' => $role,
                 'name' => $d['name'],
@@ -64,12 +72,16 @@ final class AuthController
                 'phone' => $phone,
                 'whatsapp' => isset($d['whatsapp']) ? V::normalizePhone($d['whatsapp']) : null,
                 'guardian_phone' => isset($d['guardian_phone']) ? V::normalizePhone($d['guardian_phone']) : null,
+                'username' => $username,
                 'password_hash' => password_hash($d['password'], PASSWORD_DEFAULT),
                 'approval_status' => $needsApproval ? 'pending' : 'approved',
             ]);
             Auth::saveProfile($id, $d);
             return $id;
         });
+        Notify::admins($role === 'teacher' ? 'new_teacher' : 'new_student',
+            ($role === 'teacher' ? 'New teacher sign-up: ' : 'New student sign-up: ') . $d['name'],
+            $needsApproval ? 'Waiting for your approval.' : null, '/app/people');
         if ($needsApproval) {
             return [
                 'pending' => true,
@@ -87,7 +99,7 @@ final class AuthController
         $id = $d['identifier'];
         $user = str_contains($id, '@')
             ? Db::one('SELECT * FROM users WHERE email = ?', [strtolower($id)])
-            : Db::one('SELECT * FROM users WHERE phone = ? OR roll_no = ?', [V::normalizePhone($id), $id]);
+            : self::findLogin($id);
         if (!$user || !$user['password_hash'] || !password_verify($d['password'], $user['password_hash'])) {
             throw new HttpError(401, 'invalid_credentials', 'Incorrect email/phone or password.');
         }
@@ -127,6 +139,7 @@ final class AuthController
         $u['batch_ids'] = Auth::batchIds($r->user);
         $u['profile'] = Auth::profile((int) $r->user['id']);
         $u['settings'] = Settings::all(); // so the app can hide closed features (e.g. discussion room)
+        $u['permissions'] = Perms::of($r->user); // v1.6 so the apps can hide actions the user may not take
         return $u;
     }
 
@@ -140,7 +153,14 @@ final class AuthController
             'whatsapp' => 'phone',
             'class_level' => 'max:60', 'subjects' => 'max:500', 'preferred_timing' => 'max:200', 'parent_name' => 'max:120',
             'area' => 'max:160', 'qualification' => 'max:160', 'experience_years' => 'int', 'bio' => 'max:600',
+            // v1.6
+            'username' => 'max:30', 'father_name' => 'max:120', 'dob' => 'max:10', 'gender' => 'in:male,female,other', 'school' => 'max:160',
+            'guardian_whatsapp' => 'phone', 'skills' => 'max:500', 'other_skills' => 'max:300',
         ]);
+        self::checkExtras($d);
+        if (isset($d['username']) && Db::value('SELECT 1 FROM users WHERE username = ? AND id <> ?', [$d['username'], $r->user['id']])) {
+            throw HttpError::validation(['username' => 'This username is taken. Please choose another.']);
+        }
         if (isset($d['whatsapp'])) $d['whatsapp'] = V::normalizePhone($d['whatsapp']);
         Auth::saveProfile((int) $r->user['id'], $d);
         $d = array_diff_key($d, array_flip(Auth::PROFILE_FIELDS));
@@ -189,6 +209,41 @@ final class AuthController
                 'email' => $visible ? $t['email'] : null,
             ], $rows),
         ];
+    }
+
+    /**
+     * v1.6 sign-in by mobile number, username or roll number (email is handled by the caller). Phone first, then
+     * username, then roll number, so an existing roll-number login never changes meaning.
+     */
+    private static function findLogin(string $id): ?array
+    {
+        $digits = preg_replace('/\D/', '', $id);
+        if (strlen($digits) >= 10 && ($u = Db::one('SELECT * FROM users WHERE phone = ?', [V::normalizePhone($id)]))) return $u;
+        try {
+            if (($u = Db::one('SELECT * FROM users WHERE username = ?', [strtolower(trim($id))]))) return $u;
+        } catch (\PDOException) {
+            // not migrated yet
+        }
+        return Db::one('SELECT * FROM users WHERE phone = ? OR roll_no = ?', [V::normalizePhone($id), $id]);
+    }
+
+    /** v1.6 validates and normalises the optional sign-up / profile extras in place. */
+    private static function checkExtras(array &$d): void
+    {
+        $errors = [];
+        if (isset($d['username'])) {
+            $u = Auth::cleanUsername($d['username']);
+            if ($u === null) $errors['username'] = 'Use 3–30 letters, numbers, dot or underscore, starting with a letter.';
+            else $d['username'] = $u;
+        }
+        if (isset($d['dob'])) {
+            $t = strtotime((string) $d['dob']);
+            if (!$t || !preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $d['dob']) || $t > time() || $t < strtotime('-100 years')) {
+                $errors['dob'] = 'Enter the date of birth as YYYY-MM-DD.';
+            }
+        }
+        if (isset($d['guardian_whatsapp'])) $d['guardian_whatsapp'] = V::normalizePhone($d['guardian_whatsapp']);
+        if ($errors) throw HttpError::validation($errors);
     }
 
     public static function changePassword(Request $r): ?array

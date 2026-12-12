@@ -22,6 +22,9 @@ class AdminRepository @Inject constructor(private val api: LfaApi) {
     suspend fun users(role: String?, status: String?, q: String?): Outcome<List<User>> =
         safeCall { api.adminUsers(role, status, q?.trim()?.ifBlank { null }) }
     suspend fun user(id: Long): Outcome<User> = safeCall { api.adminUser(id) }
+    suspend fun permissions(id: Long): Outcome<site.learnfastacademy.app.domain.model.UserPermissions> = safeCall { api.userPermissions(id) }
+    suspend fun setPermission(id: Long, key: String, on: Boolean): Outcome<site.learnfastacademy.app.domain.model.UserPermissions> =
+        safeCall { api.saveUserPermissions(id, buildJsonObject { put(key, on) }) }
     suspend fun setActive(id: Long, active: Boolean): Outcome<User> =
         safeCall { api.adminUpdateUser(id, buildJsonObject { put("is_active", active) }) }
     suspend fun setExtendedAccess(id: Long, on: Boolean): Outcome<User> =
@@ -86,17 +89,28 @@ class LiveClassRepository @Inject constructor(private val api: LfaApi) {
     suspend fun myTeachers(): Outcome<MyTeachers> = safeCall { api.myTeachers() }
 }
 
+/** v1.6 course type, freelancing / professional category and duration chosen in the course editor. */
+data class CourseExtras(val typeId: Long?, val categoryId: Long?, val duration: String?)
+
 /** v1.4: paid courses — catalog, enrolment requests and the admin's approvals. */
 @Singleton
 class CourseRepository @Inject constructor(private val api: LfaApi) {
+    /** v1.6 admin-managed lists (course types, categories). */
+    suspend fun lookups(): site.learnfastacademy.app.domain.model.Lookups? = (safeCall { api.lookups() } as? Outcome.Success)?.value
     suspend fun list(): Outcome<List<Course>> = safeCall { api.courses() }
     suspend fun get(id: Long): Outcome<Course> = safeCall { api.course(id) }
-    suspend fun save(id: Long?, name: String, price: Double, grade: String?, accessDays: Int?, description: String?, published: Boolean, archived: Boolean?): Outcome<Course> {
+    suspend fun save(id: Long?, name: String, price: Double, grade: String?, accessDays: Int?, description: String?, published: Boolean, archived: Boolean?,
+                     extras: CourseExtras? = null): Outcome<Course> {
         val body = buildJsonObject {
             put("name", name.trim()); put("price", price); put("is_published", published)
             put("grade", grade?.trim().orEmpty()); put("description", description?.trim().orEmpty())
             if (accessDays != null) put("access_days", accessDays) else put("access_days", "")
             archived?.let { put("is_archived", it) }
+            extras?.let { x -> // v1.6 type, category, duration ("" clears)
+                if (x.typeId != null) put("course_type_id", x.typeId) else put("course_type_id", "")
+                if (x.categoryId != null) put("category_id", x.categoryId) else put("category_id", "")
+                put("duration_text", x.duration?.trim().orEmpty())
+            }
         }
         return safeCall { if (id == null) api.createCourse(body) else api.updateCourse(id, body) }
     }
@@ -128,6 +142,9 @@ internal fun teacherArray(t: Map<Long, Long?>) = buildJsonArray {
 class ClassRepository @Inject constructor(private val api: LfaApi) {
     suspend fun list(): Outcome<List<ClassInfo>> = safeCall { api.classes() }
     suspend fun get(id: Long): Outcome<ClassInfo> = safeCall { api.classInfo(id) }
+    // v1.9: the admin archives (hides, keeps everything) or deletes a class for good (typing its name)
+    suspend fun setArchived(id: Long, on: Boolean) = safeCall { api.updateBatch(id, kotlinx.serialization.json.buildJsonObject { put("is_archived", kotlinx.serialization.json.JsonPrimitive(on)) }) }
+    suspend fun delete(id: Long, confirmName: String) = safeCall { api.deleteBatchConfirmed(id, confirmName) }
     /** v1.5: a class with a fee needs the payment screenshot; a free class only a note. */
     suspend fun join(id: Long, p: PaymentInput): Outcome<ClassInfo> = safeCall { api.joinClass(id, p.json()) }
     suspend fun cancel(id: Long): Outcome<ClassInfo> = safeCall { api.cancelJoin(id) }

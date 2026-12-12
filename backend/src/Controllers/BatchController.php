@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace LFA\Controllers;
 
-use LFA\{Auth, Db, HttpError, Request, V};
+use LFA\{Audit, Auth, Db, HttpError, Perms, Request, V};
 
 final class BatchController
 {
@@ -34,6 +34,8 @@ final class BatchController
 
     public static function create(Request $r): array
     {
+        // v1.6: co-admins need "academics.manage", other teachers "teacher.create_classes" (main admin: always)
+        Perms::require($r->user, Auth::isCoAdmin($r->user) ? 'academics.manage' : 'teacher.create_classes');
         $d = V::check($r->body(), self::BATCH_RULES);
         $id = Db::insert('batches', $d + ['created_by' => $r->user['id']]);
         $r->params['id'] = (string) $id;
@@ -50,10 +52,25 @@ final class BatchController
         return self::show($r);
     }
 
+    /**
+     * v1.6 safeguard: deleting a class removes every subject, video, test, fee and attendance record in it, so only an
+     * admin may do it and the request must repeat the class name (?confirm_name= or body). Archiving is the safe option.
+     */
     public static function delete(Request $r): ?array
     {
-        Auth::assertCanManageBatch($r->user, $r->int('id'));
-        Db::exec('DELETE FROM batches WHERE id = ?', [$r->int('id')]);
+        $id = $r->int('id');
+        Auth::assertCanManageBatch($r->user, $id);
+        $b = Db::one('SELECT id, name FROM batches WHERE id = ?', [$id]) ?? throw HttpError::notFound('Batch');
+        if (empty($r->user['is_admin'])) {
+            throw HttpError::forbidden('Only the academy admin can delete a class. Archive it instead to hide it.');
+        }
+        $confirm = trim((string) ($r->query['confirm_name'] ?? $r->input('confirm_name', '')));
+        if (mb_strtolower($confirm) !== mb_strtolower(trim((string) $b['name']))) {
+            throw new HttpError(409, 'confirm_delete', 'Deleting a class removes all its lessons, tests, fees and attendance for good. '
+                . 'Archive it instead, or type the class name exactly to confirm.');
+        }
+        Db::exec('DELETE FROM batches WHERE id = ?', [$id]);
+        Audit::log($r->user, 'batch.delete', 'batch', $id, ['name' => $b['name']]);
         return null;
     }
 
@@ -81,7 +98,7 @@ final class BatchController
             }
             return self::students($r);
         }
-        Auth::assertCanManageBatch($r->user, $batchId);
+        Auth::assertCanManageBatch($r->user, $batchId, 'assign.students');
         foreach ($d['student_ids'] as $sid) {
             Db::exec(
                 "INSERT IGNORE INTO batch_students (batch_id, student_id, joined_at)
@@ -99,7 +116,7 @@ final class BatchController
             $id = TeacherRequestController::open($r->user, ['kind' => 'remove_student', 'batch_id' => $r->int('id'), 'student_id' => $r->int('studentId')]);
             return ['request_id' => $id, 'status' => 'pending', 'message' => 'Request sent. The admin will remove the student after approval.'];
         }
-        Auth::assertCanManageBatch($r->user, $r->int('id'));
+        Auth::assertCanManageBatch($r->user, $r->int('id'), 'assign.students');
         Db::exec('DELETE FROM batch_students WHERE batch_id = ? AND student_id = ?', [$r->int('id'), $r->int('studentId')]);
         return null;
     }
@@ -152,6 +169,8 @@ final class BatchController
     {
         if (array_key_exists('teacher_id', $d)) {
             if (!$d['teacher_id']) throw HttpError::validation(['teacher_id' => 'Every subject needs a teacher. Choose one.']);
+            // v1.6: a co-admin choosing someone else as the teacher needs "assign.teachers"
+            if (Auth::isCoAdmin($r->user) && (int) $d['teacher_id'] !== (int) $r->user['id']) Perms::require($r->user, 'assign.teachers');
             if (empty($r->user['is_admin']) && $d['teacher_id'] !== null && (int) $d['teacher_id'] !== (int) $r->user['id']) {
                 throw HttpError::forbidden('Only the academy admin can choose another teacher for a subject.');
             }

@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace LFA\Controllers;
 
-use LFA\{Auth, Config, Db, HttpError, Jaas, Request, Settings, V};
+use LFA\{Auth, Config, Db, HttpError, Jaas, Notify, Request, Settings, V};
 
 /**
  * v1.4 live online classes. Each class gets a private, hard-to-guess video room on a Jitsi Meet server
@@ -89,6 +89,9 @@ final class LiveClassController
                 'event_at' => $startsAt,
             ]);
         }
+        // v1.6 inbox notification for the class's students
+        Notify::batchStudents((int) $d['batch_id'], 'live_class', ($startNow ? 'Live class now: ' : 'Upcoming live class: ') . $d['title'],
+            $startNow ? 'Join now from Live classes.' : date('D j M, g:i A', strtotime($startsAt)) . " · $duration min", '/app/live');
         return self::map(self::one($id), $r->user);
     }
 

@@ -150,7 +150,9 @@ ins = call("GET", f"/batches/{bid}/insights", T); print("   insights overview:",
 # notices, fees, doubts
 call("POST", "/notices", T, json={"batch_id": bid, "category": "holiday", "title": "Closed Friday", "body": "No class", "event_at": "2026-12-25 00:00:00", "is_pinned": True})
 call("GET", "/notices", S1)
-call("PUT", "/fees", T, json={"batch_id": bid, "student_id": s1["id"], "period": "2026-12", "amount": 3000, "status": "paid"})
+# v1.6: teachers see fees read-only; only the admin changes them
+call("PUT", "/fees", T, expect=403, json={"batch_id": bid, "student_id": s1["id"], "period": "2026-12", "amount": 3000, "status": "paid"})
+call("PUT", "/fees", A, json={"batch_id": bid, "student_id": s1["id"], "period": "2026-12", "amount": 3000, "status": "paid"})
 print("   fees:", call("GET", f"/fees?batch_id={bid}&period=2026-12", T))
 print("   myfees:", call("GET", "/fees", S1))
 d = call("POST", f"/chapters/{ch['id']}/doubts", S1, json={"title": "F=ma?", "body": "Why mass?"})
@@ -258,7 +260,7 @@ if call("GET", "/site/config").get("tiktok_pixel_id") != "CQ1A2B3C4D5E6F7G": fai
 call("PUT", "/admin/settings", A, json={"lead_forms_enabled": False})
 call("POST", "/leads", json=dict(FT, phone="03004444444"), expect=403)
 call("PUT", "/admin/settings", A, json={"lead_forms_enabled": True})
-if call("GET", "/app/version").get("latest_version_code") != 5: fails.append("version")
+if call("GET", "/app/version").get("latest_version_code", 0) < 7: fails.append("version")  # v1.7+
 # ---- v1.4: paid courses ----
 call("POST", "/courses", T, json={"name": "x"}, expect=403)                      # teachers cannot create courses
 call("POST", "/courses", A, json={"name": "Bad", "price": -5}, expect=422)

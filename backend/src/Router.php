@@ -8,7 +8,7 @@ final class Router
     /** @var array<int, array{string, string, callable, ?string}> */
     private array $routes = [];
 
-    /** $auth: null = public, 'any' = signed in, 'teacher' | 'student' = role required */
+    /** $auth: null = public, 'any' = signed in, 'teacher' | 'student' | 'admin' = role required; 'admin:perm' / 'teacher:perm' also need a v1.6 permission */
     public function add(string $method, string $pattern, callable $handler, ?string $auth = 'any'): void
     {
         $regex = '#^' . preg_replace('#\{(\w+)\}#', '(?P<$1>[^/]+)', $pattern) . '$#';
@@ -33,7 +33,7 @@ final class Router
                 $req->user = Auth::authenticate($req);
                 Auth::require($req, $auth === 'any' ? null : $auth);
             }
-            Auth::$teachWrite = $auth === 'teacher' && $method !== 'GET';
+            Auth::$teachWrite = $auth !== null && str_starts_with($auth, 'teacher') && $method !== 'GET';
             $result = $handler($req);
             if ($result !== null) Response::json($result, $method === 'POST' ? 201 : 200);
             elseif (!Response::$sent && !headers_sent()) http_response_code(204);

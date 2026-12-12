@@ -1,5 +1,12 @@
 // Landing page: sign in / sign up in one hero card. Signing in opens the web app at /app/home.
-import { html, mount, $, $$, api, session, signIn, logo, showFormError, clearFormErrors, applyTheme } from './core.js?v=15';
+import { html, mount, $, $$, api, session, signIn, logo, showFormError, clearFormErrors, applyTheme, VERSION } from './core.js?v=21';
+
+// v1.7: the version shown on the page comes from the app itself, and the Android link points to the latest signed APK.
+$$('[data-version]').forEach((e) => { e.textContent = VERSION; });
+api('GET', '/app/version').then((v) => {
+  const a = $('#apk');
+  if (a && v.download_url) { a.href = v.download_url; a.textContent = `📱 Download the Android app (${v.latest_version_name})`; }
+}).catch(() => {});
 
 mount($('#navlogo'), logo(true));
 mount($('#herologo'), logo());
@@ -12,15 +19,31 @@ const params = new URLSearchParams(location.search);
 const next = (() => { const n = params.get('next') || ''; return n.startsWith('/app/') ? n : '/app/home'; })();
 if (session.get()?.refresh_token) $('#continue').hidden = false;
 
-const SUBJECTS = ['Maths', 'Physics', 'Chemistry', 'Biology', 'English', 'Urdu', 'Computer', 'Science', 'Islamiyat', 'Pak Studies'];
+// v1.6: class levels, subjects and teacher skills come from the admin's lists (GET /lookups); these are the fallbacks.
+let SUBJECTS = [['General Academic Subjects', ['English', 'Mathematics', 'Physics', 'Chemistry', 'Biology', 'Computer Science', 'Urdu', 'Sindhi',
+  'Pakistan Studies', 'Islamiat', 'General Science', 'Social Studies']],
+  ['Arabic and Quran Education', ['Arabic', 'Nazra Quran', 'Hifz-ul-Quran', 'Tajweed', 'Quran Translation', 'Islamic Studies']]];
 const TIMINGS = ['Morning', 'Afternoon', 'Evening', 'Night', 'Weekends'];
-const CLASSES = ['5', '6', '7', '8', '9', '10', '11', '12', 'O Level', 'A Level'];
+let CLASSES = ['KG', 'Nursery / Prep', 'Class 1', 'Class 2', 'Class 3', 'Class 4', 'Class 5', 'Class 6', 'Class 7', 'Class 8', 'Class 9', 'Class 10',
+  'Class 11', 'Class 12', 'O Level', 'A Level'];
+let SKILLS = ['Freelancing', 'Video Generation', 'AI Video Editing', 'Graphic Designing', 'Web Designing', 'WordPress Development', 'App Development',
+  'Android Development', 'Software Development', 'IT Teacher', 'Computer Science Teacher', 'Digital Marketing', 'SEO Expert', 'Content Creator', 'Other Skills'];
+const lists = api('GET', '/lookups').then((l) => {
+  if (l.class_level?.length) CLASSES = l.class_level.map((x) => x.name);
+  if (l.teacher_skill?.length) SKILLS = l.teacher_skill.map((x) => x.name);
+  if (l.subject?.length) {
+    const g = new Map();
+    for (const x of l.subject) { const k = x.group || 'Subjects'; if (!g.has(k)) g.set(k, []); g.get(k).push(x.name); }
+    SUBJECTS = [...g.entries()];
+  }
+}).catch(() => {});
 
 const field = (name, label, opts = {}) => html`<label class="field"><span>${label}</span>
   ${opts.password
     ? html`<div class="pw-wrap"><input class="input" name="${name}" type="password" autocomplete="${opts.ac || 'current-password'}" ${opts.required ? 'required' : ''} minlength="${opts.min || ''}">
         <button type="button" class="icon-btn" data-eye aria-label="Show password">👁</button></div>`
     : opts.textarea ? html`<textarea class="input" name="${name}" maxlength="600" rows="3"></textarea>`
+    : opts.options ? html`<select class="input" name="${name}"><option value="">${opts.ph || 'Choose…'}</option>${opts.options.map(([v, t]) => html`<option value="${v}">${t}</option>`)}</select>`
     : html`<input class="input" name="${name}" type="${opts.type || 'text'}" autocomplete="${opts.ac || 'off'}" inputmode="${opts.mode || ''}" ${opts.required ? 'required' : ''} placeholder="${opts.ph || ''}">`}
   ${opts.hint ? html`<div class="hint">${opts.hint}</div>` : ''}</label>`;
 const chips = (name, list, single = false) => html`<div class="chips" data-field="${name}" data-chips="${name}" data-single="${single ? 1 : ''}">
@@ -28,9 +51,9 @@ const chips = (name, list, single = false) => html`<div class="chips" data-field
 
 function signinForm() {
   return html`<form id="signin" novalidate>
-    <div><h2 style="font-size:1.4rem">Welcome back 👋</h2><p class="muted small" style="margin:0">Sign in with your mobile number, email or roll number.</p></div>
+    <div><h2 style="font-size:1.4rem">Welcome back 👋</h2><p class="muted small" style="margin:0">Sign in with your mobile number, username, email or roll number.</p></div>
     ${params.get('msg') ? html`<div class="banner info">${params.get('msg')}</div>` : ''}
-    ${field('identifier', 'Mobile number, email or roll no.', { ac: 'username', required: true, ph: '0300 1234567' })}
+    ${field('identifier', 'Mobile number, username, email or roll no.', { ac: 'username', required: true, ph: '0300 1234567' })}
     ${field('password', 'Password', { password: true, required: true })}
     <div class="form-err"></div>
     <button class="btn block" type="submit">Sign in →</button>
@@ -46,29 +69,41 @@ function signupForm(teacher) {
     </div>
     <div class="scroll">
       <div class="sec-label">👤 About you</div>
-      ${field('name', 'Full name', { required: true, ac: 'name' })}
+      ${field('name', teacher ? 'Full name' : 'Student name', { required: true, ac: 'name' })}
+      ${teacher ? '' : field('father_name', "Father's name")}
       ${field('phone', teacher ? 'Mobile number' : 'Student mobile number', { type: 'tel', ac: 'tel', mode: 'tel', required: true, ph: '0300 1234567', hint: 'You will sign in with this number' })}
       ${field('whatsapp', 'WhatsApp number', { type: 'tel', mode: 'tel', ph: '0300 1234567' })}
-      <div class="chips"><button type="button" class="chip" data-same="phone">Same as mobile</button>${teacher ? '' : html`<button type="button" class="chip" data-same="guardian_phone">Same as parent</button>`}</div>
+      <div class="chips"><button type="button" class="chip" data-same="phone">Same as mobile</button>${teacher ? '' : html`<button type="button" class="chip" data-same="guardian_phone">Same as parent / guardian</button>`}</div>
+      <div class="form-grid">
+        ${field('dob', 'Date of birth (optional)', { type: 'date' })}
+        ${field('gender', 'Gender (optional)', { options: [['male', 'Male'], ['female', 'Female'], ['other', 'Other']] })}
+      </div>
       ${teacher ? html`
         <div class="sec-label">🏅 Teaching profile</div>
         ${field('qualification', 'Qualification (e.g. MSc Physics)', { required: true })}
         ${field('experience_years', 'Teaching experience (years)', { type: 'number', mode: 'numeric' })}
+        <div class="sec-label">💼 Professional skills</div>
+        ${chips('skills', SKILLS)}
+        ${field('other_skills', 'Other skills (optional)', { ph: 'e.g. Figma, Python, Canva' })}
       ` : html`
         <div class="sec-label">🏫 Class</div>
         ${chips('class_level', CLASSES, true)}
-        <div class="sec-label">👪 Parent / guardian</div>
-        ${field('parent_name', 'Parent name (optional)')}
-        ${field('guardian_phone', 'Parent phone / WhatsApp', { type: 'tel', mode: 'tel', required: true, hint: 'Used for fee and attendance updates' })}
+        ${field('school', 'School or institution (optional)')}
+        <div class="sec-label">👪 Parent / Guardian</div>
+        ${field('parent_name', 'Parent / Guardian name (optional)')}
+        ${field('guardian_phone', 'Parent / Guardian mobile number', { type: 'tel', mode: 'tel', required: true, hint: 'Used for fee and attendance updates' })}
+        ${field('guardian_whatsapp', 'Parent / Guardian WhatsApp number (optional)', { type: 'tel', mode: 'tel', hint: 'Reports from teachers are shared on this number' })}
+        <div class="chips"><button type="button" class="chip" data-same-g="1">Same as parent / guardian mobile</button></div>
       `}
       <div class="sec-label">📖 ${teacher ? 'Subjects you teach' : 'Subjects you want to study'}</div>
-      ${chips('subjects', SUBJECTS)}
+      ${SUBJECTS.map(([g, list]) => html`${SUBJECTS.length > 1 ? html`<div class="small muted" style="margin:6px 0 2px">${g}</div>` : ''}${chips('subjects', list)}`)}
       ${field('other_subjects', 'Other subjects (optional)')}
       <div class="sec-label">🕒 ${teacher ? 'Available timing' : 'Feasible timing'}</div>
       ${chips('preferred_timing', TIMINGS)}
       <div class="sec-label">⚙️ A few more details</div>
       ${field('area', 'Area / city (optional)')}
       ${field('email', 'Email (optional)', { type: 'email', ac: 'email' })}
+      ${field('username', 'Username (optional)', { ac: 'username', ph: 'e.g. ali.khan', hint: 'You can also sign in with this. Letters, numbers, dot or underscore.' })}
       ${teacher ? field('bio', 'Short introduction (optional)', { textarea: true }) : ''}
       ${field('password', 'Password (min 8 characters)', { password: true, required: true, ac: 'new-password', min: 8 })}
       ${teacher ? html`<details><summary class="small" style="cursor:pointer;color:var(--primary)">I have an academy teacher code</summary>
@@ -105,6 +140,9 @@ function wire() {
   $$('[data-same]', box).forEach((b) => b.addEventListener('click', () => {
     const f = b.closest('form'); f.whatsapp.value = f[b.dataset.same].value;
   }));
+  $$('[data-same-g]', box).forEach((b) => b.addEventListener('click', () => {
+    const f = b.closest('form'); f.guardian_whatsapp.value = f.guardian_phone.value;
+  }));
 
   const si = $('#signin', box);
   si?.addEventListener('submit', async (e) => {
@@ -125,11 +163,15 @@ function wire() {
     const subjects = [...pick('subjects'), ...String(su.other_subjects.value).split(',').map((x) => x.trim()).filter(Boolean)];
     const body = { role: teacher ? 'teacher' : 'student', subjects: [...new Set(subjects)].join(', '), preferred_timing: pick('preferred_timing').join(', ') };
     for (const el of su.elements) {
-      if (!el.name || el.name === 'other_subjects') continue;
+      if (!el.name || el.name === 'other_subjects' || el.name === 'other_skills') continue;
       const v = el.name === 'password' ? el.value : el.value.trim();
       if (v) body[el.name] = v;
     }
     if (!teacher) { const c = pick('class_level')[0]; if (c) body.class_level = c; }
+    if (teacher) {
+      const sk = pick('skills'); if (sk.length) body.skills = sk.join(', ');
+      if (su.other_skills.value.trim()) body.other_skills = su.other_skills.value.trim();
+    }
     const btn = $('button[type=submit]', su), label = btn.innerHTML;
     busy(btn, true);
     try {
@@ -152,3 +194,4 @@ function wire() {
 
 if (params.get('tab') === 'signup') tab = 'signup';
 render();
+lists.then(() => { if (tab === 'signup') render(); }); // re-draw the sign-up form once the admin's lists arrive

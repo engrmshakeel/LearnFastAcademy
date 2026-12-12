@@ -1,0 +1,19 @@
+{
+ "id": 11,
+ "role": "teacher",
+ "name": "Fixture Teacher",
+ "email": null,
+ "phone": "+923277089625",
+ "roll_no": null,
+ "handle": null,
+ "show_full_name": true,
+ "avatar_file_id": null,
+ "whatsapp": null,
+ "username": null,
+ "student_code": "LFA-00011",
+ "approval_status": "approved",
+ "is_admin": false,
+ "is_main_admin": false,
+ "extended_access": false,
+ "temporary_password": "DcYFi04fxt"
+}

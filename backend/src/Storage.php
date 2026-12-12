@@ -20,6 +20,8 @@ final class Storage
         'avatar' => ['image/jpeg', 'image/png', 'image/webp'],
         'import' => ['text/csv', 'application/json', 'text/plain'],
         'payment' => ['image/jpeg', 'image/png', 'image/webp', 'image/heic'], // v1.5 payment screenshots
+        'news_image' => ['image/jpeg', 'image/png', 'image/webp', 'image/gif'], // v1.9 News pictures
+        'news_video' => ['video/mp4', 'video/quicktime', 'video/webm', 'video/3gpp'], // v1.9 News videos
     ];
 
     public const MAX_BYTES = [
@@ -31,6 +33,8 @@ final class Storage
         'avatar' => 5 * 1024 * 1024,
         'import' => 10 * 1024 * 1024,
         'payment' => 10 * 1024 * 1024,
+        'news_image' => 10 * 1024 * 1024,
+        'news_video' => 500 * 1024 * 1024,
     ];
 
     public static function dir(): string

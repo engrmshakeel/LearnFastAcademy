@@ -1,4 +1,4 @@
-# Learn Fast Academy (Version 1.4)
+# Learn Fast Academy (Version 1.6)
 
 Android app + PHP/MySQL backend for a home-tuition academy running on **learnfastacademy.site**.
 Teachers manage batches, syllabus, books & notes (PDF), video lessons, assignments, MCQ tests,
@@ -102,6 +102,32 @@ private key. On the server create `_app/config/jaas.php` next to `config.php` (n
 
 and upload the private key as `_app/config/jaas-private.pem`. Without these keys live classes open in the browser as in 1.4.
 
+
+### Upgrading an existing server to 1.6 (stage 1)
+Upload the changed files under `backend/src`, `backend/cron/migrate_v16.php` and the web files (`index.html`, `app/index.html`,
+`assets/`), then run once: `php _app/cron/migrate_v16.php` (CLI only, safe to repeat, additive only). It adds `users.username`, the new
+sign-up profile fields, the admin-managed `lookups` lists (class levels, subjects, course types, freelancing categories, teacher skills),
+`batches.course_type_id` / `category_id` / `duration_text`, the `audit_log` and `notifications` tables, and widens
+`app_settings.value` to TEXT. The JazzCash / Bank Al Habib accounts default to the academy's details and can be changed in
+Admin → Access rules → Payment accounts. Teachers now see fees read-only; deleting a class needs the admin and the class name.
+
+### Upgrading to 1.6 stage 2 (permissions)
+Upload the changed `backend/src` files, `backend/cron/migrate_v16_2.php` and the web assets (now `?v=17`), then run once:
+`php _app/cron/migrate_v16_2.php`. It only creates `user_permissions`; everyone keeps today's access until the main admin switches
+something off on a teacher's page (Admin → user → Permissions).
+
+### Upgrading to 1.6 stage 3 (invoices and fee payments)
+Upload the changed `backend/src` files, `backend/cron/migrate_v16_3.php` and the web assets (now `?v=18`), then run once:
+`php _app/cron/migrate_v16_3.php`. It adds the invoice columns to `fee_records` (numbering existing records and setting
+`paid_amount` on those already paid) and creates the `payments` table. Then use Admin → Fee records → Generate invoices.
+
+### Publishing a new Android version (1.7+)
+1. Raise `versionCode` / `versionName` in `android/app/build.gradle.kts` and build the signed APK
+   (`./gradlew :app:assembleRelease` with the `LFA_KEYSTORE…` lines in `~/.gradle/gradle.properties`).
+2. Upload it to `public_html/download/LearnFastAcademy-<version>.apk` (a new file name each time, so the CDN never serves an old copy).
+3. Upload `public_html/download/latest.json`:
+   `{"version_name":"1.7","version_code":7,"file":"LearnFastAcademy-1.7.apk","sha256":"<sha256sum of the APK>","size":<bytes>,"notes":["…"]}`.
+   Phones see the update at once (More → Check for updates, or when the app opens); the website's download link follows it.
 
 `backend/public_html` also holds the website:
 

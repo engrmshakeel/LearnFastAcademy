@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace LFA\Controllers;
 
-use LFA\{Auth, Db, HttpError, RateLimiter, Request, V};
+use LFA\{Audit, Auth, Db, HttpError, Notify, RateLimiter, Request, V};
 
 /**
  * v1.5 teacher requests, approved by the admin or a co-admin:
@@ -45,7 +45,9 @@ final class TeacherRequestController
             'kind' => 'required|in:' . implode(',', self::KINDS), 'batch_id' => 'int', 'subject_id' => 'int', 'student_id' => 'int', 'note' => 'max:500',
         ]);
         RateLimiter::hit('treq:' . $u['id'], 60, 3600);
-        return self::map(self::one(self::open($u, $d)));
+        $id = self::open($u, $d);
+        Notify::admins('teacher_request', 'New teacher request from ' . $u['name'], str_replace('_', ' ', $d['kind']), '/app/requests');
+        return self::map(self::one($id));
     }
 
     /**
@@ -140,6 +142,9 @@ final class TeacherRequestController
                           WHERE kind = 'teach_subject' AND subject_id = ? AND status = 'pending' AND id <> ?", [$by, $q['subject_id'], $q['id']]);
             }
         });
+        Audit::log($r->user, 'teacher_request.approve', 'teacher_request', (int) $q['id'], ['kind' => $q['kind'], 'teacher_id' => (int) $q['teacher_id']]);
+        Notify::users((int) $q['teacher_id'], 'teacher_request_approved', 'Your request was approved', str_replace('_', ' ', $q['kind'])
+            . (!empty($d['admin_note']) ? ' — ' . $d['admin_note'] : ''), '/app/requests');
         return self::map(self::one((int) $q['id']));
     }
 
@@ -151,6 +156,9 @@ final class TeacherRequestController
         $d = V::check($r->body(), ['admin_note' => 'max:500']);
         Db::update('teacher_requests', (int) $q['id'], ['status' => 'rejected', 'decided_at' => date('Y-m-d H:i:s'),
             'decided_by' => $r->user['id'], 'admin_note' => $d['admin_note'] ?? null]);
+        Audit::log($r->user, 'teacher_request.reject', 'teacher_request', (int) $q['id'], ['reason' => $d['admin_note'] ?? null]);
+        Notify::users((int) $q['teacher_id'], 'teacher_request_rejected', 'Your request was not approved', str_replace('_', ' ', $q['kind'])
+            . (!empty($d['admin_note']) ? ' — ' . $d['admin_note'] : ''), '/app/requests');
         return self::map(self::one((int) $q['id']));
     }
 

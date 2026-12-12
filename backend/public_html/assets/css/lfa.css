@@ -378,5 +378,49 @@ button.li { width: 100%; background: none; border: 0; font: inherit; color: inhe
 .meet-overlay { position: fixed; inset: 0; z-index: 200; background: #111; display: flex; flex-direction: column; }
 .meet-bar { display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: #1c1c28; color: #fff; }
 .meet-bar .t { flex: 1; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.meet-frame { flex: 1; min-height: 0; }
-.meet-frame iframe { width: 100%; height: 100%; border: 0; }
+.meet-frame { flex: 1; min-height: 0; position: relative; }
+.meet-frame iframe { position: relative; z-index: 1; width: 100%; height: 100%; border: 0; }
+/* v1.8: shown behind the room while it loads, so the screen is never just blank */
+.meet-wait { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; color: #ddd; text-align: center; padding: 24px; }
+.meet-wait .spin { width: 36px; height: 36px; border: 3px solid #444; border-top-color: #fff; border-radius: 50%; animation: meetspin 1s linear infinite; }
+.meet-wait a { color: #93c5fd; }
+@keyframes meetspin { to { transform: rotate(360deg); } }
+
+/* ---- v1.6 payment accounts, notification bell, inbox, freelancing ---------------------------- */
+.pay-accounts { display: flex; flex-direction: column; gap: 10px; }
+.pay-acc { border: 1.5px solid var(--outline-v); border-radius: 14px; padding: 12px 14px; background: var(--c-low); display: flex; flex-direction: column; gap: 8px; }
+.pay-acc .kv { margin: 0; }
+.pay-brand { align-self: flex-start; font-weight: 800; letter-spacing: .2px; padding: 4px 12px; border-radius: 999px; color: #fff; font-size: .9rem; }
+.pay-brand.jazzcash { background: linear-gradient(135deg, #D7141A, #F7B500); }
+.pay-brand.bank { background: linear-gradient(135deg, #0B6E4F, #14A06F); }
+.pay-steps { margin: 4px 0 0; padding-left: 20px; line-height: 1.7; color: var(--muted); }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: .3px; user-select: all; }
+.icon-btn.bell { position: relative; display: inline-grid; place-items: center; text-decoration: none; }
+.dot-count { position: absolute; top: 2px; right: 0; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--error); color: #fff;
+  font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; }
+.li.unread .t { font-weight: 700; }
+.pro-hero { background: linear-gradient(135deg, var(--primary-c), var(--secondary-c)); }
+
+/* ---- v1.6 stage 3: printable invoice / receipt ------------------------------------------------ */
+.print-sheet { max-width: 720px; }
+@media print {
+  .side, .bottom-nav, .topbar, .no-print, .toasts { display: none !important; }
+  .main, .content { margin: 0 !important; padding: 0 !important; }
+  .print-sheet { box-shadow: none; border: 1px solid #999; max-width: none; }
+  body { background: #fff !important; color: #000 !important; }
+}
+
+/* ---- v1.9 News --------------------------------------------------------------------------------- */
+.news-feed { max-width: 760px; }
+.news-card { display: block; padding: 0; overflow: hidden; color: inherit; text-decoration: none; }
+.news-card .news-text { padding: 14px 16px; }
+.news-cover { display: block; width: 100%; max-height: 260px; object-fit: cover; background: var(--surface-2, #eef); }
+.news-article { max-width: 760px; }
+.news-hero { width: 100%; max-height: 420px; object-fit: cover; border-radius: 12px; margin-bottom: 12px; cursor: zoom-in; }
+.news-body p { line-height: 1.6; margin: 0 0 12px; white-space: normal; word-break: break-word; }
+.news-video { position: relative; width: 100%; aspect-ratio: 16 / 9; margin: 12px 0; border-radius: 12px; overflow: hidden; background: #000; }
+.news-video iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.news-vid { width: 100%; max-height: 480px; border-radius: 12px; background: #000; margin: 12px 0; }
+.news-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-top: 12px; }
+.news-gallery img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 10px; cursor: zoom-in; }
+.news-mini { display: flex; gap: 12px; align-items: center; margin-bottom: 12px; color: inherit; text-decoration: none; }

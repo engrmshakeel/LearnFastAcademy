@@ -36,6 +36,38 @@ data class Release(val version: String, val code: Int, val title: String, val ch
 /** In-app change log, newest first. Keep in step with CHANGELOG.md in the repository. */
 object Changelog {
     val releases = listOf(
+        Release("1.9", 9, "News, notifications, teacher management and smoother updates", listOf(
+            ChangeKind.NEW to "News: the academy's latest posts with pictures and videos (More → News, and the newest post on Home). Admins write, publish, pin and delete posts.",
+            ChangeKind.NEW to "Phone notifications for new notices, homework, tests, courses, News and live classes — tap one to open it. The admin can make notifications required.",
+            ChangeKind.NEW to "Admin → Teachers: add a teacher with a temporary password, see what each teacher teaches, or delete a teacher (their classes and lessons are kept).",
+            ChangeKind.NEW to "Admins can archive or delete a class from its page (delete asks for the class name).",
+            ChangeKind.NEW to "Tests → From CSV: make a test straight from a CSV file on your phone and check every question before saving.",
+            ChangeKind.IMPROVED to "Updates: you are told once about a new version; then a red notice and a red dot on More stay until you update. Updates can download in the background and notify you when ready to install.",
+            ChangeKind.IMPROVED to "Every main section's header slides away while you scroll, so lists use the whole screen.",
+        )),
+        Release("1.8", 8, "WhatsApp to parents, live class fix and Integrations", listOf(
+            ChangeKind.NEW to "Send invoices, receipts and progress reports to parents on WhatsApp with one tap (free). WhatsApp opens with the parent's number and the message ready; the parent gets a link to a printable copy.",
+            ChangeKind.FIXED to "Live classes no longer stay on a blank screen: the class room now opens directly, with a loading screen and an \"Open in browser\" button on slow connections.",
+            ChangeKind.NEW to "Admin → Access → Integrations & API keys (main admin): paste keys for live classes, WhatsApp Business, Zoom, Google and email. They are stored encrypted and never shown again in full.",
+            ChangeKind.NEW to "Admin → Access → Academy WhatsApp & payment accounts: change the WhatsApp number, JazzCash and bank details from the app.",
+        )),
+        Release("1.7", 7, "In-app updates and one Paid Courses section", listOf(
+            ChangeKind.NEW to "Check for updates (More → App): new versions download from learnfastacademy.site, are checked, and install over this app. The app also checks when it opens.",
+            ChangeKind.IMPROVED to "Freelancing & Skills is now part of Paid Courses: filter All, Academic or Freelancing & Skills, then pick a skill.",
+            ChangeKind.IMPROVED to "Admin panel: the header and the numbers slide away while you scroll the list, so the list uses the whole screen.",
+        )),
+        Release("1.6", 6, "Paid Courses, Freelancing & Skills, payment accounts and notifications", listOf(
+            ChangeKind.NEW to "Freelancing & Professional Skills: graphic design, web and app development, video editing, AI tools, digital marketing and more.",
+            ChangeKind.NEW to "Fees & Payments shows the academy JazzCash and Bank Al Habib accounts with Copy buttons (\"Copied Successfully!\").",
+            ChangeKind.NEW to "Notifications: approvals, rejections with the reason, live classes and requests in one inbox.",
+            ChangeKind.NEW to "Sign-up asks for father's name, date of birth, gender, school, Parent / Guardian WhatsApp and teachers' professional skills. Choose a username to sign in with.",
+            ChangeKind.NEW to "Your Student ID is shown on your home screen and profile.",
+            ChangeKind.IMPROVED to "\"Video courses\" are now called Paid Courses, with a course type, category and duration.",
+            ChangeKind.IMPROVED to "Teachers see their students' fees read-only; only the admin changes fee records.",
+            ChangeKind.IMPROVED to "Official academy number: 0300-4097608.",
+            ChangeKind.NEW to "Fees & Payments: see your invoices, submit a payment with the transaction ID, date and screenshot, and follow it from Pending Verification to Approved with a receipt.",
+            ChangeKind.NEW to "Permissions: the main admin turns individual co-admin and teacher powers on or off (Admin → user → Permissions). Buttons you may not use are hidden.",
+        )),
         Release("1.5", 5, "Payment screenshots, teacher requests & live classes inside the app", listOf(
             ChangeKind.NEW to "A payment screenshot is now required to join a paid class or course. Pick it from the gallery or take a photo: the app reads the amount, transaction ID and date for you.",
             ChangeKind.NEW to "The admin sees the screenshot with automatic checks: amount, our account number, transaction ID on the receipt, and repeated IDs or screenshots.",

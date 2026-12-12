@@ -1,8 +1,8 @@
-import { html, mount, $, post, patch, toast, session, signOut, applyTheme, showFormError, clearFormErrors, logo, VERSION } from '../core.js?v=15';
-import { header, state, isTeacher, roleLabel } from '../app.js?v=15';
-import { input } from './_ui.js?v=15';
+import { html, mount, $, post, patch, toast, session, signOut, applyTheme, showFormError, clearFormErrors, logo, VERSION } from '../core.js?v=21';
+import { header, state, isTeacher, roleLabel } from '../app.js?v=21';
+import { input } from './_ui.js?v=21';
 
-const CREDITS = { by: 'Muhammad Shakeel', phone: '0318-4097608', phoneDial: '+923184097608', whatsapp: '0300-4097608', whatsappIntl: '923004097608', email: 'engrshakeel78@gmail.com' };
+const CREDITS = { by: 'Muhammad Shakeel', phone: '0300-4097608', phoneDial: '+923004097608', whatsapp: '0300-4097608', whatsappIntl: '923004097608', email: 'engrshakeel78@gmail.com' };
 
 export async function settings({ el }) {
   header({ title: 'Settings', sub: 'Theme, profile and password' });
@@ -15,12 +15,17 @@ export async function settings({ el }) {
     <div class="sec">My profile</div>
     <form class="card stack" id="profile" novalidate><div class="form-err"></div>
       <div class="row"><span class="bub royal">${(u.name || '?').trim()[0].toUpperCase()}</span><div class="grow"><div class="t">${u.name}</div>
-        <div class="small muted">${roleLabel(u)}${u.phone ? ' · ' + u.phone : ''}${u.roll_no ? ' · Roll ' + u.roll_no : ''}</div></div></div>
+        <div class="small muted">${roleLabel(u)}${u.student_code && !isTeacher() ? ' · ID ' + u.student_code : ''}${u.phone ? ' · ' + u.phone : ''}${u.roll_no ? ' · Roll ' + u.roll_no : ''}</div></div></div>
       <div class="form-grid">${input('name', 'Full name', u.name, { required: true })}${input('whatsapp', 'WhatsApp number', u.whatsapp, { type: 'tel', ph: '03XX-XXXXXXX' })}</div>
+      <div class="form-grid">${input('username', 'Username (for sign-in)', u.username || '', { ph: 'e.g. ali.khan' })}${input('dob', 'Date of birth', p.dob || '', { type: 'date' })}</div>
+      ${input('gender', 'Gender', p.gender || '', { options: [['', '—'], ['male', 'Male'], ['female', 'Female'], ['other', 'Other']] })}
       ${isTeacher() ? html`<div class="form-grid">${input('qualification', 'Qualification', p.qualification)}${input('experience_years', 'Experience (years)', p.experience_years, { type: 'number', min: 0 })}</div>
           ${input('subjects', 'Subjects I teach', p.subjects)}${input('preferred_timing', 'Available timing', p.preferred_timing)}
-          ${input('area', 'Area / city', p.area)}${input('bio', 'Short introduction', p.bio, { textarea: true, rows: 3 })}`
-        : html`<div class="form-grid">${input('class_level', 'Class / grade', p.class_level)}${input('parent_name', 'Parent / guardian name', p.parent_name)}</div>
+          ${input('area', 'Area / city', p.area)}${input('bio', 'Short introduction', p.bio, { textarea: true, rows: 3 })}
+          ${input('skills', 'Professional skills', p.skills, { hint: 'Comma-separated, e.g. Web Designing, SEO Expert' })}${input('other_skills', 'Other skills', p.other_skills)}`
+        : html`<div class="form-grid">${input('class_level', 'Class / grade', p.class_level)}${input('father_name', "Father's name", p.father_name)}</div>
+          <div class="form-grid">${input('parent_name', 'Parent / Guardian name', p.parent_name)}${input('guardian_whatsapp', 'Parent / Guardian WhatsApp', p.guardian_whatsapp, { type: 'tel' })}</div>
+          ${input('school', 'School or institution', p.school)}
           ${input('subjects', 'Subjects I want to study', p.subjects)}${input('preferred_timing', 'Feasible timing', p.preferred_timing)}${input('area', 'Area / city', p.area)}`}
       <div><button class="btn">Save profile</button></div></form>
 
@@ -55,9 +60,9 @@ export async function settings({ el }) {
   submitting($('#profile', el), async (fd) => {
     const body = {};
     for (const [k, v] of fd) body[k] = k === 'experience_years' ? (v === '' ? null : Number(v)) : String(v).trim();
-    if (!body.whatsapp) delete body.whatsapp;
+    for (const k of ['whatsapp', 'username', 'guardian_whatsapp', 'dob', 'gender']) if (!body[k]) delete body[k];
     const me = await patch('/me', body);
-    state.user = { ...state.user, ...me, profile: { ...state.user.profile, ...Object.fromEntries(Object.entries(body).filter(([k]) => k !== 'name' && k !== 'whatsapp')) } };
+    state.user = { ...state.user, ...me, profile: { ...state.user.profile, ...Object.fromEntries(Object.entries(body).filter(([k]) => !['name', 'whatsapp', 'username'].includes(k))) } };
     session.setUser(state.user); toast('Profile saved');
   });
   submitting($('#privacy', el), async (fd) => {
@@ -73,6 +78,34 @@ export async function settings({ el }) {
 }
 
 const LOG = [
+  ['Version 1.9', 'versionCode 9 · app and website', [
+    'News: the academy posts the latest news with pictures and videos (uploaded or YouTube). Everyone can read it, and the latest post is shown on the home page.',
+    'Phone notifications for new notices, homework, tests, courses and News. The admin can make notifications required in the Android app.',
+    'Admin → Teachers: add a teacher (approved at once with a temporary password), see what each teacher teaches, and delete a teacher — their classes, lessons and tests are kept.',
+    'The admin can archive or delete a class (typing its name to confirm) and archive or delete a course.',
+    'Android: every main section\'s header slides away while you scroll; update notices appear once plus a red badge; updates can download in the background; tests can be filled from a CSV file.']],
+  ['Version 1.8', 'versionCode 8 · app and website', [
+    'Send invoices, receipts and progress reports to parents on WhatsApp with one tap (free). WhatsApp opens with the parent\'s number and the message ready; the parent gets a link to a printable copy.',
+    'Live classes in the Android app now open the class room directly, so they no longer stay on a blank screen. A loading screen and an "Open in browser" button help on slow connections.',
+    'Admin → Integrations: the main admin pastes API keys of other services (live classes, WhatsApp Business, Zoom, Google, email). Keys are stored encrypted and never shown again in full.',
+    'The academy WhatsApp number can be changed by the admin in Payment accounts; the website, the app and parent messages use it at once.']],
+  ['Version 1.7', 'versionCode 7 · app and website', [
+    'Android: Check for updates in More → App. New versions download from learnfastacademy.site, are verified and install over the app; the app also checks when it opens.',
+    'Website: Download the Android app from the home page (always the latest signed version).',
+    'Freelancing & Skills is now part of Paid Courses: filter All, Academic or Freelancing & Skills, then choose a skill.',
+    'Android admin panel: the header and the numbers slide away while you scroll, so the list uses the whole screen.']],
+  ['Version 1.6', 'versionCode 6 · app and website', [
+    '"Video courses" are now called Paid Courses. Admins give each course a type and, for professional courses, a category.',
+    'New Freelancing & Professional Skills section: graphic design, web and app development, video editing, AI tools, digital marketing and more.',
+    'Fees & payments: the academy JazzCash and Bank Al Habib accounts are shown with Copy buttons on every payment form.',
+    'Sign-up asks for father\'s name, date of birth, gender, school, Parent / Guardian WhatsApp and (for teachers) professional skills. Choose a username to sign in with.',
+    'Your Student ID is shown on your home page and profile.',
+    'Notifications: approvals, rejections (with the reason), live classes and requests now appear under the 🔔 bell.',
+    'Admins manage the class, subject, course type, category and skill lists, and see an activity log of important actions.',
+    'Teachers see their students\' fees read-only; only the admin changes fee records. Deleting a class now needs the admin and the class name typed in (archive is safer).',
+    'Official academy number: 0300-4097608.',
+    'Fees & Payments: invoices for each month, a payment form (JazzCash or Bank Al Habib, transaction ID, date and screenshot) that stays Pending Verification until the admin approves, partial payments, printable invoices and receipts, and notifications at every step.',
+    'Permissions: the main admin switches individual co-admin powers (classes, assignments, enrolments, accounts, fees, settings, leads, activity log) and teacher powers (create classes, students and live classes) on or off. The server enforces every switch.']],
   ['Version 1.5', 'versionCode 5 · app and website', [
     'A screenshot of the payment is required to join a paid class or course; the app reads the amount and transaction ID from it',
     'The admin sees the screenshot with checks: amount, academy account, duplicate transaction ID or picture',

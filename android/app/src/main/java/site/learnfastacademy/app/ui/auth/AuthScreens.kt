@@ -48,6 +48,7 @@ import site.learnfastacademy.app.data.repository.SignUp
 import site.learnfastacademy.app.ui.components.AnimatedLogo
 import site.learnfastacademy.app.ui.components.enterAnimation
 import site.learnfastacademy.app.ui.components.heroBrush
+import site.learnfastacademy.app.domain.model.Lookups
 import javax.inject.Inject
 
 data class AuthUiState(
@@ -56,12 +57,16 @@ data class AuthUiState(
     val pendingMessage: String? = null,
     val error: String? = null,
     val fieldErrors: Map<String, String> = emptyMap(),
+    /** v1.6 the admin's class / subject / skill lists (null until loaded or when offline). */
+    val lists: Lookups? = null,
 )
 
 @HiltViewModel
 class AuthViewModel @Inject constructor(private val auth: AuthRepository) : ViewModel() {
     private val _state = MutableStateFlow(AuthUiState())
     val state = _state.asStateFlow()
+
+    init { viewModelScope.launch { auth.lookups()?.let { l -> _state.update { it.copy(lists = l) } } } }
 
     private fun run(block: suspend () -> Outcome<*>) {
         viewModelScope.launch {
@@ -76,7 +81,7 @@ class AuthViewModel @Inject constructor(private val auth: AuthRepository) : View
     }
 
     fun login(id: String, pw: String) {
-        if (id.isBlank() || pw.isBlank()) { _state.update { it.copy(error = "Enter your email/phone and password.") }; return }
+        if (id.isBlank() || pw.isBlank()) { _state.update { it.copy(error = "Enter your mobile number, username or email, and your password.") }; return }
         run { auth.login(id, pw) }
     }
 
@@ -208,9 +213,9 @@ internal fun LoginForm(s: AuthUiState, onLogin: (String, String) -> Unit, onEdit
     var pw by rememberSaveable { mutableStateOf("") }
     AuthPage(onBack = null, headline = AppInfo.NAME, tagline = "Your home tuition classroom, in your pocket") {
         Text("Welcome back 👋", style = MaterialTheme.typography.titleLarge)
-        Text("Sign in with your mobile number, email or roll number.",
+        Text("Sign in with your mobile number, username, email or roll number.",
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Field(id, { id = it; onEdit() }, "Email, phone or roll no.", Icons.Default.Person, KeyboardType.Email)
+        Field(id, { id = it; onEdit() }, "Mobile, username, email or roll no.", Icons.Default.Person, KeyboardType.Email)
         Field(pw, { pw = it; onEdit() }, "Password", Icons.Default.Lock, KeyboardType.Password, ImeAction.Done,
             onIme = { onLogin(id, pw) }, password = true)
         ErrorBanner(s.error)
@@ -225,11 +230,19 @@ internal fun LoginForm(s: AuthUiState, onLogin: (String, String) -> Unit, onEdit
     }
 }
 
+// v1.6 fallbacks; the form uses the admin's lists from GET /lookups when they load.
 private val SUBJECT_CHOICES = listOf(
-    "Maths", "Physics", "Chemistry", "Biology", "English", "Urdu", "Computer", "Science", "Islamiyat", "Pak Studies",
+    "General Academic Subjects" to listOf("English", "Mathematics", "Physics", "Chemistry", "Biology", "Computer Science", "Urdu", "Sindhi",
+        "Pakistan Studies", "Islamiat", "General Science", "Social Studies"),
+    "Arabic and Quran Education" to listOf("Arabic", "Nazra Quran", "Hifz-ul-Quran", "Tajweed", "Quran Translation", "Islamic Studies"),
 )
 private val TIMING_CHOICES = listOf("Morning", "Afternoon", "Evening", "Night", "Weekends")
-private val CLASS_CHOICES = listOf("5", "6", "7", "8", "9", "10", "11", "12", "O Level", "A Level")
+private val CLASS_CHOICES = listOf("KG", "Nursery / Prep", "Class 1", "Class 2", "Class 3", "Class 4", "Class 5", "Class 6", "Class 7", "Class 8",
+    "Class 9", "Class 10", "Class 11", "Class 12", "O Level", "A Level")
+private val SKILL_CHOICES = listOf("Freelancing", "Video Generation", "AI Video Editing", "Graphic Designing", "Web Designing", "WordPress Development",
+    "App Development", "Android Development", "Software Development", "IT Teacher", "Computer Science Teacher", "Digital Marketing", "SEO Expert",
+    "Content Creator", "Other Skills")
+private val GENDERS = listOf("Male" to "male", "Female" to "female", "Other" to "other")
 
 /**
  * v1.3 sign-up: one short page with a Student / Teacher switch.
@@ -250,8 +263,21 @@ fun RegisterScreen(onBack: () -> Unit, vm: AuthViewModel = hiltViewModel()) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun RegisterForm(s: AuthUiState, onSubmit: (Map<String, String>) -> Unit, onBack: () -> Unit) {
+    val classChoices = s.lists?.classLevel?.map { it.name }?.takeIf { it.isNotEmpty() } ?: CLASS_CHOICES
+    val subjectGroups = s.lists?.subject?.takeIf { it.isNotEmpty() }
+        ?.groupBy { it.group ?: "Subjects" }?.map { (g, l) -> g to l.map { it.name } } ?: SUBJECT_CHOICES
+    val skillChoices = s.lists?.teacherSkill?.map { it.name }?.takeIf { it.isNotEmpty() } ?: SKILL_CHOICES
     var teacher by rememberSaveable { mutableStateOf(false) }
     var name by rememberSaveable { mutableStateOf("") }
+    // v1.6 extras
+    var fatherName by rememberSaveable { mutableStateOf("") }
+    var dob by rememberSaveable { mutableStateOf("") }
+    var gender by rememberSaveable { mutableStateOf("") }
+    var school by rememberSaveable { mutableStateOf("") }
+    var guardianWa by rememberSaveable { mutableStateOf("") }
+    var username by rememberSaveable { mutableStateOf("") }
+    var skills by rememberSaveable { mutableStateOf(listOf<String>()) }
+    var otherSkills by rememberSaveable { mutableStateOf("") }
     var phone by rememberSaveable { mutableStateOf("") }
     var whatsapp by rememberSaveable { mutableStateOf("") }
     var email by rememberSaveable { mutableStateOf("") }
@@ -279,11 +305,14 @@ internal fun RegisterForm(s: AuthUiState, onSubmit: (Map<String, String>) -> Uni
             "role" to if (teacher) "teacher" else "student",
             "name" to name, "phone" to phone, "whatsapp" to whatsapp, "email" to email, "password" to pw,
             "subjects" to subj, "preferred_timing" to timing.joinToString(", "), "area" to area,
+            "username" to username, "dob" to dob, "gender" to gender,
         )
         if (teacher) {
-            m += mapOf("qualification" to qualification, "experience_years" to experience, "bio" to bio, "teacher_code" to code)
+            m += mapOf("qualification" to qualification, "experience_years" to experience, "bio" to bio, "teacher_code" to code,
+                "skills" to skills.joinToString(", "), "other_skills" to otherSkills)
         } else {
-            m += mapOf("class_level" to classLevel, "parent_name" to parentName, "guardian_phone" to parentPhone)
+            m += mapOf("class_level" to classLevel, "parent_name" to parentName, "guardian_phone" to parentPhone,
+                "father_name" to fatherName, "school" to school, "guardian_whatsapp" to guardianWa)
         }
         onSubmit(m)
     }
@@ -292,36 +321,53 @@ internal fun RegisterForm(s: AuthUiState, onSubmit: (Map<String, String>) -> Uni
         RoleSwitch(teacher) { teacher = it }
 
         SectionLabel("About you", Icons.Default.Person)
-        Field(name, { name = it }, "Full name", Icons.Default.Badge, error = fe["name"])
+        Field(name, { name = it }, if (teacher) "Full name" else "Student name", Icons.Default.Badge, error = fe["name"])
+        if (!teacher) Field(fatherName, { fatherName = it }, "Father's name", Icons.Default.Person, error = fe["father_name"])
         Field(phone, { phone = it }, if (teacher) "Mobile number" else "Student mobile number", Icons.Default.PhoneAndroid,
             KeyboardType.Phone, error = fe["phone"], supporting = "e.g. 0300 1234567 — you will sign in with this")
         Field(whatsapp, { whatsapp = it }, "WhatsApp number", Icons.AutoMirrored.Filled.Chat, KeyboardType.Phone, error = fe["whatsapp"])
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             QuickChip("Same as mobile", phone.isNotBlank() && whatsapp == phone) { whatsapp = phone }
-            if (!teacher) QuickChip("Same as parent", parentPhone.isNotBlank() && whatsapp == parentPhone) { whatsapp = parentPhone }
+            if (!teacher) QuickChip("Same as parent / guardian", parentPhone.isNotBlank() && whatsapp == parentPhone) { whatsapp = parentPhone }
+        }
+        Field(dob, { dob = it.filter { c -> c.isDigit() || c == '-' }.take(10) }, "Date of birth (optional, YYYY-MM-DD)", Icons.Default.Cake,
+            KeyboardType.Number, error = fe["dob"], supporting = "e.g. 2011-04-05")
+        Text("Gender (optional)", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        ChoiceChips(GENDERS.map { it.first }, listOfNotNull(GENDERS.firstOrNull { it.second == gender }?.first), single = true) { sel ->
+            gender = GENDERS.firstOrNull { it.first == sel.firstOrNull() }?.second.orEmpty()
         }
 
         AnimatedContent(teacher, transitionSpec = { fadeIn(tween(250)) togetherWith fadeOut(tween(150)) }, label = "role") { isT ->
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 if (!isT) {
                     SectionLabel("Class", Icons.Default.School)
-                    ChoiceChips(CLASS_CHOICES, listOfNotNull(classLevel.takeIf { it.isNotBlank() }), single = true) { classLevel = it.firstOrNull().orEmpty() }
+                    ChoiceChips(classChoices, listOfNotNull(classLevel.takeIf { it.isNotBlank() }), single = true) { classLevel = it.firstOrNull().orEmpty() }
                     fe["class_level"]?.let { FieldError(it) }
-                    SectionLabel("Parent / guardian", Icons.Default.FamilyRestroom)
-                    Field(parentName, { parentName = it }, "Parent name (optional)", Icons.Default.Person, error = fe["parent_name"])
-                    Field(parentPhone, { parentPhone = it }, "Parent phone / WhatsApp", Icons.Default.Phone, KeyboardType.Phone,
+                    Field(school, { school = it }, "School or institution (optional)", Icons.Default.AccountBalance, error = fe["school"])
+                    SectionLabel("Parent / Guardian", Icons.Default.FamilyRestroom)
+                    Field(parentName, { parentName = it }, "Parent / Guardian name (optional)", Icons.Default.Person, error = fe["parent_name"])
+                    Field(parentPhone, { parentPhone = it }, "Parent / Guardian mobile number", Icons.Default.Phone, KeyboardType.Phone,
                         error = fe["guardian_phone"], supporting = "Used for fee and attendance updates")
+                    Field(guardianWa, { guardianWa = it }, "Parent / Guardian WhatsApp (optional)", Icons.AutoMirrored.Filled.Chat, KeyboardType.Phone,
+                        error = fe["guardian_whatsapp"], supporting = "Teachers share reports on this number")
+                    QuickChip("Same as parent / guardian mobile", parentPhone.isNotBlank() && guardianWa == parentPhone) { guardianWa = parentPhone }
                 } else {
                     SectionLabel("Teaching profile", Icons.Default.WorkspacePremium)
                     Field(qualification, { qualification = it }, "Qualification (e.g. MSc Physics)", Icons.Default.School, error = fe["qualification"])
                     Field(experience, { experience = it.filter(Char::isDigit).take(2) }, "Teaching experience (years)", Icons.Default.Timeline,
                         KeyboardType.Number, error = fe["experience_years"])
+                    SectionLabel("Professional skills", Icons.Default.Work)
+                    ChoiceChips(skillChoices, skills) { skills = it }
+                    Field(otherSkills, { otherSkills = it.take(300) }, "Other skills (optional)", Icons.Default.Add, error = fe["other_skills"])
                 }
             }
         }
 
         SectionLabel(if (teacher) "Subjects you teach" else "Subjects you want to study", Icons.AutoMirrored.Filled.MenuBook)
-        ChoiceChips(SUBJECT_CHOICES, subjects) { subjects = it }
+        subjectGroups.forEach { (group, list) ->
+            if (subjectGroups.size > 1) Text(group, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            ChoiceChips(list, subjects.filter { it in list }) { sel -> subjects = subjects.filterNot { it in list } + sel }
+        }
         Field(otherSubject, { otherSubject = it }, "Other subjects (optional)", Icons.Default.Add, error = fe["subjects"])
 
         SectionLabel(if (teacher) "Available timing" else "Feasible timing", Icons.Default.Schedule)
@@ -331,6 +377,8 @@ internal fun RegisterForm(s: AuthUiState, onSubmit: (Map<String, String>) -> Uni
         SectionLabel("A few more details", Icons.Default.Tune)
         Field(area, { area = it }, "Area / city (optional)", Icons.Default.LocationOn, error = fe["area"])
         Field(email, { email = it }, "Email (optional)", Icons.Default.AlternateEmail, KeyboardType.Email, error = fe["email"])
+        Field(username, { username = it.trim().take(30) }, "Username (optional)", Icons.Default.AccountCircle, error = fe["username"],
+            supporting = "You can also sign in with this. Letters, numbers, dot or underscore.")
         if (teacher) {
             Field(bio, { bio = it.take(600) }, "Short introduction (optional)", Icons.Default.Description, lines = 3, error = fe["bio"])
         }

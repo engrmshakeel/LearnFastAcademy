@@ -76,6 +76,13 @@ final class Auth
     public static function require(Request $req, ?string $role = null): array
     {
         $user = $req->user ?? throw new HttpError(401, 'unauthenticated', 'Please sign in again.');
+        // v1.6: "admin:perm" / "teacher:perm" — the role, then the user's permission
+        if ($role !== null && str_contains($role, ':')) {
+            [$role, $perm] = explode(':', $role, 2);
+            self::require($req, $role);
+            Perms::require($user, $perm);
+            return $user;
+        }
         if ($user['role'] === 'student' && !Settings::on('students_access_enabled')) {
             throw new HttpError(403, 'access_paused', 'Student access is paused by the academy right now. Please try again later.');
         }
@@ -103,6 +110,8 @@ final class Auth
             'show_full_name' => (bool) $u['show_full_name'],
             'avatar_file_id' => $u['avatar_file_id'] !== null ? (int) $u['avatar_file_id'] : null,
             'whatsapp' => $u['whatsapp'] ?? null,
+            'username' => $u['username'] ?? null,                                   // v1.6
+            'student_code' => self::studentCode((int) $u['id']),                   // v1.6 Student ID shown on dashboards / reports
             'approval_status' => $u['approval_status'] ?? 'approved',
             'is_admin' => ($u['real_role'] ?? $u['role']) === 'admin' || ($u['role'] === 'teacher' && !empty($u['extended_access'])),
             'is_main_admin' => ($u['real_role'] ?? $u['role']) === 'admin',
@@ -110,12 +119,32 @@ final class Auth
         ];
     }
 
-    public const PROFILE_FIELDS = ['class_level', 'subjects', 'preferred_timing', 'parent_name', 'area', 'qualification', 'experience_years', 'bio'];
+    public const PROFILE_FIELDS = ['class_level', 'subjects', 'preferred_timing', 'parent_name', 'area', 'qualification', 'experience_years', 'bio',
+        // v1.6
+        'father_name', 'dob', 'gender', 'school', 'guardian_whatsapp', 'skills', 'other_skills'];
+
+    /** v1.6 Student ID, e.g. LFA-00042 (from the account number, so it never changes and needs no extra column). */
+    public static function studentCode(int $id): string
+    {
+        return 'LFA-' . str_pad((string) $id, 5, '0', STR_PAD_LEFT);
+    }
+
+    /** v1.6 usernames: 3–30 lowercase letters, digits, dot or underscore, starting with a letter. Returns null when invalid. */
+    public static function cleanUsername(?string $u): ?string
+    {
+        if ($u === null) return null;
+        $u = strtolower(trim($u));
+        return preg_match('/^[a-z][a-z0-9._]{2,29}$/', $u) ? $u : null;
+    }
 
     /** Sign-up details for a user (empty object when none). */
     public static function profile(int $userId): array
     {
-        $p = Db::one('SELECT * FROM user_profiles WHERE user_id = ?', [$userId]) ?? [];
+        try {
+            $p = Db::one('SELECT * FROM user_profiles WHERE user_id = ?', [$userId]) ?? [];
+        } catch (\PDOException) {
+            $p = [];
+        }
         $out = [];
         foreach (self::PROFILE_FIELDS as $f) $out[$f] = $p[$f] ?? null;
         if ($out['experience_years'] !== null) $out['experience_years'] = (int) $out['experience_years'];
@@ -216,13 +245,25 @@ final class Auth
         }
     }
 
-    /** Admins, co-admins and the class creator manage a class (details, subjects, members). */
-    public static function assertCanManageBatch(array $user, int $batchId): void
+    /**
+     * Admins, co-admins and the class creator manage a class (details, subjects, members).
+     * v1.6: a co-admin also needs $perm (academics.manage for details and subjects, assign.students for members),
+     * unless they created the class themselves.
+     */
+    public static function assertCanManageBatch(array $user, int $batchId, string $perm = 'academics.manage'): void
     {
         self::assertBatchAccess($user, $batchId);
-        if (self::isScopedTeacher($user) && (int) Db::value('SELECT created_by FROM batches WHERE id = ?', [$batchId]) !== (int) $user['id']) {
+        $creator = (int) Db::value('SELECT created_by FROM batches WHERE id = ?', [$batchId]) === (int) $user['id'];
+        if (self::isScopedTeacher($user) && !$creator) {
             throw HttpError::forbidden('Only the academy admin can change this class.');
         }
+        if (!empty($user['is_admin']) && empty($user['is_main_admin']) && !$creator) Perms::require($user, $perm);
+    }
+
+    /** v1.6: a co-admin (not the main admin, not a plain teacher). */
+    public static function isCoAdmin(array $user): bool
+    {
+        return !empty($user['is_admin']) && empty($user['is_main_admin']);
     }
 
     /**
