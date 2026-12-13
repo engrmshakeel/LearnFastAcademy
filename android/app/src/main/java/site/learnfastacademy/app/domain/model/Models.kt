@@ -41,6 +41,10 @@ data class User(
     val username: String? = null,
     val studentCode: String? = null,        // Student ID, e.g. LFA-00042
     val permissions: Map<String, Boolean>? = null, // v1.6 stage 2 (from GET /me)
+    // v2.1
+    val mustChangePassword: Boolean = false,  // temporary password from the academy: choose your own first
+    val showCredits: Boolean = true,          // the main admin can hide About & Credits for this person
+    val loginMessage: String? = null,         // sign-in details to copy / send on WhatsApp (shown once)
 ) {
     /** v1.6 per-user permission; the server checks it too. Older servers send none = allowed. */
     fun can(perm: String) = permissions?.get(perm) != false
@@ -75,6 +79,7 @@ data class UserProfile(
     val guardianWhatsapp: String? = null,
     val skills: String? = null,
     val otherSkills: String? = null,
+    val skillInterests: String? = null, // v2.1 freelancing / professional courses the student wants
 )
 
 // ---------------------------------------------------------------- v1.6 stage 3: invoices and fee payments
@@ -198,6 +203,7 @@ data class AdminSummary(
     val coAdmins: Int = 0,
     val leadsNew: Int = 0,
     val liveNow: Int = 0,
+    val eduPending: Int = 0, // v2.0 Education updates waiting for review
     val enrollmentsPending: Int = 0,
     val courses: Int = 0,
     val teacherRequestsPending: Int = 0,
@@ -987,3 +993,58 @@ data class TeacherAccount(
 
 @Serializable
 data class DeleteResult(val deleted: Boolean = false, val itemsMoved: Int = 0)
+
+// ---------------------------------------------------------------- v2.0 Education updates (collected news, admin review)
+@Serializable
+data class EduCategory(val key: String, val label: String)
+
+@Serializable
+data class EduItem(
+    val id: Long, val title: String, val summary: String? = null, val url: String, val imageUrl: String? = null,
+    val sourceName: String? = null, val lang: String = "en", val category: String = "general", val categoryLabel: String = "",
+    val status: String = "approved", val isPinned: Boolean = false, val publishedAt: String? = null, val createdAt: String? = null,
+)
+
+@Serializable
+data class EduPage(val categories: List<EduCategory> = emptyList(), val items: List<EduItem> = emptyList(), val page: Int = 1, val hasMore: Boolean = false)
+
+@Serializable
+data class EduCounts(val pending: Int = 0, val approved: Int = 0, val rejected: Int = 0)
+
+@Serializable
+data class EduQueue(val categories: List<EduCategory> = emptyList(), val counts: EduCounts = EduCounts(), val items: List<EduItem> = emptyList())
+
+@Serializable
+data class EduDecision(val approved: Int = 0, val rejected: Int = 0)
+
+@Serializable
+data class EduFetch(val sources: Int = 0, val new: Int = 0, val errors: List<String> = emptyList())
+
+@Serializable
+data class EduSource(
+    val id: Long, val name: String, val url: String = "", val lang: String = "en", val category: String? = null,
+    val educationOnly: Boolean = false, val isActive: Boolean = true, val isGoogle: Boolean = false,
+    val lastFetchedAt: String? = null, val lastStatus: String? = null, val lastNew: Int = 0, val pending: Int = 0,
+)
+
+@Serializable
+data class EduSources(val categories: List<EduCategory> = emptyList(), val blockedWords: String = "", val sources: List<EduSource> = emptyList())
+
+@Serializable
+data class EduSourceAdded(val source: EduSource, val new: Int = 0)
+
+@Serializable
+data class EduSettings(val blockedWords: String = "")
+
+// ---------------------------------------------------------------- v2.1 students: sign-in details and delete preview
+@Serializable
+data class TempLogin(val temporaryPassword: String, val username: String? = null, val loginMessage: String? = null)
+
+@Serializable
+data class StudentDeleteCounts(
+    val invoices: Int = 0, val payments: Int = 0, val testAttempts: Int = 0, val attendance: Int = 0,
+    val homework: Int = 0, val classes: Int = 0, val files: Int = 0,
+)
+
+@Serializable
+data class StudentDeletePreview(val id: Long, val name: String, val studentCode: String? = null, val willDelete: StudentDeleteCounts = StudentDeleteCounts())

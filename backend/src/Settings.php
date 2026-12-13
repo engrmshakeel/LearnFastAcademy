@@ -32,7 +32,8 @@ final class Settings
         'course_payment_instructions' => '', // shown to students before they pay for a course (JazzCash / Easypaisa / bank)
         // v1.6 official academy contact and the two payment accounts shown on Fees & Payments (with copy buttons)
         'academy_phone'   => '0300-4097608',
-        'academy_whatsapp' => '0300-4097608', // v1.8: the academy's WhatsApp number (website button, app contact, messages)
+        'academy_whatsapp' => '0300-4097608',
+        'edu_blocked_words' => '', // v2.0: words / phrases never collected into Education updates (comma or new line) // v1.8: the academy's WhatsApp number (website button, app contact, messages)
         'jazzcash_title'  => 'Muhammad Shakeel',
         'jazzcash_number' => '03004097608',
         'bank_name'       => 'Bank Al Habib',
@@ -87,6 +88,7 @@ final class Settings
             if ($k === 'tiktok_pixel_id' && $v !== '' && !preg_match('/^[A-Z0-9]{8,32}$/', strtoupper($v))) {
                 $errors[$k] = 'A TikTok Pixel ID has 8–32 letters and numbers, e.g. CQ1A2B3C4D5E6F7G8H9I.';
             }
+            if ($k === 'edu_blocked_words' && mb_strlen($v) > 3000) $errors[$k] = 'Please keep the list under 3000 characters.';
             if ($k === 'course_payment_instructions' && mb_strlen($v) > 1000) {
                 $errors[$k] = 'Please keep the payment details under 1000 characters.';
             }

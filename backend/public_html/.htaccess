@@ -2,9 +2,26 @@
 RewriteEngine On
 RewriteCond %{HTTPS} !=on
 RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+# One address for search engines: www → learnfastacademy.site, /index.html → /
+RewriteCond %{HTTP_HOST} ^www\.(.+)$ [NC]
+RewriteRule ^ https://%1%{REQUEST_URI} [L,R=301]
+RewriteCond %{THE_REQUEST} \s/+index\.html[\s?] [NC]
+RewriteRule ^index\.html$ / [L,R=301]
+# The tutor pages' own address has no final slash: serve it directly instead of redirecting
+DirectorySlash Off
+RewriteRule ^(find-tutor|become-tutor)/$ /$1 [L,R=301]
+RewriteRule ^(find-tutor|become-tutor)$ $1/index.html [L]
+RewriteCond %{REQUEST_FILENAME} -d
+RewriteCond %{REQUEST_URI} !/$
+RewriteCond %{REQUEST_URI} !^/(find-tutor|become-tutor)$
+RewriteRule ^(.*)$ /$1/ [L,R=301]
 # Never serve the private app folder (fallback layout)
 RewriteRule ^_app(/|$) - [F,L]
 <FilesMatch "^\.">
   Require all denied
 </FilesMatch>
 Options -Indexes
+<IfModule mod_mime.c>
+  AddType text/plain .txt
+  AddCharset utf-8 .txt .xml
+</IfModule>

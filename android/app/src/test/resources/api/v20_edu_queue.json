@@ -1,0 +1,133 @@
+{
+ "categories": [
+  {
+   "key": "jobs",
+   "label": "Jobs"
+  },
+  {
+   "key": "admissions",
+   "label": "Admissions"
+  },
+  {
+   "key": "tests",
+   "label": "Tests"
+  },
+  {
+   "key": "scholarships",
+   "label": "Scholarships"
+  },
+  {
+   "key": "results",
+   "label": "Results"
+  },
+  {
+   "key": "policy",
+   "label": "Education Policy"
+  },
+  {
+   "key": "tech",
+   "label": "Tech"
+  },
+  {
+   "key": "general",
+   "label": "Education"
+  }
+ ],
+ "counts": {
+  "pending": 227,
+  "approved": 8,
+  "rejected": 0
+ },
+ "items": [
+  {
+   "id": 83,
+   "title": "UHS uncovers more MDCAT score tampering",
+   "summary": null,
+   "url": "https://news.google.com/rss/articles/CBMiigFBVV95cUxQeDdVWXFlRDV6SjFqMGREOUNGcHZPeFdGa0lNeDJSOWd4ZVN4TWlRSGM4STc3by1ZQXFDMV9OeldJVXJlcEFXTWZvTkpsRVYxd2dRQjMwTEpGVzc3LVhRLUIyQlg3SkVHcUhRMEVvd2ZENG9ONXVsSDJKT196QlNSam9uaEN4bzhMQlHSAYoBQVVfeXFMUHg3VVlxZUQ1ekoxajBkRDlDRnB2T3hXRmtJTXgyUjlneGVTeE1pUUhjOEk3N28tWUFxQzFfTnpXSVVyZXBBV01mb05KbEVWMXdnUUIzMExKRlc3Ny1YUS1CMkJYN0pFR3FIUTBFb3dmRDRvTjV1bEgySk9fekJTUmpvbmhDeG84TEJR?oc=5",
+   "image_url": null,
+   "source_name": "The Express Tribune",
+   "lang": "en",
+   "category": "tests",
+   "category_label": "Tests",
+   "status": "pending",
+   "is_pinned": false,
+   "published_at": "2026-12-13 04:02:48",
+   "created_at": "2026-12-13 08:53:43"
+  },
+  {
+   "id": 195,
+   "title": "KP announces winter vacations 2026-27 for schools",
+   "summary": null,
+   "url": "https://news.google.com/rss/articles/CBMiYEFVX3lxTE0xLVRIOG9PbmxKWnJaQnhsN2I3SHJVWEZOdmxGdFM5QlRYLUhpcmJxZWpDdmVxT0xsV29wQzlIc2xsUXZrdUZXSDdwakE2dEhNeTdCTS1KSE1vUENzMXRqSQ?oc=5",
+   "image_url": null,
+   "source_name": "Pakistan Connect",
+   "lang": "en",
+   "category": "policy",
+   "category_label": "Education Policy",
+   "status": "pending",
+   "is_pinned": false,
+   "published_at": "2026-12-13 02:01:15",
+   "created_at": "2026-12-13 08:53:54"
+  },
+  {
+   "id": 40,
+   "title": "Social media ads offering MDCAT marks surface",
+   "summary": null,
+   "url": "https://news.google.com/rss/articles/CBMijgFBVV95cUxNMTJwZ0FEN0tPd3o0WjBvQ01IenZCY0dEMjFPRF9vWWhfRDV3U2xIaGhqRDJaSFczRFgwT1VjZFg5YVBvdUpNY0dxUExVNjVWaW95b3F1VHItTHB1RXpXbUNmOC01LWpGdVBBODVyWGhSeEtNNUJ0MTJTa214bjdjLTZzUVRLbUhUZURnU2JR0gFWQVVfeXFMTllneXVvZjJoWEtGLUpuNHdNWktTWVRqVlJVakVDM2p3cmhEemNneXp1V09idVRsdTBBb0o3RGpRT041SGRCTDRuRHJHVnJ6TjdsdUdRVGc?oc=5",
+   "image_url": null,
+   "source_name": "Dunya News",
+   "lang": "en",
+   "category": "admissions",
+   "category_label": "Admissions",
+   "status": "pending",
+   "is_pinned": false,
+   "published_at": "2026-12-13 01:48:40",
+   "created_at": "2026-12-13 08:53:39"
+  },
+  {
+   "id": 181,
+   "title": "Karachi Double Decker Bus | New Routes | Sindh Transport Expansion - Aaj News",
+   "summary": null,
+   "url": "https://news.google.com/rss/articles/CBMiTEFVX3lxTE9rNVF2Q3VXTHI5ZDFnVmFQSVFwaXl4TVIwZThzVjRJd3FFMHZLRnVLWnFZa3pYWlFETmxCZWpnSG1aUHg4U0szZkdTbzTSAVNBVV95cUxPcXNvd2Z6cnVwSUJwcHJxZWJLcGJSYjhTX3pJSE51LTV6eEV6clNRM3JMMzF2UUFkQkxEd0xCNjZYRmhNV01TVFhDTDlELVRyOTN1Yw?oc=5",
+   "image_url": null,
+   "source_name": "Aaj English TV",
+   "lang": "en",
+   "category": "policy",
+   "category_label": "Education Policy",
+   "status": "pending",
+   "is_pinned": false,
+   "published_at": "2026-12-13 01:07:05",
+   "created_at": "2026-12-13 08:53:54"
+  },
+  {
+   "id": 102,
+   "title": "Maryam Nawaz expands Honhaar scholarships to 178,000 student",
+   "summary": null,
+   "url": "https://news.google.com/rss/articles/CBMitAFBVV95cUxOMzJJQnhoNnNMUE1pbnhtaGpQNnhfQ1ZkYU84TVFnQWRtS0phQ1lCaEdFSDJEMHRlRVlDZi1pU3BUeWtHTk1zYzdQWjVXb3lQWkpHcUpqMjREY2xRdGdoTm40djZJVWF2MDJIZmFqSURJWGZheldDNG9fU2VBWGZZOW1HM2JORXJ5WHNId1JzeHBtWG1pSHFnd0RxWmtrVTkxV1NpMHk5WHFNTExOVGE2TFdkaGQ?oc=5",
+   "image_url": null,
+   "source_name": "Pakistan Today",
+   "lang": "en",
+   "category": "scholarships",
+   "category_label": "Scholarships",
+   "status": "pending",
+   "is_pinned": false,
+   "published_at": "2026-12-13 00:28:06",
+   "created_at": "2026-12-13 08:53:46"
+  },
+  {
+   "id": 140,
+   "title": "Apple MacBooks approved for Punjab Students under Maryam Nawaz Laptop Scheme",
+   "summary": null,
+   "url": "https://news.google.com/rss/articles/CBMivAFBVV95cUxPTFlRdzc2QV9TdGszejg5Slg5LS0wT2lsdG1hTEU1T0pCUHlMTkJYYmJxQkgwNnBYNGd4cGRIRTZSTFlIY3BQR2ZCdHpPOEF4RElESnZ1VVdwVG1WeWxxT2tELUhYcEtiaU5YN1J1MDN5SVZVd3gxV0xmTnEwdm9mbVVFMFpuelZpQ2xSSi1yWjFaeWc1OEZTbU1GMWRZZDhTYzBVbE83TzI0aGVKYkg4U2VfVVZ0a2Z3ejNrTA?oc=5",
+   "image_url": null,
+   "source_name": "Daily Pakistan",
+   "lang": "en",
+   "category": "scholarships",
+   "category_label": "Scholarships",
+   "status": "pending",
+   "is_pinned": false,
+   "published_at": "2026-12-13 00:17:57",
+   "created_at": "2026-12-13 08:53:46"
+  }
+ ]
+}

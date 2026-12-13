@@ -1,12 +1,13 @@
-import { html, mount, $, get, post, put, patch, del, modal, toast, confirmBox, ago, fmtDate, session, showFormError, clearFormErrors } from '../core.js?v=21';
-import { header, isAdmin, isMainAdmin, empty, route, roleLabel, nav, loadSession, state, can } from '../app.js?v=21';
-import { urlTabs, onClick } from './_ui.js?v=21';
-import { enrolmentsTab } from './courses.js?v=21';
-import { loadAcademy } from './payment.js?v=21';
-import { requestsTab } from './requests.js?v=21';
-import { paymentsTab } from './fees.js?v=21';
-import { integrationsTab } from './integrations.js?v=21';
-import { teachersTab } from './teachers.js?v=21';
+import { html, mount, $, get, post, put, patch, del, modal, toast, confirmBox, ago, fmtDate, session, showFormError, clearFormErrors } from '../core.js?v=26';
+import { header, isAdmin, isMainAdmin, empty, route, roleLabel, nav, loadSession, state, can } from '../app.js?v=26';
+import { urlTabs, onClick } from './_ui.js?v=26';
+import { enrolmentsTab } from './courses.js?v=26';
+import { loadAcademy } from './payment.js?v=26';
+import { requestsTab } from './requests.js?v=26';
+import { paymentsTab } from './fees.js?v=26';
+import { integrationsTab } from './integrations.js?v=26';
+import { loginDetails } from './people.js?v=26';
+import { teachersTab } from './teachers.js?v=26';
 
 const RULES = [
   ['student_signup_enabled', 'Student sign-up', 'New students can create an account on the website and app.'],
@@ -42,7 +43,7 @@ const details = (u) => {
     ['Parent / Guardian', [p.parent_name, u.guardian_phone].filter(Boolean).join(' · ')], ['Guardian WhatsApp', p.guardian_whatsapp],
     ['WhatsApp', u.whatsapp], ['Date of birth', p.dob ? fmtDate(p.dob) : ''], ['Gender', p.gender ? p.gender[0].toUpperCase() + p.gender.slice(1) : ''],
     ['Area', p.area], ['Qualification', p.qualification], ['Experience', p.experience_years != null ? p.experience_years + ' years' : ''],
-    ['Professional skills', [p.skills, p.other_skills].filter(Boolean).join(', ')], ['About', p.bio], ['Email', u.email]]
+    ['Professional skills', [p.skills, p.other_skills].filter(Boolean).join(', ')], ['Freelancing & skills courses', p.skill_interests], ['About', p.bio], ['Email', u.email]]
     .filter(([, v]) => v);
   return rows.length ? html`<dl class="kv">${rows.map(([k, v]) => html`<dt>${k}</dt><dd>${v}</dd>`)}</dl>` : '';
 };
@@ -86,7 +87,7 @@ export async function admin({ el, query }) {
   const s = await get('/admin/summary');
   const stat = (ic, v, l, g) => html`<div class="stat ${g}"><div class="ic">${ic}</div><div class="v">${v}</div><div class="l">${l}</div></div>`;
   mount(el, html`<div class="stats" style="margin-bottom:16px">${stat('🎓', s.students, 'Students', 'ocean')}${stat('🧑‍🏫', s.teachers, 'Teachers', 'grape')}
-      ${stat('⏳', s.pending, 'Waiting', 'sunset')}${stat('👥', s.batches, 'Batches', 'mint')}${stat('💬', s.messages_today, 'Messages today', 'royal')}${stat('📈', s.leads_new ?? 0, 'New ad leads', 'rose')}${stat('🎥', s.live_now ?? 0, 'Live now', 'ocean')}${stat('✋', s.enrollments_pending ?? 0, 'Join requests', 'grape')}${stat('🧑‍🏫', s.teacher_requests_pending ?? 0, 'Teacher requests', 'sunset')}${can('fees.manage') ? stat('💳', s.payments_pending ?? 0, 'Fee payments', 'mint') : ''}</div>
+      ${stat('⏳', s.pending, 'Waiting', 'sunset')}${stat('👥', s.batches, 'Batches', 'mint')}${stat('💬', s.messages_today, 'Messages today', 'royal')}${stat('📈', s.leads_new ?? 0, 'New ad leads', 'rose')}${stat('🎥', s.live_now ?? 0, 'Live now', 'ocean')}${stat('✋', s.enrollments_pending ?? 0, 'Join requests', 'grape')}${stat('🧑‍🏫', s.teacher_requests_pending ?? 0, 'Teacher requests', 'sunset')}${can('fees.manage') ? stat('💳', s.payments_pending ?? 0, 'Fee payments', 'mint') : ''}${can('news.manage') ? html`<a href="/app/news/review" data-link style="color:inherit;text-decoration:none">${stat('🗞', s.edu_pending ?? 0, 'News to review', 'royal')}</a>` : ''}</div>
     ${urlTabs([['approvals', `Approvals${s.pending ? ' (' + s.pending + ')' : ''}`], ['users', 'All users'], ['teachers_list', '🧑‍🏫 Teachers'], ['access', 'Access rules'], ['leads', `Ad leads${s.leads_new ? ' (' + s.leads_new + ')' : ''}`], ['enrolments', `Requests${s.enrollments_pending ? ' (' + s.enrollments_pending + ')' : ''}`], ['payments', `Fee payments${s.payments_pending ? ' (' + s.payments_pending + ')' : ''}`], ['teachers', `Teacher requests${s.teacher_requests_pending ? ' (' + s.teacher_requests_pending + ')' : ''}`], ['lists', 'Lists'], ['audit', 'Activity log'], ['keys', '🔐 Integrations']].filter(([k]) => allowed[k] !== false), tab)}<div id="tab"></div>`);
   const box = $('#tab', el);
   if (tab === 'approvals') return approvalList(box);
@@ -298,12 +299,15 @@ export async function adminUser({ el, params }) {
   const self = u.id === state.user?.id;
   const locked = !isMainAdmin() && (u.extended_access || self); // co-admins cannot change other co-admins or themselves
   mount(el, html`<div class="card"><div class="row"><span class="bub ${u.role === 'teacher' ? 'grape' : 'ocean'}">${u.name.trim()[0].toUpperCase()}</span>
-      <div class="grow"><div class="t">${u.name}</div><div class="small muted">${u.phone || ''}${u.roll_no ? ' · Roll ' + u.roll_no : ''} · joined ${fmtDate(u.created_at)}</div></div>${statusBadge(u)}</div>
+      <div class="grow"><div class="t">${u.name}</div><div class="small muted">${u.username ? '@' + u.username + ' · ' : ''}${u.phone || ''}${u.roll_no ? ' · Roll ' + u.roll_no : ''} · joined ${fmtDate(u.created_at)}</div></div>${statusBadge(u)}</div>
     ${details(u)}</div>
     ${u.role === 'teacher' && isMainAdmin() ? html`<div class="sec">Admin access</div><div class="card"><label class="row" style="justify-content:space-between;cursor:pointer;gap:16px">
       <span><span class="t">Extended admin access (co-admin)</span><br><span class="small muted">${u.name} also gets the admin panel: approvals, all users, access rules and ad leads. Only you can turn this on or off, and co-admins cannot change your account.</span></span>
       <span class="switch"><input type="checkbox" id="coadmin" ${u.extended_access ? 'checked' : ''} aria-label="Extended admin access"><i></i></span></label></div>
     <div class="sec">Permissions</div><div id="perms"><div class="skel"></div></div>` : ''}
+    ${!isAdm && isMainAdmin() ? html`<div class="sec">What ${u.name} sees</div><div class="card"><label class="row" style="justify-content:space-between;cursor:pointer;gap:16px">
+      <span><span class="t">Show "About & Credits"</span><br><span class="small muted">Off: the About & Credits page and its menu item are hidden for ${u.name} on the website and in the app.</span></span>
+      <span class="switch"><input type="checkbox" id="credits" ${u.show_credits !== false ? 'checked' : ''} aria-label="Show About and Credits"><i></i></span></label></div>` : ''}
     ${u.role === 'student' ? html`<div class="sec spread"><span>Classes & subject teachers</span><a class="btn ghost sm" href="/app/admin?tab=enrolments&status=all&q=${encodeURIComponent(u.phone || u.name)}" data-link>Requests</a></div><div id="stt"><div class="skel"></div></div>` : ''}
     ${isAdm ? html`<div class="banner info" style="margin-top:12px">🛡️ This is the main academy admin account.${isMainAdmin() ? ' Change its password from Settings.' : ''}</div>`
     : locked ? html`<div class="banner info" style="margin-top:12px">🛡️ ${self ? 'This is your account. Ask the main admin to change it.' : 'This teacher is a co-admin. Only the main admin can change their account.'}</div>` : html`
@@ -312,8 +316,15 @@ export async function adminUser({ el, params }) {
       ${u.approval_status !== 'rejected' ? html`<button class="li" data-do="reject"><span class="bub sm rose">✕</span><span class="grow t">Reject sign-up</span></button>` : ''}
       <button class="li" data-do="active"><span class="bub sm ${u.is_active ? 'rose' : 'mint'}">${u.is_active ? '⛔' : '▶'}</span><span class="grow t">${u.is_active ? 'Deactivate account' : 'Activate account'}</span></button>
       <button class="li" data-do="role"><span class="bub sm grape">⇄</span><span class="grow t">Make ${u.role === 'teacher' ? 'student' : 'teacher'}</span></button>
-      <button class="li" data-do="edit"><span class="bub sm ocean">✎</span><span class="grow t">Edit name / roll no</span></button>
+      ${u.role === 'student' ? html`<a class="li" href="/app/students?q=${encodeURIComponent(u.username || u.phone || u.name)}" data-link><span class="bub sm ocean">✎</span><span class="grow t">Edit all details or delete (Students page)</span></a>`
+        : html`<button class="li" data-do="edit"><span class="bub sm ocean">✎</span><span class="grow t">Edit name / roll no</span></button>`}
       <button class="li" data-do="reset"><span class="bub sm sunset">🔑</span><span class="grow t">Reset password</span></button></div>`}`);
+  $('#credits', el)?.addEventListener('change', async (e) => { // v2.1
+    const on = e.target.checked; e.target.disabled = true;
+    try { await patch(`/admin/users/${u.id}`, { show_credits: on }); toast(on ? 'About & Credits shown' : `About & Credits hidden for ${u.name}`); }
+    catch (err) { e.target.checked = !on; toast(err.message, true); }
+    finally { e.target.disabled = false; }
+  });
   $('#coadmin', el)?.addEventListener('change', async (e) => {
     const on = e.target.checked; e.target.disabled = true;
     try { await patch(`/admin/users/${u.id}`, { extended_access: on }); toast(on ? `${u.name} is now a co-admin` : `${u.name} is no longer a co-admin`); route(); }
@@ -341,8 +352,7 @@ export async function adminUser({ el, params }) {
     } else if (act === 'reset') {
       if (!(await confirmBox(`Reset ${u.name}'s password?`, 'They are signed out and must use the new temporary password.', 'Reset', false))) return;
       const r = await post(`/admin/users/${u.id}/reset-password`);
-      modal({ title: 'Temporary password', submit: 'Done', cancel: '', body: html`<p class="muted">Give this password to ${u.name}. They should change it after signing in.</p>
-        <div class="code-box" style="font-size:1.4rem;font-weight:700;letter-spacing:.06em;text-align:center;padding:14px;border-radius:12px;background:var(--c-high)">${r.temporary_password}</div>` });
+      loginDetails(u.name, r.temporary_password, r.username, r.login_message, [u.phone, u.profile?.guardian_whatsapp, u.guardian_phone]); // v2.1
     }
   });
 }

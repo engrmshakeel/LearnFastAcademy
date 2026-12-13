@@ -1,4 +1,7 @@
-# Learn Fast Academy (Version 1.6)
+# Learn Fast Academy (Version 1.9)
+
+> **Start with [CLAUDE.md](CLAUDE.md)** — the up-to-date guide to the project, the live server layout, the release steps and the rules.
+> Sections below date from earlier versions; where they differ, CLAUDE.md is right.
 
 Android app + PHP/MySQL backend for a home-tuition academy running on **learnfastacademy.site**.
 Teachers manage batches, syllabus, books & notes (PDF), video lessons, assignments, MCQ tests,
@@ -9,7 +12,7 @@ take timed tests and follow their scoreboard, leaderboard rank and improvement d
 * `backend/` – PHP 8 + MySQL/MariaDB REST API for ordinary shared hosting (no Composer and no framework needed)
 * `docs/` – [ARCHITECTURE.md](docs/ARCHITECTURE.md) (schema, ranking maths, navigation, folders), [API.md](docs/API.md), [TESTING.md](docs/TESTING.md), [question-bank-template.csv](docs/question-bank-template.csv)
 
-App identity: name **Learn Fast Academy**, `versionName "1.4"`, `versionCode 4`, package `site.learnfastacademy.app`,
+App identity: name **Learn Fast Academy**, `versionName "1.9"`, `versionCode 9`, package `site.learnfastacademy.app`,
 API base URL `https://learnfastacademy.site/api/` (change it in one place: `android/gradle.properties` → `LFA_API_BASE_URL`).
 
 ---

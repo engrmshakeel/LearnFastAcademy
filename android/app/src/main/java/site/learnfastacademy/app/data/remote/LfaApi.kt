@@ -29,6 +29,7 @@ interface LfaApi {
     @GET("me") suspend fun me(): User
     @PATCH("me") suspend fun updateMe(@Body body: JsonObject): User
     @POST("me/password") suspend fun changePassword(@Body body: Map<String, String>)
+    @POST("me/password") suspend fun setOwnPassword(@Body body: Map<String, String>): JsonObject // v2.1 after a temporary password
 
     // ---- v1.6 lists, site settings, notification inbox --------------------------
     @GET("lookups") suspend fun lookups(): Lookups
@@ -47,6 +48,18 @@ interface LfaApi {
     @DELETE("admin/integrations/{name}") suspend fun clearIntegration(@Path("name") name: String): IntegrationList
     @POST("admin/integrations/{name}/test") suspend fun testIntegration(@Path("name") name: String): IntegrationTest
     @POST("admin/whatsapp/prepare") suspend fun prepareWhatsApp(@Body body: JsonObject): WhatsAppShare
+    // v2.0 Education updates
+    @GET("edu-news") suspend fun eduNews(@Query("category") category: String? = null, @Query("lang") lang: String? = null,
+                                         @Query("q") q: String? = null, @Query("page") page: Int = 1, @Query("limit") limit: Int? = null): EduPage
+    @GET("admin/edu-news") suspend fun eduQueue(@Query("status") status: String, @Query("lang") lang: String? = null): EduQueue
+    @POST("admin/edu-news/decide") suspend fun eduDecide(@Body body: JsonObject): EduDecision
+    @PATCH("admin/edu-news/{id}") suspend fun eduUpdate(@Path("id") id: Long, @Body body: JsonObject): EduItem
+    @GET("admin/edu-sources") suspend fun eduSources(): EduSources
+    @POST("admin/edu-sources") suspend fun eduAddSource(@Body body: JsonObject): EduSourceAdded
+    @PATCH("admin/edu-sources/{id}") suspend fun eduUpdateSource(@Path("id") id: Long, @Body body: JsonObject): EduSource
+    @DELETE("admin/edu-sources/{id}") suspend fun eduDeleteSource(@Path("id") id: Long)
+    @POST("admin/edu-fetch") suspend fun eduFetch(@Body body: JsonObject): EduFetch
+    @PUT("admin/edu-settings") suspend fun eduSaveSettings(@Body body: JsonObject): EduSettings
     // v1.9 News and teacher accounts
     @GET("news") suspend fun news(@Query("all") all: Int? = null, @Query("limit") limit: Int = 30): List<NewsPost>
     @GET("news/{id}") suspend fun newsPost(@Path("id") id: Long): NewsPost
@@ -129,6 +142,8 @@ interface LfaApi {
     @PATCH("students/{id}") suspend fun updateStudent(@Path("id") id: Long, @Body body: JsonObject): User
     @DELETE("students/{id}") suspend fun deactivateStudent(@Path("id") id: Long)
     @POST("students/{id}/reset-password") suspend fun resetPassword(@Path("id") id: Long): JsonObject
+    @GET("admin/students/{id}/delete-preview") suspend fun studentDeletePreview(@Path("id") id: Long): StudentDeletePreview // v2.1
+    @DELETE("admin/students/{id}") suspend fun deleteStudent(@Path("id") id: Long, @Query("confirm_name") confirmName: String): JsonObject
 
     // ---- batches / subjects / chapters ---------------------------------
     @GET("batches") suspend fun batches(): List<Batch>

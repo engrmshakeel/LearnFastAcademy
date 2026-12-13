@@ -13,9 +13,12 @@ final class NotificationController
     {
         [$limit, $offset] = Scope::page($r);
         $uid = (int) $r->user['id'];
+        // v2.0: Education updates are in-app only. Android apps before 2.0 turn every inbox item into a phone
+        // notification, so they do not get these items.
+        $hide = preg_match('#LearnFastAcademy/(\d+)\.(\d+)#', (string) $r->header('User-Agent'), $m) && (int) $m[1] < 2 ? " AND kind <> 'edu_updates'" : '';
         try {
-            $rows = Db::all("SELECT * FROM notifications WHERE user_id = ? ORDER BY id DESC LIMIT $limit OFFSET $offset", [$uid]);
-            $unread = (int) Db::value('SELECT COUNT(*) FROM notifications WHERE user_id = ? AND read_at IS NULL', [$uid]);
+            $rows = Db::all("SELECT * FROM notifications WHERE user_id = ?$hide ORDER BY id DESC LIMIT $limit OFFSET $offset", [$uid]);
+            $unread = (int) Db::value("SELECT COUNT(*) FROM notifications WHERE user_id = ? AND read_at IS NULL$hide", [$uid]);
         } catch (\PDOException) {
             return ['unread' => 0, 'items' => []];
         }

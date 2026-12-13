@@ -1,8 +1,8 @@
 // v1.5 teacher requests: a teacher asks the admin to add a student (picked from the academy list), remove one, or let
 // them teach a subject. The admin approves on Admin → Teacher requests. Admins and co-admins change things directly.
-import { html, mount, $, get, post, del, modal, toast, ago } from '../core.js?v=21';
-import { empty, route, nav, isAdmin } from '../app.js?v=21';
-import { input, onClick } from './_ui.js?v=21';
+import { html, mount, $, get, post, del, modal, toast, ago } from '../core.js?v=26';
+import { empty, route, nav, isAdmin } from '../app.js?v=26';
+import { input, onClick } from './_ui.js?v=26';
 
 const KIND = {
   add_student: ['➕', 'Add student'],

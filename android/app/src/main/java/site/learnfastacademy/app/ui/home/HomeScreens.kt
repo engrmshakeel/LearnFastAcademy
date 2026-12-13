@@ -127,6 +127,8 @@ fun StudentHomeTab(app: AppViewModel, user: User, nav: NavHostController, vm: Ho
     LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
         item { TabHeader("Assalam-o-Alaikum, ${user.name.substringBefore(' ')} 👋", app, subtitle = "Ready to learn something new today?") }
         item { site.learnfastacademy.app.ui.news.LatestNewsCard(nav, Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) } // v1.9
+        item { site.learnfastacademy.app.ui.news.EduHomeCarousel(onSeeAll = { nav.navigate(site.learnfastacademy.app.ui.navigation.NewsRoute("edu")) },
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) } // v2.1
         item { AnimatedVisibility(s.loading) { LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) } }
         // v1.6 student ID card (read-only: only the admin changes assigned details)
         item {
@@ -359,6 +361,8 @@ fun TeacherHomeTab(app: AppViewModel, user: User, nav: NavHostController, vm: Ho
     LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
         item { TabHeader("Teacher dashboard", app, subtitle = "Welcome, ${user.name.substringBefore(' ')}") }
         item { site.learnfastacademy.app.ui.news.LatestNewsCard(nav, Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) } // v1.9
+        item { site.learnfastacademy.app.ui.news.EduHomeCarousel(onSeeAll = { nav.navigate(site.learnfastacademy.app.ui.navigation.NewsRoute("edu")) },
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) } // v2.1
         item { AnimatedVisibility(s.loading) { LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) } }
         s.live?.let { l -> item { LiveClassCard(l, true, onJoin = { vm.join(l) }, onOpen = { nav.navigate(LiveClassRoute(l.id)) }, Modifier.readableWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp)) } }
         item {

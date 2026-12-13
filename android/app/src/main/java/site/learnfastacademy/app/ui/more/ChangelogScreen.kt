@@ -36,6 +36,18 @@ data class Release(val version: String, val code: Int, val title: String, val ch
 /** In-app change log, newest first. Keep in step with CHANGELOG.md in the repository. */
 object Changelog {
     val releases = listOf(
+        Release("2.1", 11, "Student accounts, freelancing sign-up and a new Home", listOf(
+            ChangeKind.NEW to "When an admin or teacher adds a student, a username and a temporary password are made automatically. Copy them or send them to the student on WhatsApp. The student sets their own password at first sign-in.",
+            ChangeKind.NEW to "Admins can edit every detail of a student (name, username, phone, class, subjects, parent) or delete a student completely after typing their name.",
+            ChangeKind.NEW to "Student sign-up now lists Freelancing & Skills courses. Choosing one makes class and subjects optional.",
+            ChangeKind.NEW to "The main admin can show or hide About & Credits for a single person.",
+            ChangeKind.IMPROVED to "Home: Academy News is highlighted in the academy's colours, and approved Education updates slide past one at a time underneath.",
+        )),
+        Release("2.0", 10, "Education updates from English and Urdu news", listOf(
+            ChangeKind.NEW to "News → Education updates: the latest Jobs, Admissions, Tests, Scholarships, Results, Education Policy and Tech news from Pakistani English and Urdu news websites. Filter by category or language, or search. Tap a headline to read it on its website.",
+            ChangeKind.NEW to "Every headline is checked by the academy first. Admins approve or reject collected items in the review queue, change categories, pin items, and add or switch off sources.",
+            ChangeKind.IMPROVED to "Newly approved updates appear as one notification inside the app (not on the phone's notification bar).",
+        )),
         Release("1.9", 9, "News, notifications, teacher management and smoother updates", listOf(
             ChangeKind.NEW to "News: the academy's latest posts with pictures and videos (More → News, and the newest post on Home). Admins write, publish, pin and delete posts.",
             ChangeKind.NEW to "Phone notifications for new notices, homework, tests, courses, News and live classes — tap one to open it. The admin can make notifications required.",

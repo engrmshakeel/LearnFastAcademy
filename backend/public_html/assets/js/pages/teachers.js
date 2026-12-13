@@ -1,9 +1,9 @@
 // v1.9 Admin → Teachers: every teacher with what they teach; add a teacher (approved at once, temporary password),
 // open the account to edit, deactivate or reset the password, and delete a teacher. Deleting keeps the academy's work:
 // their classes, lessons and tests move to the admin.
-import { html, mount, $, get, post, del, modal, toast, fmtDate } from '../core.js?v=21';
-import { empty, route, nav, can, isMainAdmin } from '../app.js?v=21';
-import { input, onClick } from './_ui.js?v=21';
+import { html, mount, $, get, post, del, modal, toast, fmtDate } from '../core.js?v=26';
+import { empty, route, nav, can, isMainAdmin } from '../app.js?v=26';
+import { input, onClick } from './_ui.js?v=26';
 
 const A = '/app';
 

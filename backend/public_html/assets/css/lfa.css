@@ -424,3 +424,80 @@ button.li { width: 100%; background: none; border: 0; font: inherit; color: inhe
 .news-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-top: 12px; }
 .news-gallery img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 10px; cursor: zoom-in; }
 .news-mini { display: flex; gap: 12px; align-items: center; margin-bottom: 12px; color: inherit; text-decoration: none; }
+
+/* ---- v2.0 Education updates -------------------------------------------------------------------- */
+.edu-card { display: flex; gap: 12px; align-items: flex-start; max-width: 860px; }
+.edu-img { width: 96px; height: 72px; object-fit: cover; border-radius: 10px; flex: none; background: var(--surface-2, #eef); }
+.edu-title { display: block; color: inherit; text-decoration: none; margin-top: 2px; line-height: 1.35; }
+.edu-title:hover { text-decoration: underline; }
+.edu-check { padding-top: 4px; }
+[lang="ur"] { font-family: "Noto Nastaliq Urdu", "Jameel Noori Nastaleeq", "Noto Naskh Arabic", system-ui, sans-serif; line-height: 1.9; }
+@media (max-width: 560px) { .edu-img { width: 72px; height: 56px; } }
+
+/* ---- v2.1 Home: highlighted Academy News vs neutral Education updates carousel ------------------ */
+.news-highlight { display: block; padding: 16px 18px; margin-bottom: 12px; border-radius: 18px; color: #fff; text-decoration: none;
+  background: linear-gradient(135deg, var(--royal-1, #4F46E5), var(--royal-2, #9333EA)); box-shadow: 0 10px 28px rgba(79, 70, 229, .28); }
+.news-highlight .nh-label { font-size: .78rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; opacity: .92; }
+.news-highlight .nh-title { font-size: 1.2rem; font-weight: 800; margin: 4px 0; line-height: 1.3; }
+.news-highlight .nh-sum { opacity: .92; font-size: .92rem; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.news-highlight .nh-foot { display: flex; justify-content: space-between; gap: 8px; margin-top: 10px; font-size: .8rem; opacity: .9; }
+.news-highlight:hover { filter: brightness(1.05); }
+.edu-carousel { margin-bottom: 12px; border: 1px solid var(--outline, #d7d9e5); border-radius: 16px; background: var(--card); padding: 10px 12px; }
+.edu-carousel .ec-head { display: flex; justify-content: space-between; font-size: .82rem; font-weight: 700; color: var(--muted, #667); margin-bottom: 6px; }
+.ec-track { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; border-radius: 12px; }
+.ec-track::-webkit-scrollbar { display: none; }
+.ec-slide { flex: 0 0 100%; scroll-snap-align: start; display: flex; gap: 12px; align-items: flex-start; color: inherit; text-decoration: none; min-width: 0; }
+.ec-slide img { width: 96px; height: 72px; object-fit: cover; border-radius: 10px; flex: none; }
+.ec-body { min-width: 0; flex: 1; }
+.ec-title { font-weight: 600; margin: 4px 0 2px; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.ec-nav { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 4px; }
+.ec-nav .icon-btn { width: 28px; height: 28px; }
+.ec-dots { display: flex; gap: 5px; }
+.ec-dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--outline, #ccd); transition: width .2s; }
+.ec-dots i.on { width: 16px; border-radius: 3px; background: var(--primary, #4F46E5); }
+.news-card { border-top: 4px solid var(--primary); } /* v2.1: Academy News keeps the brand accent in the News list too */
+
+/* ------------------------------------------------------------ public information pages + home content (SEO) */
+.landing.info-top { min-height: 0; }
+.landing nav .brand img { border-radius: 10px; vertical-align: middle; }
+.info-hero { position: relative; z-index: 1; max-width: 1040px; width: 100%; margin: 0 auto; padding: 8px 16px 44px; }
+.info-hero h1 { font-size: clamp(1.9rem, 4.4vw, 3rem); letter-spacing: -.02em; margin: 6px 0 .35em; }
+.info-hero h1 em { font-style: normal; background: linear-gradient(90deg, #FDE68A, #FBCFE8); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.info-hero .lead { font-size: clamp(1rem, 1.6vw, 1.15rem); opacity: .92; max-width: 700px; }
+.info-hero .cta-row { margin-top: 18px; }
+.crumbs { font-size: .85rem; opacity: .85; margin: 0; }
+.crumbs a { color: #fff; text-decoration: underline; }
+.info-wrap { max-width: 1040px; margin: 0 auto; padding: 40px 16px 24px; }
+.info-sec { margin: 0 0 44px; }
+.info-sec h2, .info-cta h2 { font-size: clamp(1.35rem, 2.6vw, 1.75rem); letter-spacing: -.01em; }
+.info-sec > p { max-width: 760px; }
+.info-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+.info-card { display: block; background: var(--card); color: var(--fg); border: 1px solid var(--outline-v); border-radius: var(--radius); padding: 18px; box-shadow: var(--shadow); }
+.info-card h3 { font-size: 1.05rem; }
+.info-card p { margin: 0; color: var(--muted); }
+a.info-card:hover { text-decoration: none; border-color: var(--primary); }
+a.info-card h3 { color: var(--primary); }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; padding: 0; margin: 0; }
+.chips li { background: var(--primary-c); color: var(--on-primary-c); border-radius: 999px; padding: 6px 12px; font-size: .9rem; }
+.faq details { background: var(--card); border: 1px solid var(--outline-v); border-radius: var(--radius-s); padding: 14px 16px; margin-bottom: 10px; }
+.faq summary { font-weight: 700; cursor: pointer; }
+.faq details p { margin: 10px 0 0; color: var(--muted); }
+.info-cta { background: var(--hero); color: #fff; border-radius: var(--radius); padding: 28px 20px; text-align: center; margin: 0 0 24px; }
+.info-cta .cta-row { justify-content: center; }
+.site-foot { border-top: 1px solid var(--outline-v); background: var(--c-low); color: var(--muted); font-size: .9rem; padding: 28px 16px; }
+.site-foot-in { max-width: 1040px; margin: 0 auto; display: flex; flex-wrap: wrap; gap: 20px 48px; justify-content: space-between; }
+.site-foot b { color: var(--fg); }
+.foot-links { list-style: none; padding: 0; margin: 0; columns: 2; column-gap: 28px; }
+.foot-links li { margin-bottom: 6px; }
+@media (max-width: 600px) { .info-hero { text-align: left; } .info-hero .cta-row .btn { flex: 1 1 100%; } .foot-links { columns: 1; } }
+.info-cta-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; margin: 0 0 24px; }
+.info-cta-pair .info-cta { margin: 0; display: flex; flex-direction: column; align-items: center; }
+.info-cta-pair .info-cta p { flex: 1; }
+.info-cta.alt { background: linear-gradient(135deg, #0D9488, #2563EB); }
+@media (max-width: 600px) { .landing.info-top nav .nav-link { display: none; } }
+/* Core Web Vitals: keep space for parts the script fills in, so the page does not jump while loading (no visual change) */
+#navlogo:empty { display: inline-block; width: 44px; height: 44px; vertical-align: middle; }
+@media (min-width: 481px) { #herologo:empty { width: 88px; height: 88px; } }
+#authbody:empty { min-height: 330px; }
+#card:has(> .skel) { min-height: 1240px; }
+.info-sec p a, .faq p a { text-decoration: underline; }

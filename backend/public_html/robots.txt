@@ -1,0 +1,30 @@
+# Learn Fast Academy — https://learnfastacademy.site
+# Public pages are open to search engines and AI assistants. The signed-in app, the API, private share links and downloads are not.
+User-agent: *
+Allow: /
+Disallow: /app/
+Disallow: /api/
+Disallow: /share/
+Disallow: /download/
+Disallow: /_app/
+
+# AI assistants and AI search (allowed on the same public pages)
+User-agent: GPTBot
+User-agent: OAI-SearchBot
+User-agent: ChatGPT-User
+User-agent: ClaudeBot
+User-agent: Claude-SearchBot
+User-agent: Claude-User
+User-agent: PerplexityBot
+User-agent: Perplexity-User
+User-agent: Google-Extended
+User-agent: Applebot-Extended
+User-agent: Bingbot
+Allow: /
+Disallow: /app/
+Disallow: /api/
+Disallow: /share/
+Disallow: /download/
+Disallow: /_app/
+
+Sitemap: https://learnfastacademy.site/sitemap.xml

@@ -74,6 +74,14 @@ class AuthRepository @Inject constructor(
     suspend fun changePassword(current: String, new: String): Outcome<Unit> =
         safeCall { api.changePassword(mapOf("current_password" to current, "new_password" to new)) }
 
+    /** v2.1: first sign-in with a temporary password from the academy — this phone stays signed in. */
+    suspend fun setOwnPassword(new: String): Outcome<User> = when (val r = safeCall {
+        api.setOwnPassword(mapOf("new_password" to new, "refresh_token" to tokens.refreshToken().orEmpty()))
+    }) {
+        is Outcome.Success -> refreshMe()
+        is Outcome.Failure -> r
+    }
+
     /**
      * Ends the session on this phone: pushes pending progress, stops background transfers
      * (queued items wait for their owner), revokes the refresh token and wipes cached data,

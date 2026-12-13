@@ -1,5 +1,42 @@
 # Changelog
 
+## Version 2.1 (versionCode 11)
+
+- **Student logins**: `POST /students` (admin or teacher) makes a unique username from the name (`Auth::uniqueUsername`,
+  e.g. `ali.khan`, `ali.khan2`) and a temporary password, returned once with `login_message` (Copy + Send on WhatsApp via
+  wa.me — free route). The password is never written to the audit log. Admin password resets work the same way.
+- **Forced password change**: `users.must_change_password` (set on new students and every reset). Until the user sets their own
+  password, the API answers 403 `password_change_required` except `/me`, `/me/password`, `/auth/logout`, `/lookups`,
+  `/site/config`. Apps older than 2.1 (User-Agent `LearnFastAcademy/1.x|2.0`) are not blocked, so nobody is locked out.
+  `POST /me/password` needs no current password in this mode and keeps the calling device signed in.
+- **Edit and delete students**: `PATCH /students/{id}` edits everything (username, phones, class, subjects, parent, skills).
+  `GET /admin/students/{id}/delete-preview` + `DELETE /admin/students/{id}?confirm_name=` (`users.manage`) delete the student and
+  everything that belongs to them (submissions, results, attendance, payments, enrolments, files …) after the typed name; audit `student.delete`.
+- **Freelancing sign-up**: `user_profiles.skill_interests`; the student sign-up shows the Freelancing & Skills list; with any
+  chosen, class and subjects are optional.
+- **About & Credits per person**: `users.show_credits` (default on), `PATCH /admin/users/{id}` `show_credits` (main admin only),
+  returned in `/me`. Web and app hide the page when off.
+- **Home**: highlighted Academy News card (brand gradient) above a neutral Education updates carousel (one headline, 6 s,
+  swipe, pauses on touch, no auto-slide with reduced motion). `GET /edu-news` accepts `limit` (5–50).
+- Upgrade: run `cron/migrate_v21.php` once (additive columns).
+
+## Version 2.0 (versionCode 10)
+
+- **Education updates** (News → Education updates, web and app): headlines from English and Urdu news feeds — Google News
+  searches (jobs, admissions, tests, scholarships, results, education policy & HEC, EdTech) and newspaper feeds (Dawn,
+  Express Tribune, Express Urdu, Daily Jang, Independent Urdu, BBC Urdu) with an "education stories only" filter.
+  Only headline, short summary, source, date, picture link and URL are kept; readers open the original website.
+- **Review is mandatory**: collected items wait in `/app/news/review` (web) / News → Education updates → Review (app) until an
+  admin with `news.manage` approves or rejects them (bulk or one by one; category can be changed; approved items can be pinned
+  or removed). Sources page: add a feed or Google News search words (checked on save), switch off, delete; blocked words.
+- **Collection**: `cron/fetch_edu_news.php` every hour (Hostinger cron), keyword categories in English and Urdu, duplicates
+  skipped, items older than 30 days skipped, waiting/rejected items removed after 30 days and approved ones after 120 days.
+- **Notifications**: approving sends ONE in-app notification (`edu_updates`). The app never turns it into a phone notification,
+  and the API hides it from apps older than 2.0 (which would have).
+- API: `GET /edu-news`, `GET /admin/edu-news`, `POST /admin/edu-news/decide`, `PATCH /admin/edu-news/{id}`,
+  `GET|POST|PATCH|DELETE /admin/edu-sources`, `POST /admin/edu-fetch`, `PUT /admin/edu-settings`. Admin summary gains `edu_pending`.
+- Upgrade: run `cron/migrate_v20.php` once (tables `edu_sources`, `edu_items`, default sources) and add the hourly cron job.
+
 ## Version 1.9 (versionCode 9)
 
 - **News**: `news_posts` / `news_media` (`cron/migrate_v19.php`), `GET /news`, `GET /news/{id}`, `POST|PATCH|DELETE /news/{id}`

@@ -1,6 +1,6 @@
 // v1.4 ad landing pages (TikTok / PPC): /find-tutor and /become-tutor.
 // Short form → POST /api/leads. Optional TikTok Pixel (ID set by the admin; nothing loads when it is empty).
-import { html, mount, $, $$, api, logo, showFormError, clearFormErrors, applyTheme } from './core.js?v=21';
+import { html, mount, $, $$, api, logo, showFormError, clearFormErrors, applyTheme } from './core.js?v=26';
 
 const KIND = document.body.dataset.kind === 'become_tutor' ? 'become_tutor' : 'find_tutor';
 const TUTOR = KIND === 'become_tutor';

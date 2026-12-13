@@ -24,6 +24,8 @@ CREATE TABLE IF NOT EXISTS users (
   whatsapp        VARCHAR(20)  NULL,
   approval_status ENUM('approved','pending','rejected') NOT NULL DEFAULT 'approved', -- v1.3 sign-up approval
   extended_access TINYINT(1)   NOT NULL DEFAULT 0, -- v1.4 co-admin: teacher with admin-panel access
+  must_change_password TINYINT(1) NOT NULL DEFAULT 0, -- v2.1 temporary password from the admin: choose own at first sign-in
+  show_credits    TINYINT(1)   NOT NULL DEFAULT 1, -- v2.1 the main admin can hide About & Credits for this person
   avatar_file_id  BIGINT UNSIGNED NULL,
   is_active       TINYINT(1)   NOT NULL DEFAULT 1,
   created_at      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -50,6 +52,7 @@ CREATE TABLE IF NOT EXISTS user_profiles (
   guardian_whatsapp VARCHAR(20) NULL,
   skills           VARCHAR(500) NULL,             -- teacher professional skills, comma-separated
   other_skills     VARCHAR(300) NULL,
+  skill_interests  VARCHAR(500) NULL,             -- v2.1 freelancing / professional courses a student wants to learn
   updated_at       DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -739,3 +742,41 @@ CREATE TABLE IF NOT EXISTS news_media (
   FOREIGN KEY (post_id) REFERENCES news_posts(id) ON DELETE CASCADE,
   FOREIGN KEY (file_id) REFERENCES files(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- v2.0 Education updates: news feeds (English + Urdu) and collected headlines (admin review is mandatory)
+CREATE TABLE IF NOT EXISTS edu_sources (
+  id              BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  name            VARCHAR(160) NOT NULL,
+  url             VARCHAR(1000) NOT NULL,
+  lang            ENUM('en','ur') NOT NULL DEFAULT 'en',
+  category        VARCHAR(20) NULL,
+  education_only  TINYINT(1) NOT NULL DEFAULT 0,
+  is_active       TINYINT(1) NOT NULL DEFAULT 1,
+  last_fetched_at DATETIME NULL,
+  last_status     VARCHAR(220) NULL,
+  last_new        INT NOT NULL DEFAULT 0,
+  created_by      BIGINT UNSIGNED NULL,
+  created_at      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS edu_items (
+  id           BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  source_id    BIGINT UNSIGNED NULL,
+  url_hash     CHAR(40) NOT NULL UNIQUE,
+  title        VARCHAR(300) NOT NULL,
+  summary      VARCHAR(400) NULL,
+  url          VARCHAR(1000) NOT NULL,
+  image_url    VARCHAR(600) NULL,
+  source_name  VARCHAR(160) NULL,
+  lang         ENUM('en','ur') NOT NULL DEFAULT 'en',
+  category     VARCHAR(20) NOT NULL DEFAULT 'general',
+  status       ENUM('pending','approved','rejected') NOT NULL DEFAULT 'pending',
+  is_pinned    TINYINT(1) NOT NULL DEFAULT 0,
+  published_at DATETIME NULL,
+  decided_by   BIGINT UNSIGNED NULL,
+  decided_at   DATETIME NULL,
+  created_at   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_edu_status (status, category, lang, published_at),
+  INDEX idx_edu_created (created_at),
+  FOREIGN KEY (source_id) REFERENCES edu_sources(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

@@ -1,0 +1,14 @@
+{
+ "id": 27,
+ "name": "Fixture Student",
+ "student_code": "LFA-00027",
+ "will_delete": {
+  "invoices": 0,
+  "payments": 0,
+  "test_attempts": 0,
+  "attendance": 0,
+  "homework": 0,
+  "classes": 0,
+  "files": 0
+ }
+}

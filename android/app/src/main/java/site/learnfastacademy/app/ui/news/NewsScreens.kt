@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -18,6 +19,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -66,6 +68,8 @@ import site.learnfastacademy.app.domain.model.User
 import site.learnfastacademy.app.ui.academy.ActionViewModel
 import site.learnfastacademy.app.ui.components.*
 import site.learnfastacademy.app.ui.navigation.NewsEditorRoute
+import site.learnfastacademy.app.ui.navigation.EduReviewRoute
+import site.learnfastacademy.app.ui.navigation.EduSourcesRoute
 import site.learnfastacademy.app.ui.navigation.NewsPostRoute
 import java.io.File
 import javax.inject.Inject
@@ -100,16 +104,30 @@ class NewsViewModel @Inject constructor(private val api: LfaApi, @ApplicationCon
 }
 
 @Composable
-fun NewsScreen(user: User, nav: NavHostController, onBack: () -> Unit, vm: NewsViewModel = hiltViewModel()) {
+fun NewsScreen(user: User, nav: NavHostController, tab: String = "academy", onBack: () -> Unit, vm: NewsViewModel = hiltViewModel()) {
     val canWrite = user.admin && user.can("news.manage")
     LaunchedEffect(canWrite) { if (canWrite != vm.all) { vm.all = canWrite; vm.list.refresh() } }
     val s by vm.list.state.collectAsStateWithLifecycle()
-    Scaffold(topBar = { AppTopBar("News", "Latest from Learn Fast Academy", onBack = onBack) },
-        floatingActionButton = { if (canWrite) ExtendedFloatingActionButton(onClick = { nav.navigate(NewsEditorRoute()) }, icon = { Icon(Icons.Default.Edit, null) }, text = { Text("New post") }) }) { pad ->
-        StateContent(s, vm.list::refresh, Modifier.padding(pad), emptyIcon = Icons.Default.Newspaper, emptyTitle = "No news yet",
-            emptyMessage = if (canWrite) "Write the first post: admissions, results, events, holidays…" else "Academy news will appear here.") { list ->
-            LazyColumn(contentPadding = PaddingValues(16.dp, 12.dp, 16.dp, 96.dp), verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.readableWidth()) {
-                items(list, key = { it.id }) { n -> NewsCard(n, vm.imageLoader) { nav.navigate(NewsPostRoute(n.id)) } }
+    // v2.0: Academy news (our own posts) and Education updates (collected from news websites, reviewed by an admin)
+    var page by rememberSaveable { mutableIntStateOf(if (tab == "edu") 1 else 0) }
+    Scaffold(topBar = { AppTopBar("News", if (page == 1) "Jobs, admissions, tests, scholarships, results" else "Latest from Learn Fast Academy", onBack = onBack) {
+        if (page == 1 && canWrite) {
+            IconButton({ nav.navigate(EduReviewRoute) }) { Icon(Icons.Default.FactCheck, "Review queue") }
+            IconButton({ nav.navigate(EduSourcesRoute) }) { Icon(Icons.Default.Tune, "Sources") }
+        }
+    } },
+        floatingActionButton = { if (canWrite && page == 0) ExtendedFloatingActionButton(onClick = { nav.navigate(NewsEditorRoute()) }, icon = { Icon(Icons.Default.Edit, null) }, text = { Text("New post") }) }) { pad ->
+        Column(Modifier.padding(pad)) {
+            TabRow(page) {
+                Tab(page == 0, { page = 0 }, text = { Text("Academy news") }, icon = { Icon(Icons.Default.Newspaper, null) })
+                Tab(page == 1, { page = 1 }, text = { Text("Education updates") }, icon = { Icon(Icons.Default.Public, null) })
+            }
+            if (page == 1) EduList(canWrite) else
+            StateContent(s, vm.list::refresh, emptyIcon = Icons.Default.Newspaper, emptyTitle = "No news yet",
+                emptyMessage = if (canWrite) "Write the first post: admissions, results, events, holidays…" else "Academy news will appear here.") { list ->
+                LazyColumn(contentPadding = PaddingValues(16.dp, 12.dp, 16.dp, 96.dp), verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.readableWidth()) {
+                    items(list, key = { it.id }) { n -> NewsCard(n, vm.imageLoader) { nav.navigate(NewsPostRoute(n.id)) } }
+                }
             }
         }
     }
@@ -323,14 +341,20 @@ fun NewsEditorScreen(nav: NavHostController, vm: NewsEditorViewModel = hiltViewM
 fun LatestNewsCard(nav: NavHostController, modifier: Modifier = Modifier, vm: NewsViewModel = hiltViewModel(key = "home-news")) {
     val s by vm.list.state.collectAsStateWithLifecycle()
     val n = s.data?.firstOrNull() ?: return
-    OutlinedCard(modifier.fillMaxWidth().clickable { nav.navigate(NewsPostRoute(n.id)) }) {
-        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Default.Newspaper, null, tint = MaterialTheme.colorScheme.primary); Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text("Latest news · " + whenText(n), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(n.title, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    // v2.1: the academy's own news is highlighted in the brand colours, so it never looks like the Education updates
+    Box(modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(site.learnfastacademy.app.ui.components.heroBrush())
+        .clickable { nav.navigate(NewsPostRoute(n.id)) }.padding(16.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("📢 ACADEMY NEWS" + if (n.isPinned) " · 📌 PINNED" else "", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold,
+                color = androidx.compose.ui.graphics.Color.White.copy(alpha = .92f))
+            Text(n.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = androidx.compose.ui.graphics.Color.White,
+                maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (n.summary.isNotBlank()) Text(n.summary, style = MaterialTheme.typography.bodySmall, color = androidx.compose.ui.graphics.Color.White.copy(alpha = .9f),
+                maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+                Text("Learn Fast Academy · " + whenText(n), style = MaterialTheme.typography.labelSmall, color = androidx.compose.ui.graphics.Color.White.copy(alpha = .85f), modifier = Modifier.weight(1f))
+                Text("Read more ›", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = androidx.compose.ui.graphics.Color.White)
             }
-            Icon(Icons.Default.ChevronRight, null)
         }
     }
 }

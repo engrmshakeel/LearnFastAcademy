@@ -35,8 +35,12 @@ final class AuthController
             'username' => 'max:30', 'father_name' => 'max:120', 'dob' => 'max:10', 'gender' => 'in:male,female,other',
             'school' => 'max:160',
         ];
+        // v2.1: a student who picks at least one freelancing course may skip the school class and subjects
+        $skillsOnly = $role === 'student' && trim((string) ($r->body()['skill_interests'] ?? '')) !== '';
+        if ($skillsOnly) $common['subjects'] = 'max:500';
         $extra = $role === 'student'
-            ? ['class_level' => 'required|max:60', 'guardian_phone' => 'required|phone', 'parent_name' => 'max:120', 'guardian_whatsapp' => 'phone']
+            ? ['class_level' => ($skillsOnly ? '' : 'required|') . 'max:60', 'guardian_phone' => 'required|phone', 'parent_name' => 'max:120', 'guardian_whatsapp' => 'phone',
+               'skill_interests' => 'max:500']
             : ['qualification' => 'required|max:160', 'experience_years' => 'int', 'bio' => 'max:600', 'skills' => 'max:500', 'other_skills' => 'max:300'];
         $d = V::check($r->body(), $common + $extra);
         self::checkExtras($d);
@@ -156,6 +160,7 @@ final class AuthController
             // v1.6
             'username' => 'max:30', 'father_name' => 'max:120', 'dob' => 'max:10', 'gender' => 'in:male,female,other', 'school' => 'max:160',
             'guardian_whatsapp' => 'phone', 'skills' => 'max:500', 'other_skills' => 'max:300',
+            'skill_interests' => 'max:500', // v2.1
         ]);
         self::checkExtras($d);
         if (isset($d['username']) && Db::value('SELECT 1 FROM users WHERE username = ? AND id <> ?', [$d['username'], $r->user['id']])) {
@@ -248,11 +253,22 @@ final class AuthController
 
     public static function changePassword(Request $r): ?array
     {
-        $d = V::check($r->body(), ['current_password' => 'required', 'new_password' => 'required|min:8|max:72']);
-        if (!password_verify($d['current_password'], (string) $r->user['password_hash'])) {
+        // v2.1: right after signing in with a temporary password from the admin, the current password is not asked again
+        $forced = !empty($r->user['must_change_password']);
+        $d = V::check($r->body(), ['current_password' => $forced ? 'max:72' : 'required', 'new_password' => 'required|min:8|max:72']);
+        if (!$forced && !password_verify($d['current_password'], (string) $r->user['password_hash'])) {
             throw HttpError::validation(['current_password' => 'Current password is incorrect.']);
         }
-        Db::update('users', (int) $r->user['id'], ['password_hash' => password_hash($d['new_password'], PASSWORD_DEFAULT)]);
+        if (password_verify($d['new_password'], (string) $r->user['password_hash'])) {
+            throw HttpError::validation(['new_password' => 'Choose a new password, not the temporary one.']);
+        }
+        Db::update('users', (int) $r->user['id'], ['password_hash' => password_hash($d['new_password'], PASSWORD_DEFAULT), 'must_change_password' => 0]);
+        if ($forced) {
+            // keep this device signed in; sign out any other device that used the temporary password
+            $cur = (string) ($r->input('refresh_token') ?? '');
+            Db::exec('UPDATE refresh_tokens SET revoked = 1 WHERE user_id = ? AND token_hash <> ?', [$r->user['id'], $cur !== '' ? hash('sha256', $cur) : '']);
+            return ['changed' => true];
+        }
         Db::exec('UPDATE refresh_tokens SET revoked = 1 WHERE user_id = ?', [$r->user['id']]);
         return null;
     }

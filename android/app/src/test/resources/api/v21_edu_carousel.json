@@ -1,0 +1,85 @@
+{
+ "categories": [
+  {
+   "key": "jobs",
+   "label": "Jobs"
+  },
+  {
+   "key": "admissions",
+   "label": "Admissions"
+  },
+  {
+   "key": "tests",
+   "label": "Tests"
+  },
+  {
+   "key": "scholarships",
+   "label": "Scholarships"
+  },
+  {
+   "key": "results",
+   "label": "Results"
+  },
+  {
+   "key": "policy",
+   "label": "Education Policy"
+  },
+  {
+   "key": "tech",
+   "label": "Tech"
+  },
+  {
+   "key": "general",
+   "label": "Education"
+  }
+ ],
+ "items": [
+  {
+   "id": 4,
+   "title": "\u0645\u06cc\u0679\u0631\u06a9 \u06a9\u06d2 \u0646\u062a\u0627\u0626\u062c \u06a9\u0627 \u0627\u0639\u0644\u0627\u0646 7136954",
+   "summary": "\u0628\u0648\u0631\u0688 \u0646\u06d2 \u0646\u062a\u0627\u0626\u062c \u062c\u0627\u0631\u06cc \u06a9\u0631 \u062f\u06cc\u06d2",
+   "url": "https://example.org/ur-result-7136954",
+   "image_url": null,
+   "source_name": "Test UR 7136954",
+   "lang": "ur",
+   "category": "results",
+   "category_label": "Results",
+   "status": "approved",
+   "is_pinned": true,
+   "published_at": "2026-12-13 09:42:34",
+   "created_at": "2026-12-13 09:42:35"
+  },
+  {
+   "id": 3,
+   "title": "University admissions open for spring 7136954",
+   "summary": null,
+   "url": "https://example.org/adm-7136954",
+   "image_url": null,
+   "source_name": "Test EN 7136954",
+   "lang": "en",
+   "category": "scholarships",
+   "category_label": "Scholarships",
+   "status": "approved",
+   "is_pinned": false,
+   "published_at": "2026-12-13 09:42:34",
+   "created_at": "2026-12-13 09:42:35"
+  },
+  {
+   "id": 1,
+   "title": "PPSC announces 500 lecturer jobs 7136954",
+   "summary": "Apply online by next month.",
+   "url": "https://example.org/jobs-7136954",
+   "image_url": null,
+   "source_name": "Test EN 7136954",
+   "lang": "en",
+   "category": "jobs",
+   "category_label": "Jobs",
+   "status": "approved",
+   "is_pinned": false,
+   "published_at": "2026-12-12 09:42:34",
+   "created_at": "2026-12-13 09:42:35"
+  }
+ ],
+ "page": 1,
+ "has_more": false
+}

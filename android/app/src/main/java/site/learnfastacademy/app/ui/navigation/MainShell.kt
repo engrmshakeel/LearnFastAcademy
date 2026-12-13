@@ -185,7 +185,7 @@ private fun DeepLinkEffect(app: AppViewModel, nav: NavHostController) {
         val id = parts.getOrNull(1)?.toLongOrNull()
         runCatching {
             when (parts.firstOrNull()) {
-                "news" -> if (id != null) nav.navigate(NewsPostRoute(id)) else nav.navigate(NewsRoute)
+                "news" -> if (id != null) nav.navigate(NewsPostRoute(id)) else nav.navigate(NewsRoute(if (l.contains("tab=edu")) "edu" else "academy"))
                 "notices" -> nav.navigate(NoticesRoute)
                 "courses" -> if (id != null) nav.navigate(CourseRoute(id)) else nav.navigate(CoursesRoute)
                 "live" -> if (id != null) nav.navigate(LiveClassRoute(id)) else nav.navigate(LiveClassesRoute)
