@@ -115,8 +115,8 @@ docs/                    API.md, ARCHITECTURE.md, TESTING.md, question-bank-temp
 - **Web pages:**
   - Each module imports `../core.js?v=N` and `../app.js?v=N`. **Every import and every `<script>`/`<link>` must use the same `?v=N`.**
     The browser treats a different query string as a different module, and Hostinger's CDN caches plain URLs for 7 days.
-    When anything in `public_html/assets` changes, bump N everywhere (currently **v=24**):
-    `grep -rl "?v=24" backend/public_html | xargs sed -i 's/?v=24/?v=25/g'`, and set `V` in `backend/seo/build_pages.py`.
+    When anything in `public_html/assets` changes, bump N everywhere (currently **v=25**):
+    `grep -rl "?v=25" backend/public_html | xargs sed -i 's/?v=25/?v=26/g'`, and set `V` in `backend/seo/build_pages.py`.
   - Escape output by building HTML only with the `html``…`` tag from core.js.
   - Use `?.` on buttons that may be hidden by permissions.
 - **Android:**

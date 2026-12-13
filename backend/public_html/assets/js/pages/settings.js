@@ -1,6 +1,6 @@
-import { html, mount, $, post, patch, toast, session, signOut, applyTheme, showFormError, clearFormErrors, logo, VERSION } from '../core.js?v=24';
-import { header, state, isTeacher, roleLabel } from '../app.js?v=24';
-import { input } from './_ui.js?v=24';
+import { html, mount, $, post, patch, toast, session, signOut, applyTheme, showFormError, clearFormErrors, logo, VERSION } from '../core.js?v=25';
+import { header, state, isTeacher, roleLabel } from '../app.js?v=25';
+import { input } from './_ui.js?v=25';
 
 const CREDITS = { by: 'Muhammad Shakeel', phone: '0300-4097608', phoneDial: '+923004097608', whatsapp: '0300-4097608', whatsappIntl: '923004097608', email: 'engrshakeel78@gmail.com' };
 

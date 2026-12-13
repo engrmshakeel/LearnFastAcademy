@@ -1,8 +1,8 @@
 // v1.8 WhatsApp to parents (free "one tap" route, no WhatsApp API): the server writes the message with a signed link to
 // a printable invoice / receipt / report and picks the parent's number; WhatsApp opens with the chat and text ready,
 // and the admin presses Send. Nothing is sent automatically.
-import { html, post, toast } from '../core.js?v=24';
-import { onClick } from './_ui.js?v=24';
+import { html, post, toast } from '../core.js?v=25';
+import { onClick } from './_ui.js?v=25';
 
 const KIND = { invoice: 'invoice', receipt: 'receipt', report: 'progress report' };
 

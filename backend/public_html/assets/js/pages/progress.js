@@ -1,6 +1,6 @@
-import { html, mount, $, get, pct, fmtDate } from '../core.js?v=24';
-import { header, batch, isTeacher, state, needBatch, empty, nav } from '../app.js?v=24';
-import { urlTabs } from './_ui.js?v=24';
+import { html, mount, $, get, pct, fmtDate } from '../core.js?v=25';
+import { header, batch, isTeacher, state, needBatch, empty, nav } from '../app.js?v=25';
+import { urlTabs } from './_ui.js?v=25';
 
 const A = '/app';
 

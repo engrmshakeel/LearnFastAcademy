@@ -7,14 +7,13 @@ FAQ and page-specific data), a visible FAQ, contact details and links to the oth
 import json, os, html, datetime
 
 ROOT = os.path.join(os.path.dirname(__file__), "..", "public_html")
-V = "24"                                   # same ?v=N as every other asset (CLAUDE.md section 4)
+V = "25"                                   # same ?v=N as every other asset (CLAUDE.md section 4)
 SITE = "https://learnfastacademy.site"
 UPDATED = "2026-12-13"
 FACTS = {
     "name": "Learn Fast Academy",
-    "phone_display": "0300-4097608",
-    "phone_intl": "+92-300-4097608",
-    "wa": "https://wa.me/923004097608",
+    "street": "Shahrah-e-Faisal",
+    "address": "Shahrah-e-Faisal, Karachi, Pakistan",
     "city": "Karachi", "region": "Sindh", "country": "PK",
 }
 CLASSES = ["KG and Nursery / Prep", "Class 1–5 (primary)", "Class 6–8 (middle)", "Class 9–10 (Matric / SSC)",
@@ -38,11 +37,8 @@ ORG = {
     "description": "Karachi-based tuition academy and online learning platform: home tutors in Karachi, live online classes "
                    "across Pakistan and abroad for Class 1–12, Matric, Intermediate, O and A Level, online Quran classes "
                    "and freelancing / IT skills courses, with a web and Android learning app.",
-    "telephone": FACTS["phone_intl"],
-    "address": {"@type": "PostalAddress", "addressLocality": FACTS["city"], "addressRegion": FACTS["region"], "addressCountry": FACTS["country"]},
+    "address": {"@type": "PostalAddress", "streetAddress": FACTS["street"], "addressLocality": FACTS["city"], "addressRegion": FACTS["region"], "addressCountry": FACTS["country"]},
     "areaServed": [{"@type": "City", "name": "Karachi"}, {"@type": "Country", "name": "Pakistan"}],
-    "contactPoint": [{"@type": "ContactPoint", "telephone": FACTS["phone_intl"], "contactType": "customer support",
-                      "areaServed": "PK", "availableLanguage": ["English", "Urdu"]}],
     "knowsAbout": ["Home tuition", "Online tuition", "Matric", "Intermediate", "O Level", "A Level", "Quran education", "Freelancing skills"],
 }
 
@@ -68,10 +64,9 @@ def footer():
     links = "".join(f'<li><a href="{u}">{esc(t)}</a></li>' for u, t in NAV)
     return f"""<footer class="site-foot">
   <div class="site-foot-in">
-    <div><b>{FACTS['name']}</b><br>Home and online tuition · based in Karachi, Sindh, Pakistan<br>
-      Phone / WhatsApp: <a href="tel:{FACTS['phone_intl'].replace('-', '')}">{FACTS['phone_display']}</a> ·
-      <a href="{FACTS['wa']}" rel="nofollow">Chat on WhatsApp</a><br>
-      <a href="/">Student and teacher sign in</a></div>
+    <div><b>{FACTS['name']}</b><br>Home and online tuition · courses<br>
+      📍 {FACTS['address']}<br>
+      <a href="/find-tutor/">Find a tutor</a> · <a href="/become-tutor/">Become a tutor</a> · <a href="/">Sign in</a></div>
     <ul class="foot-links">{links}</ul>
   </div>
 </footer>"""
@@ -116,6 +111,7 @@ def page(path, title, desc, h1, lead, body, faq, extra_ld=(), crumb=None):
     <a class="brand" href="/" aria-label="{FACTS['name']} home"><img src="/assets/img/icon.svg" width="34" height="34" alt=""> <span class="brand-text">{FACTS['name']}</span></a>
     <div class="row">
       <a class="nav-link" href="/find-tutor/">Find a tutor</a>
+      <a class="nav-link" href="/become-tutor/">Become a tutor</a>
       <button class="icon-btn" id="theme" title="Light / dark" aria-label="Switch light or dark mode" style="color:#fff"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
     </div>
   </nav>
@@ -123,14 +119,13 @@ def page(path, title, desc, h1, lead, body, faq, extra_ld=(), crumb=None):
     <p class="crumbs"><a href="/">Home</a> › {esc(crumb or h1)}</p>
     <h1>{h1}</h1>
     <p class="lead">{lead}</p>
-    <div class="cta-row"><a class="btn light" href="/find-tutor/">🔎 Request a tutor</a><a class="btn glass" href="{FACTS['wa']}" rel="nofollow">💬 WhatsApp {FACTS['phone_display']}</a></div>
+    <div class="cta-row"><a class="btn light" href="/find-tutor/">🔎 Find a tutor</a><a class="btn glass" href="/become-tutor/">🧑‍🏫 Become a tutor</a></div>
   </div>
 </header>
 <main class="info-wrap">
 {body}
 <section class="info-sec" aria-labelledby="faq-h"><h2 id="faq-h">Frequently asked questions</h2>{faq_html(faq)}</section>
-<section class="info-cta"><h2>Ready to start?</h2><p>Tell us the class and subjects. We reply on WhatsApp or by phone within 24 hours. Requesting a tutor is free.</p>
-<div class="cta-row"><a class="btn light" href="/find-tutor/">Request a tutor</a><a class="btn glass" href="/">Sign in or create an account</a></div></section>
+{CTA}
 <p class="muted small">Last updated: {datetime.date.fromisoformat(UPDATED).strftime('%d %B %Y')}</p>
 </main>
 {footer()}
@@ -138,6 +133,13 @@ def page(path, title, desc, h1, lead, body, faq, extra_ld=(), crumb=None):
 </body>
 </html>
 """
+
+CTA = """<section class="info-cta-pair">
+  <div class="info-cta"><h2>Looking for a tutor?</h2><p>Home tuition in Karachi or online classes anywhere: tell us the class and subjects and we match a verified teacher within 24 hours. Requesting a tutor is free.</p>
+    <div class="cta-row"><a class="btn light" href="/find-tutor/">🔎 Find a tutor</a></div></div>
+  <div class="info-cta alt"><h2>Are you a teacher?</h2><p>Teach home or online classes with Learn Fast Academy: we bring the students, you get a full teaching app and flexible timings.</p>
+    <div class="cta-row"><a class="btn light" href="/become-tutor/">🧑‍🏫 Become a tutor</a></div></div>
+</section>"""
 
 def sec(title, inner, id_=None):
     return f'<section class="info-sec"><h2>{title}</h2>{inner}</section>'
@@ -185,7 +187,7 @@ PAGES = {
        APP + sec("How to get a home tutor", HOW),
   faq=[("Do you provide home tutors in Karachi?", "Yes. Learn Fast Academy is based in Karachi and arranges home tutors for KG to Class 12, Matric, Intermediate, O Level and A Level across the city."),
        ("Which subjects can a home tutor teach?", "English, Mathematics, Physics, Chemistry, Biology, Computer Science, Urdu, Sindhi, Pakistan Studies, Islamiat, General Science, Social Studies, and Quran and Arabic."),
-       ("How do I request a home tutor?", "Fill the form on the Find a tutor page or WhatsApp 0300-4097608. We reply within 24 hours."),
+       ("How do I request a home tutor?", "Fill the short form on the Find a tutor page. We reply within 24 hours with a matching, verified teacher."),
        ("What are the home tuition fees in Karachi?", "Fees depend on the class, subjects, number of days per week and your area. Requesting a tutor is free and the fee is agreed before classes start."),
        ("I live outside Karachi. Can I still join?", "Yes, through live online classes, available anywhere in Pakistan and abroad.")]),
  "/quran-classes/": dict(
@@ -206,7 +208,7 @@ PAGES = {
   faq=[("Do you offer online Quran classes?", "Yes: Nazra Quran, Hifz-ul-Quran, Tajweed, Quran translation, Arabic and Islamic Studies, in live online classes."),
        ("Can students abroad join?", "Yes. Online Quran classes are available to students in Pakistan and abroad."),
        ("Are Quran classes available at home in Karachi?", "Yes. Learn Fast Academy is based in Karachi and can arrange a teacher at home."),
-       ("How do I book a Quran teacher?", "Fill the Find a tutor form and choose the Quran subject, or WhatsApp 0300-4097608.")],
+       ("How do I book a Quran teacher?", "Fill the Find a tutor form and choose the Quran subject. We reply within 24 hours.")],
   ld=[{"@type": "ItemList", "name": "Online Quran courses", "itemListElement": [
       {"@type": "ListItem", "position": i + 1, "item": {"@type": "Course", "name": n, "description": f"{n} classes taught live online by Learn Fast Academy.",
        "provider": {"@id": ORG_ID}}} for i, n in enumerate(QURAN)]}]),
@@ -226,7 +228,7 @@ PAGES = {
   faq=[("Which freelancing courses does Learn Fast Academy offer?", ", ".join(FREELANCE) + "."),
        ("Are the freelancing courses online?", "Yes. All freelancing and IT courses are taught online with live classes and video lessons in the Learn Fast Academy app."),
        ("Do I need to be a school student to join?", "No. Anyone can sign up; choosing a school class and subjects is optional when you pick freelancing courses."),
-       ("How do I enrol?", "Create a free account at learnfastacademy.site, open Paid Courses or Freelancing & Skills, and enrol in a course. For help, WhatsApp 0300-4097608.")],
+       ("How do I enrol?", "Create a free account at learnfastacademy.site, open Paid Courses or Freelancing & Skills, and enrol in a course.")],
   ld=[{"@type": "ItemList", "name": "Freelancing and IT skills courses", "itemListElement": [
       {"@type": "ListItem", "position": i + 1, "item": {"@type": "Course", "name": n, "description": f"Online {n} course by Learn Fast Academy.",
        "provider": {"@id": ORG_ID}}} for i, n in enumerate(FREELANCE)]}]),
@@ -242,11 +244,11 @@ PAGES = {
          ("Quran education", "<a href=\"/quran-classes/\">Nazra, Hifz, Tajweed, translation and Arabic</a> online or at home."),
          ("Freelancing and IT skills", "<a href=\"/freelancing-courses/\">Practical courses</a> in design, development, AI tools, marketing and e-commerce.")])) +
        APP +
-       sec("For teachers", "<p>Teachers can <a href=\"/become-tutor/\">join Learn Fast Academy</a> to get students for home or online classes, and use the app to manage classes, lessons, homework, tests, attendance and fees.</p>") +
-       sec("Contact", f"<p>Phone and WhatsApp: <a href=\"tel:+923004097608\">{FACTS['phone_display']}</a><br>Website: <a href=\"/\">learnfastacademy.site</a><br>Based in Karachi, Sindh, Pakistan.</p>"),
+       sec("For teachers", "<p>Teachers can <a href=\"/become-tutor/\">become a tutor with Learn Fast Academy</a> to get students for home or online classes, and use the app to manage classes, lessons, homework, tests, attendance and fees.</p>") +
+       sec("Where to find us", f"<p>📍 {FACTS['address']}<br>Website: <a href=\"/\">learnfastacademy.site</a><br>For tuition use <a href=\"/find-tutor/\">Find a tutor</a>; to teach with us use <a href=\"/become-tutor/\">Become a tutor</a>.</p>"),
   faq=[("What is Learn Fast Academy?", "A Karachi-based tuition academy and online learning platform offering home tutors in Karachi, live online classes, Quran classes and freelancing courses, with a web and Android learning app."),
-       ("Where is Learn Fast Academy based?", "Karachi, Sindh, Pakistan. Online classes are available everywhere."),
-       ("How can I contact Learn Fast Academy?", "Call or WhatsApp 0300-4097608, or use the Find a tutor form on learnfastacademy.site."),
+       ("Where is Learn Fast Academy based?", "Shahrah-e-Faisal, Karachi, Pakistan. Online classes and courses are available everywhere."),
+       ("How can I contact Learn Fast Academy?", "Use the Find a tutor form on learnfastacademy.site for tuition, or the Become a tutor form to teach with us. The academy is on Shahrah-e-Faisal, Karachi."),
        ("Is there a mobile app?", "Yes. The Learn Fast Academy Android app uses the same account as the website.")]),
 }
 

@@ -1,8 +1,8 @@
 // v2.0 Education updates: headlines from English and Urdu news feeds (jobs, admissions, tests, scholarships, results,
 // education policy, tech). Review is mandatory: students see only what an admin approved. Tapping opens the source website.
-import { html, mount, $, get, post, patch, put, del, toast, fmtDate, ago, confirmBox, modal } from '../core.js?v=24';
-import { header, empty, route, nav, isAdmin, can } from '../app.js?v=24';
-import { onClick, input } from './_ui.js?v=24';
+import { html, mount, $, get, post, patch, put, del, toast, fmtDate, ago, confirmBox, modal } from '../core.js?v=25';
+import { header, empty, route, nav, isAdmin, can } from '../app.js?v=25';
+import { onClick, input } from './_ui.js?v=25';
 
 const A = '/app';
 const canReview = () => isAdmin() && can('news.manage');
