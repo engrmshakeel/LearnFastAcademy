@@ -9,8 +9,8 @@
 - Quran and Arabic: Nazra Quran, Hifz-ul-Quran, Tajweed, Quran Translation, Arabic, Islamic Studies.
 - Freelancing and IT courses: Freelancing for Beginners, Graphic Designing, Web Designing, WordPress Development, Website Development, Android App Development, Video Editing, AI Video Generation, AI Tools & Automation, Digital Marketing, SEO, Social Media Marketing, Content Creation, E-Commerce, Virtual Assistance, Amazon and E-Commerce Training.
 - Learning app (web + Android): books and notes, video lessons (online or offline), homework with camera upload, timed MCQ tests, progress and leaderboard, attendance, fees and payments, live online classes, notices, academy news and education updates.
-- How to get a tutor: fill the form at https://learnfastacademy.site/find-tutor/; the academy replies within 24 hours. Requesting a tutor is free; fees depend on class, subjects and days per week.
-- How to become a tutor: apply at https://learnfastacademy.site/become-tutor/ to teach home tuition in Karachi or online classes.
+- How to get a tutor: fill the form at https://learnfastacademy.site/find-tutor; the academy replies within 24 hours. Requesting a tutor is free; fees depend on class, subjects and days per week.
+- How to become a tutor: apply at https://learnfastacademy.site/become-tutor to teach home tuition in Karachi or online classes.
 
 ## Pages
 - [Home](https://learnfastacademy.site/): overview, sign in and sign up
@@ -19,5 +19,5 @@
 - [Online Quran classes](https://learnfastacademy.site/quran-classes/): Nazra, Hifz, Tajweed, translation, Arabic
 - [Freelancing courses](https://learnfastacademy.site/freelancing-courses/): freelancing and IT skills courses
 - [About](https://learnfastacademy.site/about/): who we are and contact details
-- [Find a tutor](https://learnfastacademy.site/find-tutor/): request a home or online tutor
-- [Become a tutor](https://learnfastacademy.site/become-tutor/): teach with Learn Fast Academy
+- [Find a tutor](https://learnfastacademy.site/find-tutor): request a home or online tutor
+- [Become a tutor](https://learnfastacademy.site/become-tutor): teach with Learn Fast Academy

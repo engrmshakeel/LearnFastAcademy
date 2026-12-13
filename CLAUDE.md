@@ -115,8 +115,8 @@ docs/                    API.md, ARCHITECTURE.md, TESTING.md, question-bank-temp
 - **Web pages:**
   - Each module imports `../core.js?v=N` and `../app.js?v=N`. **Every import and every `<script>`/`<link>` must use the same `?v=N`.**
     The browser treats a different query string as a different module, and Hostinger's CDN caches plain URLs for 7 days.
-    When anything in `public_html/assets` changes, bump N everywhere (currently **v=25**):
-    `grep -rl "?v=25" backend/public_html | xargs sed -i 's/?v=25/?v=26/g'`, and set `V` in `backend/seo/build_pages.py`.
+    When anything in `public_html/assets` changes, bump N everywhere (currently **v=26**):
+    `grep -rl "?v=26" backend/public_html | xargs sed -i 's/?v=26/?v=27/g'`, and set `V` in `backend/seo/build_pages.py`.
   - Escape output by building HTML only with the `html``…`` tag from core.js.
   - Use `?.` on buttons that may be hidden by permissions.
 - **Android:**
@@ -149,7 +149,14 @@ docs/                    API.md, ARCHITECTURE.md, TESTING.md, question-bank-temp
   - Home page (`index.html`) has its own head tags, JSON-LD (organization, website, app, FAQ) and content section below the sign-in.
   - `robots.txt` (blocks /app/, /api/, /share/, /download/; allows AI crawlers), `llms.txt` (facts for AI assistants),
     `.htaccess` redirects www → apex and /index.html → /. Google Search Console is verified (meta tag in `index.html`).
-  - Facts only: Karachi-based, online everywhere, phone 0300-4097608. Never invent reviews, numbers, prices or areas.
+  - Owner's rules: do NOT change the home hero, `/find-tutor` or `/become-tutor` pages; no phone/WhatsApp number on the
+    public pages; address shown is Shahrah-e-Faisal, Karachi; lead visitors to tuition, courses, Find a tutor, Become a tutor.
+  - Addresses: the two tutor pages live at `/find-tutor` and `/become-tutor` (no final slash; `/find-tutor/` redirects there,
+    `.htaccess` `DirectorySlash Off`); other folders keep the final slash. Sitemap and links use these exact forms.
+  - Search Console: keep layout shift (CLS) near 0. Parts filled by script keep their space in CSS (`#authbody:empty`,
+    `#card:has(> .skel)`, `#navlogo:empty`, `#herologo:empty`); re-measure after changing those parts.
+  - Structured data: no `MobileApplication` (needs ratings) and no `Course` items (need one page per course); courses are an
+    `OfferCatalog` on the organization. Never invent reviews, ratings, numbers, prices or areas.
 - **WhatsApp to parents:**
   - `POST /admin/whatsapp/prepare` returns `wa_url`, built from the parent's number: `guardian_whatsapp`, else `guardian_phone`.
   - The share pages `/share/?k=&id=&e=&t=` use HMAC-signed links valid for 60 days.

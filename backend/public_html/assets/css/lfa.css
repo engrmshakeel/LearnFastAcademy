@@ -495,3 +495,9 @@ a.info-card h3 { color: var(--primary); }
 .info-cta-pair .info-cta p { flex: 1; }
 .info-cta.alt { background: linear-gradient(135deg, #0D9488, #2563EB); }
 @media (max-width: 600px) { .landing.info-top nav .nav-link { display: none; } }
+/* Core Web Vitals: keep space for parts the script fills in, so the page does not jump while loading (no visual change) */
+#navlogo:empty { display: inline-block; width: 44px; height: 44px; vertical-align: middle; }
+@media (min-width: 481px) { #herologo:empty { width: 88px; height: 88px; } }
+#authbody:empty { min-height: 330px; }
+#card:has(> .skel) { min-height: 1240px; }
+.info-sec p a, .faq p a { text-decoration: underline; }

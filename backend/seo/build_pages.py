@@ -7,7 +7,7 @@ FAQ and page-specific data), a visible FAQ, contact details and links to the oth
 import json, os, html, datetime
 
 ROOT = os.path.join(os.path.dirname(__file__), "..", "public_html")
-V = "25"                                   # same ?v=N as every other asset (CLAUDE.md section 4)
+V = "26"                                   # same ?v=N as every other asset (CLAUDE.md section 4)
 SITE = "https://learnfastacademy.site"
 UPDATED = "2026-12-13"
 FACTS = {
@@ -39,6 +39,11 @@ ORG = {
                    "and freelancing / IT skills courses, with a web and Android learning app.",
     "address": {"@type": "PostalAddress", "streetAddress": FACTS["street"], "addressLocality": FACTS["city"], "addressRegion": FACTS["region"], "addressCountry": FACTS["country"]},
     "areaServed": [{"@type": "City", "name": "Karachi"}, {"@type": "Country", "name": "Pakistan"}],
+    "hasOfferCatalog": {"@type": "OfferCatalog", "name": "Tuition and courses", "itemListElement": [
+        {"@type": "OfferCatalog", "name": "Tuition", "itemListElement": [{"@type": "Offer", "itemOffered": {"@type": "Service", "name": n}} for n in
+            ["Home tuition in Karachi", "Online tuition", "Matric tuition", "Intermediate tuition", "O Level tuition", "A Level tuition"]]},
+        {"@type": "OfferCatalog", "name": "Quran courses", "itemListElement": [{"@type": "Offer", "itemOffered": {"@type": "Service", "name": n}} for n in QURAN]},
+        {"@type": "OfferCatalog", "name": "Freelancing and IT courses", "itemListElement": [{"@type": "Offer", "itemOffered": {"@type": "Service", "name": n}} for n in FREELANCE]}]},
     "knowsAbout": ["Home tuition", "Online tuition", "Matric", "Intermediate", "O Level", "A Level", "Quran education", "Freelancing skills"],
 }
 
@@ -58,7 +63,7 @@ def faq_html(faq): return '<div class="faq">' + "".join(
 
 NAV = [("/online-tuition/", "Online tuition"), ("/home-tuition-karachi/", "Home tuition in Karachi"),
        ("/quran-classes/", "Online Quran classes"), ("/freelancing-courses/", "Freelancing courses"),
-       ("/about/", "About us"), ("/find-tutor/", "Find a tutor"), ("/become-tutor/", "Become a tutor")]
+       ("/about/", "About us"), ("/find-tutor", "Find a tutor"), ("/become-tutor", "Become a tutor")]
 
 def footer():
     links = "".join(f'<li><a href="{u}">{esc(t)}</a></li>' for u, t in NAV)
@@ -66,7 +71,7 @@ def footer():
   <div class="site-foot-in">
     <div><b>{FACTS['name']}</b><br>Home and online tuition · courses<br>
       📍 {FACTS['address']}<br>
-      <a href="/find-tutor/">Find a tutor</a> · <a href="/become-tutor/">Become a tutor</a> · <a href="/">Sign in</a></div>
+      <a href="/find-tutor">Find a tutor</a> · <a href="/become-tutor">Become a tutor</a> · <a href="/">Sign in</a></div>
     <ul class="foot-links">{links}</ul>
   </div>
 </footer>"""
@@ -110,8 +115,8 @@ def page(path, title, desc, h1, lead, body, faq, extra_ld=(), crumb=None):
   <nav>
     <a class="brand" href="/" aria-label="{FACTS['name']} home"><img src="/assets/img/icon.svg" width="34" height="34" alt=""> <span class="brand-text">{FACTS['name']}</span></a>
     <div class="row">
-      <a class="nav-link" href="/find-tutor/">Find a tutor</a>
-      <a class="nav-link" href="/become-tutor/">Become a tutor</a>
+      <a class="nav-link" href="/find-tutor">Find a tutor</a>
+      <a class="nav-link" href="/become-tutor">Become a tutor</a>
       <button class="icon-btn" id="theme" title="Light / dark" aria-label="Switch light or dark mode" style="color:#fff"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
     </div>
   </nav>
@@ -119,7 +124,7 @@ def page(path, title, desc, h1, lead, body, faq, extra_ld=(), crumb=None):
     <p class="crumbs"><a href="/">Home</a> › {esc(crumb or h1)}</p>
     <h1>{h1}</h1>
     <p class="lead">{lead}</p>
-    <div class="cta-row"><a class="btn light" href="/find-tutor/">🔎 Find a tutor</a><a class="btn glass" href="/become-tutor/">🧑‍🏫 Become a tutor</a></div>
+    <div class="cta-row"><a class="btn light" href="/find-tutor">🔎 Find a tutor</a><a class="btn glass" href="/become-tutor">🧑‍🏫 Become a tutor</a></div>
   </div>
 </header>
 <main class="info-wrap">
@@ -136,9 +141,9 @@ def page(path, title, desc, h1, lead, body, faq, extra_ld=(), crumb=None):
 
 CTA = """<section class="info-cta-pair">
   <div class="info-cta"><h2>Looking for a tutor?</h2><p>Home tuition in Karachi or online classes anywhere: tell us the class and subjects and we match a verified teacher within 24 hours. Requesting a tutor is free.</p>
-    <div class="cta-row"><a class="btn light" href="/find-tutor/">🔎 Find a tutor</a></div></div>
+    <div class="cta-row"><a class="btn light" href="/find-tutor">🔎 Find a tutor</a></div></div>
   <div class="info-cta alt"><h2>Are you a teacher?</h2><p>Teach home or online classes with Learn Fast Academy: we bring the students, you get a full teaching app and flexible timings.</p>
-    <div class="cta-row"><a class="btn light" href="/become-tutor/">🧑‍🏫 Become a tutor</a></div></div>
+    <div class="cta-row"><a class="btn light" href="/become-tutor">🧑‍🏫 Become a tutor</a></div></div>
 </section>"""
 
 def sec(title, inner, id_=None):
@@ -208,10 +213,7 @@ PAGES = {
   faq=[("Do you offer online Quran classes?", "Yes: Nazra Quran, Hifz-ul-Quran, Tajweed, Quran translation, Arabic and Islamic Studies, in live online classes."),
        ("Can students abroad join?", "Yes. Online Quran classes are available to students in Pakistan and abroad."),
        ("Are Quran classes available at home in Karachi?", "Yes. Learn Fast Academy is based in Karachi and can arrange a teacher at home."),
-       ("How do I book a Quran teacher?", "Fill the Find a tutor form and choose the Quran subject. We reply within 24 hours.")],
-  ld=[{"@type": "ItemList", "name": "Online Quran courses", "itemListElement": [
-      {"@type": "ListItem", "position": i + 1, "item": {"@type": "Course", "name": n, "description": f"{n} classes taught live online by Learn Fast Academy.",
-       "provider": {"@id": ORG_ID}}} for i, n in enumerate(QURAN)]}]),
+       ("How do I book a Quran teacher?", "Fill the Find a tutor form and choose the Quran subject. We reply within 24 hours.")]),
  "/freelancing-courses/": dict(
   title="Freelancing & IT Skills Courses Online in Pakistan | Learn Fast Academy",
   desc="Online freelancing and IT courses: graphic design, web and WordPress development, Android apps, video editing, AI tools, digital marketing, SEO, e-commerce and virtual assistance.",
@@ -228,10 +230,7 @@ PAGES = {
   faq=[("Which freelancing courses does Learn Fast Academy offer?", ", ".join(FREELANCE) + "."),
        ("Are the freelancing courses online?", "Yes. All freelancing and IT courses are taught online with live classes and video lessons in the Learn Fast Academy app."),
        ("Do I need to be a school student to join?", "No. Anyone can sign up; choosing a school class and subjects is optional when you pick freelancing courses."),
-       ("How do I enrol?", "Create a free account at learnfastacademy.site, open Paid Courses or Freelancing & Skills, and enrol in a course.")],
-  ld=[{"@type": "ItemList", "name": "Freelancing and IT skills courses", "itemListElement": [
-      {"@type": "ListItem", "position": i + 1, "item": {"@type": "Course", "name": n, "description": f"Online {n} course by Learn Fast Academy.",
-       "provider": {"@id": ORG_ID}}} for i, n in enumerate(FREELANCE)]}]),
+       ("How do I enrol?", "Create a free account at learnfastacademy.site, open Paid Courses or Freelancing & Skills, and enrol in a course.")]),
  "/about/": dict(
   title="About Learn Fast Academy — Karachi Home & Online Tuition Platform",
   desc="Learn Fast Academy is a Karachi-based tuition academy and online learning platform for home tutors, live online classes, Quran classes and freelancing courses, with a web and Android app.",
@@ -244,8 +243,8 @@ PAGES = {
          ("Quran education", "<a href=\"/quran-classes/\">Nazra, Hifz, Tajweed, translation and Arabic</a> online or at home."),
          ("Freelancing and IT skills", "<a href=\"/freelancing-courses/\">Practical courses</a> in design, development, AI tools, marketing and e-commerce.")])) +
        APP +
-       sec("For teachers", "<p>Teachers can <a href=\"/become-tutor/\">become a tutor with Learn Fast Academy</a> to get students for home or online classes, and use the app to manage classes, lessons, homework, tests, attendance and fees.</p>") +
-       sec("Where to find us", f"<p>📍 {FACTS['address']}<br>Website: <a href=\"/\">learnfastacademy.site</a><br>For tuition use <a href=\"/find-tutor/\">Find a tutor</a>; to teach with us use <a href=\"/become-tutor/\">Become a tutor</a>.</p>"),
+       sec("For teachers", "<p>Teachers can <a href=\"/become-tutor\">become a tutor with Learn Fast Academy</a> to get students for home or online classes, and use the app to manage classes, lessons, homework, tests, attendance and fees.</p>") +
+       sec("Where to find us", f"<p>📍 {FACTS['address']}<br>Website: <a href=\"/\">learnfastacademy.site</a><br>For tuition use <a href=\"/find-tutor\">Find a tutor</a>; to teach with us use <a href=\"/become-tutor\">Become a tutor</a>.</p>"),
   faq=[("What is Learn Fast Academy?", "A Karachi-based tuition academy and online learning platform offering home tutors in Karachi, live online classes, Quran classes and freelancing courses, with a web and Android learning app."),
        ("Where is Learn Fast Academy based?", "Shahrah-e-Faisal, Karachi, Pakistan. Online classes and courses are available everywhere."),
        ("How can I contact Learn Fast Academy?", "Use the Find a tutor form on learnfastacademy.site for tuition, or the Become a tutor form to teach with us. The academy is on Shahrah-e-Faisal, Karachi."),
@@ -257,7 +256,7 @@ def build():
         d = os.path.join(ROOT, path.strip("/")); os.makedirs(d, exist_ok=True)
         open(os.path.join(d, "index.html"), "w", encoding="utf-8").write(
             page(path, p["title"], p["desc"], p["h1"], p["lead"], p["body"], p["faq"], p.get("ld", ()), p.get("crumb")))
-    urls = ["/", *PAGES.keys(), "/find-tutor/", "/become-tutor/"]
+    urls = ["/", *PAGES.keys(), "/find-tutor", "/become-tutor"]
     sm = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + "".join(
         f"  <url><loc>{SITE}{u}</loc><lastmod>{UPDATED}</lastmod><changefreq>{'weekly' if u == '/' else 'monthly'}</changefreq><priority>{'1.0' if u == '/' else '0.8'}</priority></url>\n"
         for u in urls) + "</urlset>\n"
