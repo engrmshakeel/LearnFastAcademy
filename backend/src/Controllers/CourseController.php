@@ -64,8 +64,8 @@ final class CourseController
             $chapters = Db::all('SELECT id, title FROM chapters WHERE subject_id = ? ORDER BY seq, id', [$s['id']]);
             return ['id' => (int) $s['id'], 'name' => $s['name'], 'chapters' => array_map(static fn ($ch) => [
                 'id' => (int) $ch['id'], 'title' => $ch['title'],
-                'videos' => array_column(Db::all('SELECT title FROM videos WHERE chapter_id = ? ORDER BY seq, id', [$ch['id']]), 'title'),
-                'materials' => array_column(Db::all('SELECT title FROM materials WHERE chapter_id = ? ORDER BY seq, id', [$ch['id']]), 'title'),
+                'videos' => array_column(Db::all('SELECT title FROM videos WHERE chapter_id = ? AND is_archived = 0 ORDER BY seq, id', [$ch['id']]), 'title'),
+                'materials' => array_column(Db::all('SELECT title FROM materials WHERE chapter_id = ? AND is_archived = 0 ORDER BY seq, id', [$ch['id']]), 'title'),
             ], $chapters)];
         }, $subjects);
         $out['payment_instructions'] = Settings::text('course_payment_instructions') ?: null;
@@ -105,7 +105,7 @@ final class CourseController
     /** v1.9: a newly published course is announced to every student. */
     private static function announce(int $id, string $name): void
     {
-        Notify::everyone('course_new', '🎓 New course: ' . $name, 'Open Paid Courses to see the details and enrol.', '/app/courses/' . $id, ['student']);
+        Notify::everyone('course_new', '🎓 New course: ' . $name, 'Open Freelancing Courses to see the details and enrol.', '/app/courses/' . $id, ['student']);
     }
 
     /** DELETE /courses/{id} (admin) — only while nobody has enrolled; otherwise archive it. */
@@ -343,8 +343,8 @@ final class CourseController
     }
 
     private const SELECT = "SELECT b.*, u.name AS teacher_name, lt.name AS course_type_name, lc.name AS category_name,
-          (SELECT COUNT(*) FROM videos v WHERE v.batch_id = b.id) AS video_count,
-          (SELECT COUNT(*) FROM materials m WHERE m.batch_id = b.id) AS material_count,
+          (SELECT COUNT(*) FROM videos v WHERE v.batch_id = b.id AND v.is_archived = 0) AS video_count,
+          (SELECT COUNT(*) FROM materials m WHERE m.batch_id = b.id AND m.is_archived = 0) AS material_count,
           (SELECT COUNT(*) FROM tests t WHERE t.batch_id = b.id AND t.is_published = 1) AS test_count,
           (SELECT COUNT(*) FROM chapters c JOIN subjects s ON s.id = c.subject_id WHERE s.batch_id = b.id) AS chapter_count,
           (SELECT COUNT(*) FROM batch_students bs WHERE bs.batch_id = b.id AND (bs.access_until IS NULL OR bs.access_until > NOW())) AS student_count,

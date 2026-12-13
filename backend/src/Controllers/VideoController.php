@@ -18,6 +18,7 @@ final class VideoController
     public static function index(Request $r): array
     {
         [$where, $p] = Scope::where($r, 'v');
+        if ($r->user['role'] === 'student') $where .= ($where ? ' AND' : 'WHERE') . ' v.is_archived = 0'; // v2.4
         $rows = Db::all(
             "SELECT v.*, f.size_bytes, f.mime, s.name AS subject_name, c.title AS chapter_title,
                     vp.position_sec AS my_position, vp.completed AS my_completed
@@ -41,7 +42,7 @@ final class VideoController
              WHERE v.id = ?',
             [$r->user['id'], $r->int('id')],
         );
-        if (!$rows) throw HttpError::notFound('Video');
+        if (!$rows || ($r->user['role'] === 'student' && (int) $rows[0]['is_archived'])) throw HttpError::notFound('Video'); // v2.4
         Auth::assertBatchAccess($r->user, (int) $rows[0]['batch_id']);
         return self::hydrate($rows)[0];
     }
@@ -136,7 +137,7 @@ final class VideoController
             'file_id' => (int) $v['file_id'], 'mime' => $v['mime'], 'size_bytes' => (int) $v['size_bytes'],
             'thumbnail_file_id' => $v['thumbnail_file_id'] ? (int) $v['thumbnail_file_id'] : null,
             'duration_sec' => $v['duration_sec'] !== null ? (int) $v['duration_sec'] : null,
-            'allow_download' => (bool) $v['allow_download'], 'seq' => (int) $v['seq'],
+            'allow_download' => (bool) $v['allow_download'], 'seq' => (int) $v['seq'], 'is_archived' => !empty($v['is_archived']), // v2.4
             'markers' => $markers[(int) $v['id']] ?? [], 'citations' => $cites[(int) $v['id']] ?? [],
             'my_position_sec' => (int) ($v['my_position'] ?? 0), 'my_completed' => (bool) ($v['my_completed'] ?? false),
             'created_at' => $v['created_at'],

@@ -36,6 +36,12 @@ data class Release(val version: String, val code: Int, val title: String, val ch
 /** In-app change log, newest first. Keep in step with CHANGELOG.md in the repository. */
 object Changelog {
     val releases = listOf(
+        Release("2.4", 14, "Content library, easier sign-up and a tidier menu", listOf(
+            ChangeKind.NEW to "Admins: Admin → Content opens the content library — every book, note, PDF and video from every class. Edit, archive (hidden from students, kept) or delete (type the title).",
+            ChangeKind.IMPROVED to "Sign-up is now three short steps, with a calendar for the date of birth.",
+            ChangeKind.IMPROVED to "Paid Courses is now called Freelancing Courses and opens on the Freelancing courses; academic courses are still there.",
+            ChangeKind.IMPROVED to "The More menu is organised into groups: Teaching / My learning, Students & fees, Courses, Fees, News & messages.",
+        )),
         Release("2.3", 13, "Easier clean-up of Education updates", listOf(
             ChangeKind.NEW to "Admins: delete all approved or all rejected Education updates at once (type DELETE to confirm). Deleted headlines are not collected again.",
             ChangeKind.NEW to "Admins choose how long approved updates are kept (1 week to 1 year, or always). Pinned updates always stay.",

@@ -128,6 +128,14 @@ class ApiContractTest {
         assertEquals("rejected", decode("v23_edu_cleared", EduCleared.serializer()).status)
     }
 
+    /** v2.4: admin content library. */
+    @Test fun v24() {
+        val p = decode("v24_content", ContentPage.serializer())
+        assertTrue(p.total >= 4 && p.items.any { it.type == "video" && (it.durationSec ?: 0) > 0 } && p.items.any { it.type == "material" } &&
+            p.batches.isNotEmpty() && p.teachers.isNotEmpty() && p.totalBytes > 0)
+        assertTrue(decode("v24_content_item", ContentItem.serializer()).isArchived)
+    }
+
     @Test fun authAndProfile() {
         val t = decode("login", AuthTokens.serializer())
         assertEquals(Role.teacher, t.user.role)

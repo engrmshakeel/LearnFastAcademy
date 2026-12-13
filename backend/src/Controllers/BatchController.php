@@ -207,8 +207,8 @@ final class BatchController
         $rows = Db::all(
             "SELECT c.*, (SELECT GROUP_CONCAT(t.name ORDER BY t.name SEPARATOR ',') FROM chapter_tags ct
                           JOIN topic_tags t ON t.id = ct.tag_id WHERE ct.chapter_id = c.id) AS tags,
-               (SELECT COUNT(*) FROM materials m WHERE m.chapter_id = c.id) AS material_count,
-               (SELECT COUNT(*) FROM videos v WHERE v.chapter_id = c.id) AS video_count
+               (SELECT COUNT(*) FROM materials m WHERE m.chapter_id = c.id AND m.is_archived = 0) AS material_count,
+               (SELECT COUNT(*) FROM videos v WHERE v.chapter_id = c.id AND v.is_archived = 0) AS video_count
              FROM chapters c
              WHERE c.subject_id = ? ORDER BY c.seq, c.id",
             [$subjectId],
@@ -260,10 +260,11 @@ final class BatchController
             ?? throw HttpError::notFound('Chapter'));
         Auth::assertBatchAccess($r->user, $batchId);
         $published = $r->user['role'] === 'student' ? ' AND is_published = 1' : '';
+        $live = $r->user['role'] === 'student' ? ' AND is_archived = 0' : ''; // v2.4
         return [
             'chapter' => Db::one('SELECT id, subject_id, title, seq FROM chapters WHERE id = ?', [$id]),
-            'materials' => Db::all('SELECT id, kind, title, author, page_count, file_id FROM materials WHERE chapter_id = ? ORDER BY seq, id', [$id]),
-            'videos' => Db::all('SELECT id, title, duration_sec, file_id, thumbnail_file_id FROM videos WHERE chapter_id = ? ORDER BY seq, id', [$id]),
+            'materials' => Db::all("SELECT id, kind, title, author, page_count, file_id FROM materials WHERE chapter_id = ?$live ORDER BY seq, id", [$id]),
+            'videos' => Db::all("SELECT id, title, duration_sec, file_id, thumbnail_file_id FROM videos WHERE chapter_id = ?$live ORDER BY seq, id", [$id]),
             'assignments' => Db::all('SELECT id, title, due_at FROM assignments WHERE chapter_id = ? ORDER BY due_at DESC', [$id]),
             'tests' => Db::all("SELECT id, title, duration_min, available_from, available_until FROM tests WHERE chapter_id = ? $published ORDER BY id DESC", [$id]),
         ];

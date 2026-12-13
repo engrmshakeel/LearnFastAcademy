@@ -1,5 +1,21 @@
 # Changelog
 
+## Version 2.4 (versionCode 14)
+
+- **Content library** (web Admin → Content library, app Admin → Content; `academics.manage`): every book, note, PDF and video
+  across all classes — search, filter by type / status / class / teacher, open, edit title / author / description, archive or
+  restore, delete after typing the title (file removed from storage). `GET /admin/content`, `PATCH|DELETE /admin/content/{type}/{id}`;
+  audit `content.update|archive|restore|delete`.
+- **Archive**: `materials.is_archived`, `videos.is_archived` (`cron/migrate_v24.php`). Archived items are hidden from students
+  everywhere (lists, chapter content, counts, course outline, weak-topic suggestions, file access) and kept for teachers and admins.
+- **Sign-up** (website and app): three steps (About you · Class & subjects / Teaching · Parent & account) with checks per step and a
+  jump back to the step with a server error; required fields marked *; date of birth with Day / Month / Year lists (web — the
+  browser date box failed in several phone and in-app browsers) and a calendar picker (app — it was a typed YYYY-MM-DD box).
+- **Paid Courses → Freelancing Courses** everywhere users see it; the page opens on the Freelancing filter (Academic and All stay).
+- **Menus**: the website side menu / More page and the app's More screen are grouped in a fixed order (Teaching or My learning,
+  Students & fees, Courses, Fees, News & messages, App). The student "Improvement" side link duplicated the Progress tab and was removed.
+- **Google AdSense** script on the public pages only (home, topic pages, find / become a tutor) and `ads.txt`; never in the signed-in app.
+
 ## Version 2.3 (versionCode 13)
 
 - **Delete all approved / all rejected Education updates** (web Review page and app Review screen, `news.manage`):

@@ -64,54 +64,71 @@ fun MoreTab(app: AppViewModel, user: User, nav: NavHostController, updates: Upda
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         ProfileHeader(user, app)
         Column(Modifier.readableWidth()) {
-            SectionHeader("Academy")
-            SectionCard(index = 1) {
-                MoreItem(Icons.Default.Newspaper, "News", "Latest posts, pictures and videos from the academy", LfaGradients.Grape) { nav.navigate(site.learnfastacademy.app.ui.navigation.NewsRoute()) } // v1.9
-                MoreItem(Icons.Default.Notifications, "Notifications", "Approvals, live classes and updates", LfaGradients.Royal) { nav.navigate(site.learnfastacademy.app.ui.navigation.NotificationsRoute) }
-                MoreItem(Icons.Default.Campaign, "Tuition notices", "Timings, holidays, homework, fee reminders", LfaGradients.Sunset) { nav.navigate(NoticesRoute) }
-                if (user.isTeacher || user.settings?.discussionEnabled != false) {
-                    MoreItem(Icons.Default.Forum, "Discussion room", "Chat with your class and teachers", LfaGradients.Ocean) { nav.navigate(DiscussionRoute) }
-                }
-                if (user.isTeacher || user.settings?.liveClassesEnabled != false) {
-                    MoreItem(Icons.Default.Videocam, "Live classes", if (user.isTeacher) "Go live or schedule an online class" else "Join your online classes", LfaGradients.Rose) { nav.navigate(LiveClassesRoute) }
-                }
-                MoreItem(Icons.Default.Groups, if (user.isTeacher) "Classes" else "Join a class", if (user.isTeacher) (if (user.admin) "Every class and its join requests" else "Your classes, and ask to teach a subject") else "See every class and ask to join", LfaGradients.Ocean) { nav.navigate(ClassesRoute) }
-                if (user.isTeacher) MoreItem(Icons.Default.Inbox, if (user.admin) "Teacher requests" else "My requests",
-                    if (user.admin) "Approve students to add or remove, and subjects to teach" else "Students to add or remove, subjects to teach", LfaGradients.Grape) {
-                    nav.navigate(site.learnfastacademy.app.ui.navigation.TeacherRequestsRoute)
-                }
-                if (user.isTeacher || user.settings?.coursesEnabled != false) {
-                    MoreItem(Icons.Default.School, "Paid Courses", "Academic courses and Freelancing & Skills", LfaGradients.Grape) { nav.navigate(CoursesRoute) }
-                }
-                if (user.admin) {
-                    MoreItem(Icons.Default.ReceiptLong, "Requests", "Approve class join requests and course payments", LfaGradients.Mint) { nav.navigate(EnrollmentsRoute) }
-                    if (user.can("fees.manage")) MoreItem(Icons.Default.Payments, "Fee payments", "Verify payments students submitted", LfaGradients.Rose) {
-                        nav.navigate(site.learnfastacademy.app.ui.navigation.AdminPaymentsRoute)
-                    }
-                    MoreItem(Icons.Default.Campaign, "Ad leads", "Find a tutor / become a tutor requests", LfaGradients.Sunset) { nav.navigate(LeadsRoute) }
-                }
-                if (user.admin) {
-                    MoreItem(Icons.Default.Groups, "Students", "Add students, batches & passwords", LfaGradients.Mint) { nav.navigate(StudentsRoute) }
-                } else if (user.isTeacher) {
-                    MoreItem(Icons.Default.Groups, "My students", "Students assigned to you", LfaGradients.Mint) { nav.navigate(StudentsRoute) }
-                }
-                MoreItem(Icons.Default.Leaderboard, "Leaderboard", "See how your class is doing", LfaGradients.Grape) { nav.navigate(LeaderboardRoute()) }
-                if (user.isTeacher) {
+            // v2.4: grouped menu in a fixed order (was one long "Academy" list), same groups as the website side menu
+            val live = user.isTeacher || user.settings?.liveClassesEnabled != false
+            val chat = user.isTeacher || user.settings?.discussionEnabled != false
+            val courses = user.isTeacher || user.settings?.coursesEnabled != false
+            if (user.isTeacher) {
+                SectionHeader("Teaching")
+                SectionCard(index = 1) {
+                    MoreItem(Icons.Default.Groups, "Classes", if (user.admin) "Every class and its join requests" else "Your classes, and ask to teach a subject", LfaGradients.Ocean) { nav.navigate(ClassesRoute) }
+                    if (live) MoreItem(Icons.Default.Videocam, "Live classes", "Go live or schedule an online class", LfaGradients.Rose) { nav.navigate(LiveClassesRoute) }
                     batch?.let { b ->
-                        MoreItem(Icons.Default.Insights, "Class insights", b.name, LfaGradients.Ocean) { nav.navigate(InsightsRoute(b.id)) }
                         MoreItem(Icons.Default.EventNote, "Class sessions & attendance", b.name, LfaGradients.Mint) { nav.navigate(SessionsRoute(b.id)) }
-                        MoreItem(Icons.Default.Payments, "Fee records", b.name, LfaGradients.Rose) { nav.navigate(FeesRoute(b.id)) }
+                        MoreItem(Icons.Default.Insights, "Class insights", b.name, LfaGradients.Ocean) { nav.navigate(InsightsRoute(b.id)) }
                     }
+                    MoreItem(Icons.Default.Leaderboard, "Leaderboard", "See how your class is doing", LfaGradients.Grape) { nav.navigate(LeaderboardRoute()) }
                     MoreItem(Icons.Default.CloudUpload, "Video uploads", "Progress of lessons being uploaded", LfaGradients.Royal) { nav.navigate(UploadsRoute) }
-                } else {
-                    MoreItem(Icons.Default.EventAvailable, "My attendance", null, LfaGradients.Mint) { nav.navigate(MyAttendanceRoute) }
-                    MoreItem(Icons.Default.Payments, "Fees & Payments", "JazzCash, Bank Al Habib and your fee history", LfaGradients.Rose) { nav.navigate(MyFeesRoute) }
-                    MoreItem(Icons.Default.TrendingUp, "Improvement dashboard", null, LfaGradients.Ocean) { nav.navigate(ImprovementRoute(user.id)) }
+                    MoreItem(Icons.Default.DownloadForOffline, "Offline downloads", "Videos & books saved on this phone", LfaGradients.Royal) { nav.navigate(DownloadsRoute) }
                 }
-                MoreItem(Icons.Default.DownloadForOffline, "Offline downloads", "Videos & books saved on this phone", LfaGradients.Royal) { nav.navigate(DownloadsRoute) }
+                SectionHeader("Students & fees")
+                SectionCard(index = 2) {
+                    MoreItem(Icons.Default.Groups, if (user.admin) "Students" else "My students", if (user.admin) "Add students, batches & passwords" else "Students assigned to you", LfaGradients.Mint) { nav.navigate(StudentsRoute) }
+                    batch?.let { b -> MoreItem(Icons.Default.Payments, "Fee records", b.name, LfaGradients.Rose) { nav.navigate(FeesRoute(b.id)) } }
+                    MoreItem(Icons.Default.Inbox, if (user.admin) "Teacher requests" else "My requests",
+                        if (user.admin) "Approve students to add or remove, and subjects to teach" else "Students to add or remove, subjects to teach", LfaGradients.Grape) {
+                        nav.navigate(site.learnfastacademy.app.ui.navigation.TeacherRequestsRoute)
+                    }
+                    if (user.admin) {
+                        MoreItem(Icons.Default.ReceiptLong, "Join & course requests", "Approve class join requests and course payments", LfaGradients.Mint) { nav.navigate(EnrollmentsRoute) }
+                        if (user.can("fees.manage")) MoreItem(Icons.Default.Payments, "Fee payments", "Verify payments students submitted", LfaGradients.Rose) {
+                            nav.navigate(site.learnfastacademy.app.ui.navigation.AdminPaymentsRoute)
+                        }
+                        MoreItem(Icons.Default.Campaign, "Ad leads", "Find a tutor / become a tutor requests", LfaGradients.Sunset) { nav.navigate(LeadsRoute) }
+                    }
+                }
+            } else {
+                SectionHeader("My learning")
+                SectionCard(index = 1) {
+                    MoreItem(Icons.Default.Groups, "Join a class", "See every class and ask to join", LfaGradients.Ocean) { nav.navigate(ClassesRoute) }
+                    if (live) MoreItem(Icons.Default.Videocam, "Live classes", "Join your online classes", LfaGradients.Rose) { nav.navigate(LiveClassesRoute) }
+                    MoreItem(Icons.Default.EventAvailable, "My attendance", null, LfaGradients.Mint) { nav.navigate(MyAttendanceRoute) }
+                    MoreItem(Icons.Default.TrendingUp, "Improvement dashboard", null, LfaGradients.Ocean) { nav.navigate(ImprovementRoute(user.id)) }
+                    MoreItem(Icons.Default.Leaderboard, "Leaderboard", "See how your class is doing", LfaGradients.Grape) { nav.navigate(LeaderboardRoute()) }
+                    MoreItem(Icons.Default.DownloadForOffline, "Offline downloads", "Videos & books saved on this phone", LfaGradients.Royal) { nav.navigate(DownloadsRoute) }
+                }
+            }
+            if (courses) {
+                SectionHeader("Courses")
+                SectionCard(index = 3) {
+                    MoreItem(Icons.Default.Work, "Freelancing Courses", "Design, development, AI tools, marketing — plus academic courses", LfaGradients.Grape) { nav.navigate(CoursesRoute) }
+                }
+            }
+            if (!user.isTeacher) {
+                SectionHeader("Fees")
+                SectionCard(index = 4) {
+                    MoreItem(Icons.Default.Payments, "Fees & Payments", "JazzCash, Bank Al Habib and your fee history", LfaGradients.Rose) { nav.navigate(MyFeesRoute) }
+                }
+            }
+            SectionHeader("News & messages")
+            SectionCard(index = 5) {
+                MoreItem(Icons.Default.Newspaper, "News", "Academy news and education updates", LfaGradients.Grape) { nav.navigate(site.learnfastacademy.app.ui.navigation.NewsRoute()) }
+                MoreItem(Icons.Default.Campaign, "Tuition notices", "Timings, holidays, homework, fee reminders", LfaGradients.Sunset) { nav.navigate(NoticesRoute) }
+                MoreItem(Icons.Default.Notifications, "Notifications", "Approvals, live classes and updates", LfaGradients.Royal) { nav.navigate(site.learnfastacademy.app.ui.navigation.NotificationsRoute) }
+                if (chat) MoreItem(Icons.Default.Forum, "Discussion room", "Chat with your class and teachers", LfaGradients.Ocean) { nav.navigate(DiscussionRoute) }
             }
             SectionHeader("App")
-            SectionCard(index = 2) {
+            SectionCard(index = 6) {
                 MoreItem(
                     Icons.Default.Sync, if (sync.syncing) "Syncing…" else "Sync now",
                     sync.lastSyncedAt?.let { "Last synced ${DateUtils.getRelativeTimeSpanString(it)}" } ?: "Refresh everything from ${AppInfo.DOMAIN}",

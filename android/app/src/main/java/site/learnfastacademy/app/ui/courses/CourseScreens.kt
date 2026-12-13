@@ -134,7 +134,7 @@ class EnrollmentsViewModel @Inject constructor(private val repo: CourseRepositor
 // ============================================================ catalog
 /** Paid courses. Students: catalog and "My courses". Teachers: every course. Admins also create courses. */
 @Composable
-fun CoursesScreen(user: User, nav: NavHostController, initialKind: String = "all", vm: CoursesViewModel = hiltViewModel()) {
+fun CoursesScreen(user: User, nav: NavHostController, initialKind: String = "skills" /* v2.4: Freelancing first */, vm: CoursesViewModel = hiltViewModel()) {
     val s by vm.courses.state.collectAsStateWithLifecycle()
     // v1.7: one Paid Courses section — All / Academic / Freelancing & Skills (courses with a professional category)
     var kind by rememberSaveable { mutableStateOf(initialKind) }
@@ -145,7 +145,7 @@ fun CoursesScreen(user: User, nav: NavHostController, initialKind: String = "all
     var editing by remember { mutableStateOf(false) }
 
     Scaffold(
-        topBar = { AppTopBar("Paid Courses", if (user.isTeacher) "Videos, books & tests for enrolled students" else "Enrol and learn at your own pace",
+        topBar = { AppTopBar("Freelancing Courses", if (user.isTeacher) "Videos, books & tests for enrolled students" else "Enrol and learn at your own pace",
             onBack = { nav.popBackStack() }) { if (user.admin) IconButton({ nav.navigate(EnrollmentsRoute) }) { Icon(Icons.Default.ReceiptLong, "Enrolments", tint = Color.White) } } },
         floatingActionButton = { if (user.admin && user.can("courses.manage")) ExtendedFloatingActionButton(onClick = { editing = true }, icon = { Icon(Icons.Default.Add, null) }, text = { Text("New course") }) },
         snackbarHost = { SnackbarHost(snack) },
@@ -173,7 +173,7 @@ fun CoursesScreen(user: User, nav: NavHostController, initialKind: String = "all
                     LazyColumn(contentPadding = PaddingValues(top = 8.dp, bottom = 96.dp)) {
                         item {
                             LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                items(listOf("all" to "All courses", "academic" to "Academic", "skills" to "Freelancing & Skills")) { (k, l) ->
+                                items(listOf("skills" to "Freelancing", "academic" to "Academic", "all" to "All courses")) { (k, l) ->
                                     FilterChip(kind == k, { kind = k; cat = null }, label = { Text(l) })
                                 }
                             }
@@ -413,7 +413,7 @@ fun CourseEditorDialog(c: Course?, lists: site.learnfastacademy.app.domain.model
     var arch by rememberSaveable { mutableStateOf(c?.isArchived ?: false) }
     var confirmDelete by remember { mutableStateOf(false) }
     val ok = name.trim().length >= 2 && price.isNotBlank() && (!limited || (days.toIntOrNull() ?: 0) in 1..3650)
-    AlertDialog(onDismissRequest = onDismiss, title = { Text(if (c == null) "New paid course" else "Edit course") },
+    AlertDialog(onDismissRequest = onDismiss, title = { Text(if (c == null) "New course" else "Edit course") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(name, { name = it.take(120) }, label = { Text("Course name *") }, singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -474,7 +474,7 @@ fun EnrollmentsScreen(onBack: () -> Unit, vm: EnrollmentsViewModel = hiltViewMod
     Scaffold(topBar = { AppTopBar("Requests", "Class join requests and course payments", onBack = onBack) }, snackbarHost = { SnackbarHost(snack) }) { pad ->
         Column(Modifier.padding(pad).fillMaxSize()) {
             LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(listOf(null to "Classes & courses", "class" to "Classes", "course" to "Paid courses")) { (k, l) ->
+                items(listOf(null to "Classes & courses", "class" to "Classes", "course" to "Courses")) { (k, l) ->
                     FilterChip(kind == k, { vm.setKind(k) }, label = { Text(l) })
                 }
             }

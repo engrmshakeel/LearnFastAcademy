@@ -162,11 +162,16 @@ fun AdminTab(app: AppViewModel, nav: NavHostController, vm: AdminViewModel = hil
                 }
             }
         }) {
-            LfaTabs(listOf(TabSpec("Approvals", Icons.Default.HowToReg), TabSpec("Users", Icons.Default.Groups), TabSpec("Teachers", Icons.Default.CoPresent), TabSpec("Access", Icons.Default.ToggleOn))) { p ->
+            LfaTabs(listOf(TabSpec("Approvals", Icons.Default.HowToReg), TabSpec("Users", Icons.Default.Groups), TabSpec("Teachers", Icons.Default.CoPresent), TabSpec("Content", Icons.Default.LibraryBooks), TabSpec("Access", Icons.Default.ToggleOn))) { p ->
                 when (p) {
                     0 -> ApprovalsList(approvals, onChanged = { vm.summary.refresh(); vm.users.refresh() }) { nav.navigate(AdminUserRoute(it.id)) }
                     1 -> UsersPage(vm) { nav.navigate(AdminUserRoute(it.id)) }
                     2 -> TeachersTabPage { nav.navigate(site.learnfastacademy.app.ui.navigation.TeachersRoute) }
+                    3 -> { // v2.4
+                        val session by app.session.collectAsStateWithLifecycle()
+                        val me = (session as? site.learnfastacademy.app.ui.SessionState.SignedIn)?.user
+                        ContentTabPage(allowed = me?.can("academics.manage") != false) { nav.navigate(site.learnfastacademy.app.ui.navigation.ContentLibraryRoute) }
+                    }
                     else -> {
                         val session by app.session.collectAsStateWithLifecycle()
                         val me = (session as? site.learnfastacademy.app.ui.SessionState.SignedIn)?.user
@@ -316,7 +321,7 @@ private val RULES = listOf(
     "Teachers & classes" to listOf(
         Rule("teacher_contact_visible", "Show teacher contacts to students", "Students see their teachers' phone, WhatsApp and email", Icons.Default.ContactPhone, LfaGradients.Grape) { it.teacherContactVisible },
         Rule("live_classes_enabled", "Live online classes", "Students can join live video classes their teacher starts", Icons.Default.Videocam, LfaGradients.Rose) { it.liveClassesEnabled },
-        Rule("courses_enabled", "Paid courses", "Students see the course catalog and can send enrolment requests", Icons.Default.School, LfaGradients.Royal) { it.coursesEnabled },
+        Rule("courses_enabled", "Freelancing Courses", "Students see the course catalog and can send enrolment requests", Icons.Default.School, LfaGradients.Royal) { it.coursesEnabled },
     ),
     "Phone notifications" to listOf( // v1.9
         Rule("notifications_required", "Notifications are required", "On: everyone must allow notifications before using the app. Off: each user chooses", Icons.Default.NotificationsActive, LfaGradients.Mint) { it.notificationsRequired },
@@ -357,6 +362,17 @@ private fun AccessRulesPage(vm: AdminViewModel, onLeads: () -> Unit, onContact: 
             "The TikTok Pixel ID and extra payment instructions are set on the website admin panel (Admin → Access rules).",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(16.dp))
+    }
+}
+
+/** v2.4: entry to the content library (all books, notes and videos). */
+@Composable
+private fun ContentTabPage(allowed: Boolean, onOpen: () -> Unit) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).readableWidth()) {
+        if (allowed) ActionRow(Icons.Default.LibraryBooks, "Content library", "Every book, note, PDF and video from every class: edit, archive or delete", LfaGradients.Ocean) { onOpen() }
+        Text(if (allowed) "Archived items are hidden from students but kept; teachers and admins can still see and restore them. Deleting removes the file from the server."
+            else "You need the \"Create and edit batches, classes and subjects\" permission to manage content.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp))
     }
 }
 

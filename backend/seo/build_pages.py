@@ -7,7 +7,7 @@ FAQ and page-specific data), a visible FAQ, contact details and links to the oth
 import json, os, html, datetime
 
 ROOT = os.path.join(os.path.dirname(__file__), "..", "public_html")
-V = "28"                                   # same ?v=N as every other asset (CLAUDE.md section 4)
+V = "29"                                   # same ?v=N as every other asset (CLAUDE.md section 4)
 SITE = "https://learnfastacademy.site"
 UPDATED = "2026-12-13"
 FACTS = {
@@ -104,6 +104,9 @@ def page(path, title, desc, h1, lead, body, faq, extra_ld=(), crumb=None):
 <link rel="icon" href="/assets/img/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/assets/img/apple-touch-icon.png">
 <link rel="stylesheet" href="/assets/css/lfa.css?v={V}">
+<!-- Google AdSense (public pages only, never inside the signed-in app) -->
+<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-4274755747394899"
+     crossorigin="anonymous"></script>
 <script type="application/ld+json">
 {ld}
 </script>

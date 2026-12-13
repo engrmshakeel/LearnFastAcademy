@@ -1,6 +1,6 @@
-import { html, mount, $, get, post, patch, put, del, fileUrl, uploadFile, toast, confirmBox, size, dur, showFormError, clearFormErrors } from '../core.js?v=28';
-import { header, batch, isTeacher, needBatch, empty, nav } from '../app.js?v=28';
-import { urlTabs, scopePicker, scopeFields, input, toggle, progressBar, setProgress, onClick, citations } from './_ui.js?v=28';
+import { html, mount, $, get, post, patch, put, del, fileUrl, uploadFile, toast, confirmBox, size, dur, showFormError, clearFormErrors } from '../core.js?v=29';
+import { header, batch, isTeacher, needBatch, empty, nav } from '../app.js?v=29';
+import { urlTabs, scopePicker, scopeFields, input, toggle, progressBar, setProgress, onClick, citations } from './_ui.js?v=29';
 
 const A = '/app';
 

@@ -1,5 +1,5 @@
 // Learn Fast Academy web app: shell, router (real URLs under /app/…), session and batch state.
-import { html, raw, mount, $, $$, get, post, session, signOut, setSignedOutHandler, toast, logo, APP, applyTheme } from './core.js?v=28';
+import { html, raw, mount, $, $$, get, post, session, signOut, setSignedOutHandler, toast, logo, APP, applyTheme } from './core.js?v=29';
 
 // ------------------------------------------------------------------ routes
 // [pattern, module, export]. :name matches one path segment.
@@ -100,27 +100,60 @@ const tabs = () => {
   if (isTeacher()) return [['home', '🏠', 'Home'], ['content', '📚', 'Content'], ['tasks', '📝', 'Tasks'], ['students', '👥', 'Students'], ['more', '☰', 'More']];
   return [['home', '🏠', 'Home'], ['library', '📚', 'Library'], ['tasks', '📝', 'Tasks'], ['progress', '📈', 'Progress'], ['more', '☰', 'More']];
 };
-const sideLinks = () => {
+/**
+ * v2.4: the side menu in clear groups, in a fixed order (it used to be one long "Academy" list).
+ * Each group: [title, links]; empty groups are hidden. The main tabs (Home, Content/Library, Tasks, …) stay on top.
+ */
+const menuGroups = () => {
   const t = isTeacher(), s = state.user?.settings || {};
-  const academy = [
-    ['news', '📰', 'News'], // v1.9
-    ['classes', '🏫', t ? 'Classes' : 'Join a class'],
-    (t || s.courses_enabled !== false) && ['courses', '🎓', 'Paid Courses'],
-    ['notifications', '🔔', 'Notifications'],
-    (t || s.live_classes_enabled !== false) && ['live', '🎥', 'Live classes'],
-    ['notices', '📣', 'Notices'],
-    (t || s.discussion_enabled !== false) && ['discussion', '💬', 'Discussion room'],
-    ['leaderboard', '🏆', 'Leaderboard'],
-    t ? ['attendance', '📅', 'Attendance'] : ['attendance', '📅', 'My attendance'],
-    t ? ['fees', '💳', 'Fee records'] : ['fees', '💳', 'Fees & Payments'],
-    t && ['batches', '🗂️', 'Batches'],
-    isAdmin() && ['students', '👥', 'Students'],
-    t && ['insights', '📊', 'Class insights'],
-    t && ['library', '🎬', 'Books & videos'],
-    !t && ['progress', '📈', 'Improvement'],
-  ].filter(Boolean);
-  return academy;
+  const on = (x) => x;
+  const groups = t ? [
+    ['Teaching', [
+      ['classes', '🏫', 'Classes'],
+      ['batches', '🗂️', 'Batches'],
+      (t || s.live_classes_enabled !== false) && ['live', '🎥', 'Live classes'],
+      ['attendance', '📅', 'Attendance'],
+      ['library', '🎬', 'Books & videos'],
+      ['insights', '📊', 'Class insights'],
+      ['leaderboard', '🏆', 'Leaderboard'],
+    ]],
+    ['Students & fees', [
+      isAdmin() && ['students', '👥', 'Students'],
+      ['fees', '💳', 'Fee records'],
+    ]],
+    ['Courses', [
+      ['courses', '💼', 'Freelancing Courses'],
+    ]],
+    ['News & messages', [
+      ['news', '📰', 'News'],
+      ['notices', '📣', 'Notices'],
+      ['notifications', '🔔', 'Notifications'],
+      (t || s.discussion_enabled !== false) && ['discussion', '💬', 'Discussion room'],
+    ]],
+  ] : [
+    ['My learning', [
+      ['classes', '🏫', 'Join a class'],
+      s.live_classes_enabled !== false && ['live', '🎥', 'Live classes'],
+      ['attendance', '📅', 'My attendance'],
+      ['leaderboard', '🏆', 'Leaderboard'],
+    ]],
+    ['Courses', [
+      s.courses_enabled !== false && ['courses', '💼', 'Freelancing Courses'],
+    ]],
+    ['Fees', [
+      ['fees', '💳', 'Fees & Payments'],
+    ]],
+    ['News & messages', [
+      ['news', '📰', 'News'],
+      ['notices', '📣', 'Notices'],
+      ['notifications', '🔔', 'Notifications'],
+      s.discussion_enabled !== false && ['discussion', '💬', 'Discussion room'],
+    ]],
+  ];
+  return groups.map(([title, links]) => [title, links.filter(on)]).filter(([, links]) => links.length);
 };
+/** Flat list (kept for any code that still wants every link). */
+const sideLinks = () => menuGroups().flatMap(([, links]) => links);
 const appLinks = [['settings', '⚙️', 'Settings'], ['whats-new', '✨', "What's new"], ['about', 'ℹ️', 'About & credits']];
 const visibleAppLinks = () => appLinks.filter(([k]) => k !== 'about' || state.user?.show_credits !== false); // v2.1
 
@@ -134,7 +167,7 @@ function shell() {
     <aside class="side" aria-label="Main navigation">
       <a class="brand" href="${APP}/home" data-link>${logo(true)} Learn Fast Academy</a>
       ${main.map(link)}
-      <div class="nav-sep">Academy</div>${sideLinks().map(link)}
+      ${menuGroups().map(([title, links]) => html`<div class="nav-sep">${title}</div>${links.map(link)}`)}
       <div class="nav-sep">App</div>${visibleAppLinks().map(link)}
       <a class="nav-a" href="#" data-logout><span class="ic">🚪</span>Log out</a>
       <div style="flex:1"></div>
@@ -207,7 +240,7 @@ export async function route() {
   if (!m) { header({ title: 'Page not found' }); mount(el, empty('🧭', 'Page not found', 'This link does not exist.', html`<a class="btn" href="${APP}/home" data-link>Go home</a>`)); return; }
   mount(el, loading());
   try {
-    const mod = await import(`./pages/${m.mod}.js?v=28`);
+    const mod = await import(`./pages/${m.mod}.js?v=29`);
     if (id !== current) return;
     el.className = 'content enter';
     await mod[m.fn]({ el, params: m.params, query: Object.fromEntries(new URLSearchParams(location.search)), isCurrent: () => id === current });
@@ -254,7 +287,7 @@ function renderMore() {
   $('#root').dataset.path = '/more';
   header({ title: state.user?.name || 'More', sub: roleLabel(state.user) + (state.user?.phone ? ' · ' + state.user.phone : '') });
   const item = ([k, ic, label]) => html`<a class="li" href="${APP}/${k}" data-link><span class="bub sm royal">${ic}</span><span class="grow t">${label}</span>›</a>`;
-  mount($('#page'), html`<div class="sec">Academy</div><div class="card flush">${sideLinks().map(item)}</div>
+  mount($('#page'), html`${menuGroups().map(([title, links]) => html`<div class="sec">${title}</div><div class="card flush">${links.map(item)}</div>`)}
     <div class="sec">App</div><div class="card flush">${visibleAppLinks().map(item)}
     <a class="li" href="#" data-logout><span class="bub sm rose">🚪</span><span class="grow t">Log out</span></a></div>`);
 }

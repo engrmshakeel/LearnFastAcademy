@@ -1,6 +1,6 @@
-import { html, mount, $, post, patch, toast, session, signOut, applyTheme, showFormError, clearFormErrors, logo, VERSION } from '../core.js?v=28';
-import { header, state, isTeacher, roleLabel } from '../app.js?v=28';
-import { input } from './_ui.js?v=28';
+import { html, mount, $, post, patch, toast, session, signOut, applyTheme, showFormError, clearFormErrors, logo, VERSION } from '../core.js?v=29';
+import { header, state, isTeacher, roleLabel } from '../app.js?v=29';
+import { input } from './_ui.js?v=29';
 
 const CREDITS = { by: 'Muhammad Shakeel', phone: '0300-4097608', phoneDial: '+923004097608', whatsapp: '0300-4097608', whatsappIntl: '923004097608', email: 'engrshakeel78@gmail.com' };
 
@@ -79,6 +79,12 @@ export async function settings({ el }) {
 }
 
 const LOG = [
+  ['Version 2.4', 'versionCode 14 · app and website', [
+    'Admin → Content library: every book, note, PDF and video from every class. Edit the details, archive (hidden from students, kept) or delete after typing the title.',
+    'Sign-up is now three short steps; the date of birth uses Day / Month / Year lists (website) and a calendar (app).',
+    'Paid Courses is now Freelancing Courses and opens on the freelancing courses; academic courses are still there.',
+    'The side menu is organised into groups in a fixed order.',
+  ]],
   ['Version 2.3', 'versionCode 13 · app and website', [
     'Admins can delete all approved or all rejected Education updates at once (type DELETE to confirm); deleted headlines are not collected again.',
     'Admins choose how long approved updates are kept (1 week to 1 year, or always). Pinned updates always stay.',

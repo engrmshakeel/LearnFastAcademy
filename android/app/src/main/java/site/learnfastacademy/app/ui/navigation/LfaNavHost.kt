@@ -144,6 +144,7 @@ private fun SessionGraph(app: AppViewModel, session: SessionState) {
                 composable<EduSourcesRoute> { site.learnfastacademy.app.ui.news.EduSourcesScreen(nav) }
                 composable<NewsPostRoute> { site.learnfastacademy.app.ui.news.NewsPostScreen(user, nav) }
                 composable<NewsEditorRoute> { site.learnfastacademy.app.ui.news.NewsEditorScreen(nav) }
+                composable<ContentLibraryRoute> { site.learnfastacademy.app.ui.admin.ContentLibraryScreen(nav) } // v2.4
                 composable<TeachersRoute> { site.learnfastacademy.app.ui.admin.TeachersScreen(user, nav) }
                 composable<AcademyContactRoute> { site.learnfastacademy.app.ui.admin.AcademyContactScreen(onBack = { nav.popBackStack() }) }
 

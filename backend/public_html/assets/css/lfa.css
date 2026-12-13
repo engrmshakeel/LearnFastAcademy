@@ -501,3 +501,19 @@ a.info-card h3 { color: var(--primary); }
 #authbody:empty { min-height: 330px; }
 #card:has(> .skel) { min-height: 1240px; }
 .info-sec p a, .faq p a { text-decoration: underline; }
+/* v2.4 friendlier sign-up: steps, Day/Month/Year date of birth, required marks */
+.steps-bar { list-style: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 12px 0 4px; padding: 0; counter-reset: s; }
+.steps-bar li { display: flex; align-items: center; gap: 6px; font-size: .78rem; color: var(--muted); padding-top: 8px; border-top: 3px solid var(--outline-v); min-width: 0; }
+.steps-bar li b { flex: none; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: var(--c-high); color: var(--muted); font-size: .75rem; }
+.steps-bar li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.steps-bar li.on { color: var(--fg); font-weight: 700; border-top-color: var(--primary); }
+.steps-bar li.on b, .steps-bar li.done b { background: var(--primary); color: var(--on-primary); }
+.steps-bar li.done { border-top-color: var(--primary); }
+.step-pane { display: flex; flex-direction: column; gap: 14px; }
+.step-pane[hidden] { display: none; }
+.step-nav { gap: 8px; }
+.step-nav [hidden] { display: none; }
+.dob { display: grid; grid-template-columns: 1fr 1.6fr 1.2fr; gap: 8px; }
+.req { color: var(--error); font-weight: 800; }
+.more-details summary { cursor: pointer; color: var(--primary); font-size: .9rem; font-weight: 600; }
+@media (max-width: 380px) { .steps-bar li span { display: none; } }

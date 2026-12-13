@@ -1,8 +1,8 @@
-import { html, mount, $, get, fmtDate, pct, ago } from '../core.js?v=28';
-import { state, header, batch, isTeacher, isAdmin, needBatch, empty } from '../app.js?v=28';
-import { liveCard, wireJoin } from './live.js?v=28';
-import { latestNewsCard } from './news.js?v=28';
-import { eduCarousel } from './edunews.js?v=28';
+import { html, mount, $, get, fmtDate, pct, ago } from '../core.js?v=29';
+import { state, header, batch, isTeacher, isAdmin, needBatch, empty } from '../app.js?v=29';
+import { liveCard, wireJoin } from './live.js?v=29';
+import { latestNewsCard } from './news.js?v=29';
+import { eduCarousel } from './edunews.js?v=29';
 
 /** Live class that is on now, else the next one (v1.4). */
 const nextLive = (list) => (list || []).find((l) => l.status === 'live') || (list || [])[0] || null;
@@ -97,7 +97,7 @@ async function myRequests() {
 
 /** v1.4: link to the paid course catalog (also shown to students who are not in a batch yet). */
 const coursesCard = (u) => u.settings?.courses_enabled === false ? '' : html`<a class="card row" href="${A}/courses" data-link style="color:inherit;text-decoration:none;margin-top:12px">
-  <div class="bub sunset">🎓</div><div class="grow"><div class="t">Paid Courses</div><div class="small muted">Academic courses plus Freelancing &amp; Skills: design, web &amp; app development, video editing, AI tools and more</div></div>›</a>`;
+  <div class="bub sunset">🎓</div><div class="grow"><div class="t">Freelancing Courses</div><div class="small muted">Design, web &amp; app development, video editing, AI tools, digital marketing and more — plus academic courses</div></div>›</a>`;
 
 export const noticeRow = (n) => html`<a class="li" href="${A}/notices" data-link><div class="bub ${n.category === 'holiday' ? 'mint' : n.category === 'fee' ? 'rose' : 'sunset'}">${n.is_pinned ? '📌' : '📣'}</div>
   <div class="grow"><div class="t">${n.title}</div><div class="s ellipsis">${n.body}</div></div><span class="small muted">${ago(n.created_at)}</span></a>`;
@@ -127,7 +127,7 @@ async function teacherHome(el, b) {
     <div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(110px,1fr))">
       ${q('library/videos/new', '🎬', 'Upload video', 'rose')}${q('library/books/new', '📄', 'Upload PDF', 'ocean')}
       ${q('assignments/new', '📝', 'Homework', 'sunset')}${q('tests/new', '❓', 'New test', 'grape')}
-      ${q('notices', '📣', 'Notice', 'mint')}${q('attendance', '📅', 'Attendance', 'royal')}${q('discussion', '💬', 'Discussion', 'ocean')}${q('live', '🎥', 'Live class', 'rose')}${q('courses', '🎓', 'Paid Courses', 'grape')}
+      ${q('notices', '📣', 'Notice', 'mint')}${q('attendance', '📅', 'Attendance', 'royal')}${q('discussion', '💬', 'Discussion', 'ocean')}${q('live', '🎥', 'Live class', 'rose')}${q('courses', '💼', 'Freelancing Courses', 'grape')}
       ${summary ? q('admin?tab=leads', '📈', `Ad leads${summary.leads_new ? ' (' + summary.leads_new + ')' : ''}`, 'sunset') : ''}
     </div>
     <div class="sec">Needs attention <a class="small" href="${A}/insights" data-link>Full report</a></div>

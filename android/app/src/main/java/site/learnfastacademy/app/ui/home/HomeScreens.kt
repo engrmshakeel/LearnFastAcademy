@@ -214,8 +214,8 @@ fun StudentHomeTab(app: AppViewModel, user: User, nav: NavHostController, vm: Ho
                         IconBubble(Icons.Default.School, LfaGradients.Sunset, size = 48.dp)
                         Spacer(Modifier.width(14.dp))
                         Column(Modifier.weight(1f)) {
-                            Text("Paid Courses", style = MaterialTheme.typography.titleMedium)
-                            Text("Academic courses plus Freelancing & Skills: design, web & app development, video editing, AI tools", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("Freelancing Courses", style = MaterialTheme.typography.titleMedium)
+                            Text("Design, web & app development, video editing, AI tools, marketing — plus academic courses", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null)
                     }
@@ -382,7 +382,7 @@ fun TeacherHomeTab(app: AppViewModel, user: User, nav: NavHostController, vm: Ho
                 item { QuickAction("Notice", Icons.Default.Campaign, LfaGradients.Mint, 4) { nav.navigate(NoticesRoute) } }
                 batch?.let { b -> item { QuickAction("Attendance", Icons.Default.HowToReg, LfaGradients.Royal, 5) { nav.navigate(SessionsRoute(b.id)) } } }
                 item { QuickAction("Live class", Icons.Default.Videocam, LfaGradients.Rose, 6) { nav.navigate(LiveClassesRoute) } }
-                item { QuickAction("Paid Courses", Icons.Default.School, LfaGradients.Grape, 6) { nav.navigate(CoursesRoute) } }
+                item { QuickAction("Freelancing Courses", Icons.Default.Work, LfaGradients.Grape, 6) { nav.navigate(CoursesRoute) } }
                 item { QuickAction("Discussion", Icons.Default.Forum, LfaGradients.Ocean, 7) { nav.navigate(DiscussionRoute) } }
                 if (user.admin) item { QuickAction("Ad leads", Icons.Default.Campaign, LfaGradients.Sunset, 8) { nav.navigate(LeadsRoute) } }
             }

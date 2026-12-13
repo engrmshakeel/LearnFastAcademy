@@ -243,6 +243,7 @@ CREATE TABLE IF NOT EXISTS materials (
   file_id     BIGINT UNSIGNED NOT NULL,
   page_count  INT UNSIGNED NULL,
   seq         INT NOT NULL DEFAULT 0,
+  is_archived TINYINT(1) NOT NULL DEFAULT 0, -- v2.4: hidden from students, kept
   created_by  BIGINT UNSIGNED NOT NULL,
   created_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -286,6 +287,7 @@ CREATE TABLE IF NOT EXISTS videos (
   height        INT UNSIGNED NULL,
   allow_download TINYINT(1) NOT NULL DEFAULT 1,
   seq           INT NOT NULL DEFAULT 0,
+  is_archived TINYINT(1) NOT NULL DEFAULT 0, -- v2.4: hidden from students, kept
   created_by    BIGINT UNSIGNED NOT NULL,
   created_at    DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   INDEX idx_videos_scope (batch_id, subject_id, chapter_id),

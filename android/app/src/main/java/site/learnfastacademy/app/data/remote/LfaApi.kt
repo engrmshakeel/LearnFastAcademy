@@ -185,6 +185,12 @@ interface LfaApi {
     @POST suspend fun postJson(@Url relativeUrl: String, @Body body: JsonObject): JsonObject
 
     // ---- materials ------------------------------------------------------
+    // v2.4 admin content library
+    @GET("admin/content") suspend fun adminContent(@Query("type") type: String? = null, @Query("status") status: String? = null,
+                                                   @Query("batch_id") batchId: Long? = null, @Query("teacher_id") teacherId: Long? = null,
+                                                   @Query("q") q: String? = null, @Query("page") page: Int = 1): ContentPage
+    @PATCH("admin/content/{type}/{id}") suspend fun updateContent(@Path("type") type: String, @Path("id") id: Long, @Body body: JsonObject): ContentItem
+    @DELETE("admin/content/{type}/{id}") suspend fun deleteContent(@Path("type") type: String, @Path("id") id: Long, @Query("confirm_title") confirmTitle: String): JsonObject
     @GET("materials") suspend fun materials(@QueryMap filters: Map<String, String>): List<Material>
     @GET("materials/{id}") suspend fun material(@Path("id") id: Long): Material
     @POST("materials") suspend fun createMaterial(@Body body: JsonObject): Material

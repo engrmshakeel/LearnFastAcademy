@@ -193,6 +193,10 @@ final class App
         $r->get('/files/{id}/content', [C\FileController::class, 'content'], null); // bearer OR ?st=
 
         // ---- books / notes / PDFs ------------------------------------------
+        // ---- v2.4 admin content library (study material across all classes)
+        $r->get('/admin/content', [C\ContentController::class, 'index'], 'admin');
+        $r->patch('/admin/content/{type}/{id}', [C\ContentController::class, 'update'], 'admin');
+        $r->delete('/admin/content/{type}/{id}', [C\ContentController::class, 'delete'], 'admin');
         $r->get('/materials', [C\MaterialController::class, 'index']);
         $r->post('/materials', [C\MaterialController::class, 'create'], 'teacher');
         $r->get('/materials/{id}', [C\MaterialController::class, 'show']);

@@ -1,5 +1,5 @@
 // Landing page: sign in / sign up in one hero card. Signing in opens the web app at /app/home.
-import { html, mount, $, $$, api, session, signIn, logo, showFormError, clearFormErrors, applyTheme, VERSION } from './core.js?v=28';
+import { html, mount, $, $$, api, session, signIn, logo, showFormError, clearFormErrors, applyTheme, VERSION } from './core.js?v=29';
 
 // v1.7: the version shown on the page comes from the app itself, and the Android link points to the latest signed APK.
 $$('[data-version]').forEach((e) => { e.textContent = VERSION; });
@@ -64,60 +64,87 @@ function signinForm() {
   </form>`;
 }
 
+// v2.4 friendlier sign-up: three short steps with a progress bar, required fields marked with *, and a date of birth
+// made of Day / Month / Year lists (the browser date box did not work in several phone and in-app browsers).
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const dobPicker = () => {
+  const y = new Date().getFullYear();
+  const opt = (list) => list.map(([v, t]) => html`<option value="${v}">${t}</option>`);
+  return html`<div class="field"><span>Date of birth (optional)</span><input type="hidden" name="dob">
+    <div class="dob" data-dob>
+      <select class="input" data-dob-part="d" aria-label="Day"><option value="">Day</option>${opt(Array.from({ length: 31 }, (_, i) => [String(i + 1).padStart(2, '0'), i + 1]))}</select>
+      <select class="input" data-dob-part="m" aria-label="Month"><option value="">Month</option>${opt(MONTHS.map((m, i) => [String(i + 1).padStart(2, '0'), m]))}</select>
+      <select class="input" data-dob-part="y" aria-label="Year"><option value="">Year</option>${opt(Array.from({ length: 80 }, (_, i) => [String(y - 3 - i), y - 3 - i]))}</select>
+    </div></div>`;
+};
+const req = (label) => html`${label} <b class="req" aria-hidden="true">*</b>`;
+const STEPS = (teacher) => teacher ? ['About you', 'Teaching', 'Account'] : ['About you', 'Class & subjects', 'Parent & account'];
+
 function signupForm(teacher) {
+  const steps = STEPS(teacher);
   return html`<form id="signup" novalidate>
     <div class="seg" role="radiogroup" aria-label="I am a">
       <button type="button" data-role="student" class="${teacher ? '' : 'on'}" aria-checked="${!teacher}">🎓 Student</button>
       <button type="button" data-role="teacher" class="${teacher ? 'on' : ''}" aria-checked="${teacher}">🧑‍🏫 Teacher</button>
     </div>
+    <ol class="steps-bar" aria-label="Sign-up steps">${steps.map((t, i) => html`<li data-stepdot="${i + 1}" class="${i === 0 ? 'on' : ''}"><b>${i + 1}</b><span>${t}</span></li>`)}</ol>
     <div class="scroll">
-      <div class="sec-label">👤 About you</div>
-      ${field('name', teacher ? 'Full name' : 'Student name', { required: true, ac: 'name' })}
-      ${teacher ? '' : field('father_name', "Father's name")}
-      ${field('phone', teacher ? 'Mobile number' : 'Student mobile number', { type: 'tel', ac: 'tel', mode: 'tel', required: true, ph: '0300 1234567', hint: 'You will sign in with this number' })}
-      ${field('whatsapp', 'WhatsApp number', { type: 'tel', mode: 'tel', ph: '0300 1234567' })}
-      <div class="chips"><button type="button" class="chip" data-same="phone">Same as mobile</button>${teacher ? '' : html`<button type="button" class="chip" data-same="guardian_phone">Same as parent / guardian</button>`}</div>
-      <div class="form-grid">
-        ${field('dob', 'Date of birth (optional)', { type: 'date' })}
+      <div class="step-pane" data-step="1">
+        ${field('name', req(teacher ? 'Full name' : 'Student name'), { required: true, ac: 'name' })}
+        ${teacher ? '' : field('father_name', "Father's name (optional)")}
+        ${field('phone', req(teacher ? 'Mobile number' : 'Student mobile number'), { type: 'tel', ac: 'tel', mode: 'tel', required: true, ph: '0300 1234567', hint: 'You will sign in with this number' })}
+        ${field('whatsapp', 'WhatsApp number (optional)', { type: 'tel', mode: 'tel', ph: '0300 1234567' })}
+        <div class="chips"><button type="button" class="chip" data-same="phone">Same as mobile</button></div>
+        ${dobPicker()}
         ${field('gender', 'Gender (optional)', { options: [['male', 'Male'], ['female', 'Female'], ['other', 'Other']] })}
       </div>
+      <div class="step-pane" data-step="2" hidden>
       ${teacher ? html`
-        <div class="sec-label">🏅 Teaching profile</div>
-        ${field('qualification', 'Qualification (e.g. MSc Physics)', { required: true })}
-        ${field('experience_years', 'Teaching experience (years)', { type: 'number', mode: 'numeric' })}
-        <div class="sec-label">💼 Professional skills</div>
+        ${field('qualification', req('Qualification (e.g. MSc Physics)'), { required: true })}
+        ${field('experience_years', 'Teaching experience in years (optional)', { type: 'number', mode: 'numeric' })}
+        <div class="sec-label">💼 Professional skills (optional)</div>
         ${chips('skills', SKILLS)}
         ${field('other_skills', 'Other skills (optional)', { ph: 'e.g. Figma, Python, Canva' })}
       ` : html`
         <div class="sec-label">🏫 Class</div>
         ${chips('class_level', CLASSES, true)}
         ${field('school', 'School or institution (optional)')}
-        <div class="sec-label">👪 Parent / Guardian</div>
-        ${field('parent_name', 'Parent / Guardian name (optional)')}
-        ${field('guardian_phone', 'Parent / Guardian mobile number', { type: 'tel', mode: 'tel', required: true, hint: 'Used for fee and attendance updates' })}
-        ${field('guardian_whatsapp', 'Parent / Guardian WhatsApp number (optional)', { type: 'tel', mode: 'tel', hint: 'Reports from teachers are shared on this number' })}
-        <div class="chips"><button type="button" class="chip" data-same-g="1">Same as parent / guardian mobile</button></div>
-        <div class="sec-label">💼 Freelancing & professional skills courses (optional)</div>
+        <div class="sec-label">💼 Freelancing courses (optional)</div>
         <div class="small muted" style="margin:-4px 0 6px">Want to learn a skill? Pick any. If you only want these courses, you can skip class and subjects.</div>
         ${chips('skill_interests', FREELANCE)}
       `}
-      <div class="sec-label">📖 ${teacher ? 'Subjects you teach' : 'Subjects you want to study'}</div>
-      ${SUBJECTS.map(([g, list]) => html`${SUBJECTS.length > 1 ? html`<div class="small muted" style="margin:6px 0 2px">${g}</div>` : ''}${chips('subjects', list)}`)}
-      ${field('other_subjects', 'Other subjects (optional)')}
-      <div class="sec-label">🕒 ${teacher ? 'Available timing' : 'Feasible timing'}</div>
-      ${chips('preferred_timing', TIMINGS)}
-      <div class="sec-label">⚙️ A few more details</div>
-      ${field('area', 'Area / city (optional)')}
-      ${field('email', 'Email (optional)', { type: 'email', ac: 'email' })}
-      ${field('username', 'Username (optional)', { ac: 'username', ph: 'e.g. ali.khan', hint: 'You can also sign in with this. Letters, numbers, dot or underscore.' })}
-      ${teacher ? field('bio', 'Short introduction (optional)', { textarea: true }) : ''}
-      ${field('password', 'Password (min 8 characters)', { password: true, required: true, ac: 'new-password', min: 8 })}
-      ${teacher ? html`<details><summary class="small" style="cursor:pointer;color:var(--primary)">I have an academy teacher code</summary>
-        <div style="margin-top:10px">${field('teacher_code', 'Academy teacher code')}</div></details>` : ''}
-      <p class="small muted" style="margin:0">${teacher ? 'Teacher accounts are checked by the academy admin before first sign-in.' : 'You go straight to your panel. Then choose your class — the academy approves it and assigns your teachers.'}</p>
+        <div class="sec-label">📖 ${teacher ? 'Subjects you teach' : 'Subjects you want to study'}</div>
+        ${SUBJECTS.map(([g, list]) => html`${SUBJECTS.length > 1 ? html`<div class="small muted" style="margin:6px 0 2px">${g}</div>` : ''}${chips('subjects', list)}`)}
+        ${field('other_subjects', 'Other subjects (optional)')}
+        <div class="sec-label">🕒 ${teacher ? 'Available timing' : 'Feasible timing'}</div>
+        ${chips('preferred_timing', TIMINGS)}
+      </div>
+      <div class="step-pane" data-step="3" hidden>
+        ${teacher ? '' : html`
+          ${field('parent_name', 'Parent / Guardian name (optional)')}
+          ${field('guardian_phone', req('Parent / Guardian mobile number'), { type: 'tel', mode: 'tel', required: true, hint: 'Used for fee and attendance updates' })}
+          ${field('guardian_whatsapp', 'Parent / Guardian WhatsApp number (optional)', { type: 'tel', mode: 'tel', hint: 'Reports from teachers are shared on this number' })}
+          <div class="chips"><button type="button" class="chip" data-same-g="1">Same as parent / guardian mobile</button></div>`}
+        ${field('password', req('Password (at least 8 characters)'), { password: true, required: true, ac: 'new-password', min: 8 })}
+        <details class="more-details"><summary>More details (optional): area, email, username${teacher ? ', introduction' : ''}</summary>
+          <div class="stack" style="margin-top:10px">
+            ${field('area', 'Area / city')}
+            ${field('email', 'Email', { type: 'email', ac: 'email' })}
+            ${field('username', 'Username', { ac: 'username', ph: 'e.g. ali.khan', hint: 'You can also sign in with this. Letters, numbers, dot or underscore.' })}
+            ${teacher ? field('bio', 'Short introduction', { textarea: true }) : ''}
+          </div></details>
+        ${teacher ? html`<details class="more-details"><summary>I have an academy teacher code</summary>
+          <div style="margin-top:10px">${field('teacher_code', 'Academy teacher code')}</div></details>` : ''}
+        <p class="small muted" style="margin:0">${teacher ? 'Teacher accounts are checked by the academy admin before first sign-in.' : 'You go straight to your panel. Then choose your class — the academy approves it and assigns your teachers.'}</p>
+      </div>
     </div>
     <div class="form-err"></div>
-    <button class="btn block" type="submit">${teacher ? 'Send teacher request' : 'Create account'}</button>
+    <div class="row step-nav">
+      <button class="btn ghost" type="button" data-back hidden>‹ Back</button>
+      <button class="btn grow" type="button" data-next>Next ›</button>
+      <button class="btn grow" type="submit" hidden>${teacher ? 'Send teacher request' : 'Create account'}</button>
+    </div>
+    <p class="small muted" style="text-align:center;margin:0"><b class="req">*</b> required</p>
   </form>`;
 }
 
@@ -130,6 +157,56 @@ function render() {
 $$('[data-tab]').forEach((b) => b.addEventListener('click', () => { tab = b.dataset.tab; render(); }));
 
 function busy(btn, on, label) { btn.disabled = on; btn.innerHTML = on ? '<span class="spin"></span>' : label; }
+
+// ------------------------------------------------------------------ v2.4 sign-up steps
+let step = 1;
+function showStep(f, n) {
+  step = n;
+  $$('.step-pane', f).forEach((p) => { p.hidden = Number(p.dataset.step) !== n; });
+  $$('[data-stepdot]', f).forEach((d) => { const k = Number(d.dataset.stepdot); d.classList.toggle('on', k === n); d.classList.toggle('done', k < n); });
+  $('[data-back]', f).hidden = n === 1;
+  $('[data-next]', f).hidden = n === 3;
+  $('button[type=submit]', f).hidden = n !== 3;
+  $('.scroll', f).scrollTop = 0;
+}
+/** Quick checks before moving on, so mistakes are shown on the step where they are made. */
+function checkStep(f, n) {
+  clearFormErrors(f); $('.form-err', f).innerHTML = '';
+  const errs = {};
+  const digits = (v) => String(v || '').replace(/\D/g, '').length;
+  if (n >= 1) {
+    if (f.name.value.trim().length < 2) errs.name = 'Please enter the name.';
+    if (digits(f.phone.value) < 10) errs.phone = 'Enter a mobile number like 0300 1234567.';
+    const parts = $$('[data-dob-part]', f).map((x) => x.value);
+    if (parts.some(Boolean) && !parts.every(Boolean)) errs.dob = 'Choose day, month and year — or leave all three empty.';
+  }
+  if (n >= 2 && f.qualification && !f.qualification.value.trim()) errs.qualification = 'Please enter your qualification.';
+  if (n >= 3) {
+    if (f.guardian_phone && digits(f.guardian_phone.value) < 10) errs.guardian_phone = 'Enter the parent or guardian mobile number.';
+    if (f.password.value.length < 8) errs.password = 'Use at least 8 characters.';
+  }
+  if (Object.keys(errs).length) { showFormError(f, { fields: errs }); jumpToError(f); return false; }
+  return true;
+}
+function jumpToError(f) {
+  const bad = f.querySelector('.err, .ferr');
+  const pane = bad?.closest('.step-pane');
+  if (pane && Number(pane.dataset.step) !== step) showStep(f, Number(pane.dataset.step));
+  bad?.closest('.field, [data-field], label')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+}
+function wireSteps(f) {
+  step = 1;
+  $('[data-next]', f).addEventListener('click', () => { if (checkStep(f, step)) showStep(f, step + 1); });
+  $('[data-back]', f).addEventListener('click', () => showStep(f, step - 1));
+  // Date of birth: three lists → one hidden YYYY-MM-DD value (empty unless all three are chosen)
+  const dob = $('[data-dob]', f);
+  dob?.addEventListener('change', () => {
+    const [d, m, y] = ['d', 'm', 'y'].map((k) => $(`[data-dob-part="${k}"]`, dob).value);
+    f.dob.value = d && m && y ? `${y}-${m}-${d}` : '';
+  });
+  // Enter on a step moves to the next one instead of submitting half a form
+  f.addEventListener('keydown', (e) => { if (e.key === 'Enter' && step < 3 && e.target.tagName === 'INPUT') { e.preventDefault(); $('[data-next]', f).click(); } });
+}
 
 function wire() {
   const box = $('#authbody');
@@ -163,8 +240,10 @@ function wire() {
   });
 
   const su = $('#signup', box);
+  if (su) wireSteps(su);
   su?.addEventListener('submit', async (e) => {
     e.preventDefault(); clearFormErrors(su); $('.form-err', su).innerHTML = '';
+    if (!checkStep(su, 3)) return;
     const pick = (n) => $$(`[data-chips="${n}"] .chip.on`, su).map((c) => c.dataset.v);
     const subjects = [...pick('subjects'), ...String(su.other_subjects.value).split(',').map((x) => x.trim()).filter(Boolean)];
     const body = { role: teacher ? 'teacher' : 'student', subjects: [...new Set(subjects)].join(', '), preferred_timing: pick('preferred_timing').join(', ') };
@@ -195,7 +274,7 @@ function wire() {
         session.save(r); location.href = '/app/home';
       }
     } catch (err) {
-      showFormError(su, err); busy(btn, false, label);
+      showFormError(su, err); jumpToError(su); busy(btn, false, label);
       su.querySelector('.ferr')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
   });

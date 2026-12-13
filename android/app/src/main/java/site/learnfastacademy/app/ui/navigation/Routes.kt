@@ -88,3 +88,4 @@ import kotlinx.serialization.Serializable
 @Serializable data class NewsEditorRoute(val id: Long = 0)
 @Serializable data class BrowserRoute(val url: String, val title: String = "") // v2.2 built-in browser for news links
 @Serializable object TeachersRoute
+@Serializable object ContentLibraryRoute // v2.4

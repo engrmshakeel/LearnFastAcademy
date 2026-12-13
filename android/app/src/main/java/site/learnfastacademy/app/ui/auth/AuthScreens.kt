@@ -1,5 +1,8 @@
 package site.learnfastacademy.app.ui.auth
 
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
@@ -320,95 +323,193 @@ internal fun RegisterForm(s: AuthUiState, onSubmit: (Map<String, String>) -> Uni
         onSubmit(m)
     }
 
-    AuthPage(onBack = onBack, headline = "Create account", tagline = "A short form — most answers are just a tap") {
-        RoleSwitch(teacher) { teacher = it }
-
-        SectionLabel("About you", Icons.Default.Person)
-        Field(name, { name = it }, if (teacher) "Full name" else "Student name", Icons.Default.Badge, error = fe["name"])
-        if (!teacher) Field(fatherName, { fatherName = it }, "Father's name", Icons.Default.Person, error = fe["father_name"])
-        Field(phone, { phone = it }, if (teacher) "Mobile number" else "Student mobile number", Icons.Default.PhoneAndroid,
-            KeyboardType.Phone, error = fe["phone"], supporting = "e.g. 0300 1234567 — you will sign in with this")
-        Field(whatsapp, { whatsapp = it }, "WhatsApp number", Icons.AutoMirrored.Filled.Chat, KeyboardType.Phone, error = fe["whatsapp"])
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            QuickChip("Same as mobile", phone.isNotBlank() && whatsapp == phone) { whatsapp = phone }
-            if (!teacher) QuickChip("Same as parent / guardian", parentPhone.isNotBlank() && whatsapp == parentPhone) { whatsapp = parentPhone }
+    // v2.4 friendlier sign-up: three short steps (like the website), checks before moving on, and a calendar for the date of birth.
+    var step by rememberSaveable { mutableIntStateOf(1) }
+    var local by remember { mutableStateOf(mapOf<String, String>()) }
+    val err = { k: String -> local[k] ?: fe[k] }
+    val stepOf = { k: String ->
+        when (k) {
+            "name", "father_name", "phone", "whatsapp", "dob", "gender" -> 1
+            "class_level", "school", "skill_interests", "qualification", "experience_years", "skills", "other_skills", "subjects", "preferred_timing" -> 2
+            else -> 3
         }
-        Field(dob, { dob = it.filter { c -> c.isDigit() || c == '-' }.take(10) }, "Date of birth (optional, YYYY-MM-DD)", Icons.Default.Cake,
-            KeyboardType.Number, error = fe["dob"], supporting = "e.g. 2011-04-05")
-        Text("Gender (optional)", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        ChoiceChips(GENDERS.map { it.first }, listOfNotNull(GENDERS.firstOrNull { it.second == gender }?.first), single = true) { sel ->
-            gender = GENDERS.firstOrNull { it.first == sel.firstOrNull() }?.second.orEmpty()
+    }
+    LaunchedEffect(fe) { fe.keys.minOfOrNull(stepOf)?.let { step = it } } // server errors: go to the step that needs fixing
+    val digits = { v: String -> v.count(Char::isDigit) }
+    fun check(upTo: Int): Boolean {
+        val e = mutableMapOf<String, String>()
+        if (name.trim().length < 2) e["name"] = "Please enter the name."
+        if (digits(phone) < 10) e["phone"] = "Enter a mobile number like 0300 1234567."
+        if (upTo >= 2 && teacher && qualification.isBlank()) e["qualification"] = "Please enter your qualification."
+        if (upTo >= 3) {
+            if (!teacher && digits(parentPhone) < 10) e["guardian_phone"] = "Enter the parent or guardian mobile number."
+            if (pw.length < 8) e["password"] = "Use at least 8 characters."
         }
+        local = e
+        e.keys.minOfOrNull(stepOf)?.let { if (it < step) step = it }
+        return e.isEmpty()
+    }
+    val steps = if (teacher) listOf("About you", "Teaching", "Account") else listOf("About you", "Class & subjects", "Parent & account")
+    var picking by remember { mutableStateOf(false) }
 
-        AnimatedContent(teacher, transitionSpec = { fadeIn(tween(250)) togetherWith fadeOut(tween(150)) }, label = "role") { isT ->
-            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                if (!isT) {
+    AuthPage(onBack = onBack, headline = "Create account", tagline = "Three short steps — most answers are just a tap") {
+        RoleSwitch(teacher) { teacher = it; step = 1; local = emptyMap() }
+        StepsBar(steps, step)
+
+        when (step) {
+            1 -> {
+                Field(name, { name = it }, (if (teacher) "Full name" else "Student name") + " *", Icons.Default.Badge, error = err("name"))
+                if (!teacher) Field(fatherName, { fatherName = it }, "Father's name (optional)", Icons.Default.Person, error = err("father_name"))
+                Field(phone, { phone = it }, (if (teacher) "Mobile number" else "Student mobile number") + " *", Icons.Default.PhoneAndroid,
+                    KeyboardType.Phone, error = err("phone"), supporting = "e.g. 0300 1234567 — you will sign in with this")
+                Field(whatsapp, { whatsapp = it }, "WhatsApp number (optional)", Icons.AutoMirrored.Filled.Chat, KeyboardType.Phone, error = err("whatsapp"))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    QuickChip("Same as mobile", phone.isNotBlank() && whatsapp == phone) { whatsapp = phone }
+                }
+                DobField(dob, err("dob"), onPick = { picking = true }, onClear = { dob = "" })
+                Text("Gender (optional)", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                ChoiceChips(GENDERS.map { it.first }, listOfNotNull(GENDERS.firstOrNull { it.second == gender }?.first), single = true) { sel ->
+                    gender = GENDERS.firstOrNull { it.first == sel.firstOrNull() }?.second.orEmpty()
+                }
+            }
+            2 -> {
+                if (!teacher) {
                     SectionLabel("Class", Icons.Default.School)
                     ChoiceChips(classChoices, listOfNotNull(classLevel.takeIf { it.isNotBlank() }), single = true) { classLevel = it.firstOrNull().orEmpty() }
-                    fe["class_level"]?.let { FieldError(it) }
-                    Field(school, { school = it }, "School or institution (optional)", Icons.Default.AccountBalance, error = fe["school"])
-                    SectionLabel("Parent / Guardian", Icons.Default.FamilyRestroom)
-                    Field(parentName, { parentName = it }, "Parent / Guardian name (optional)", Icons.Default.Person, error = fe["parent_name"])
-                    Field(parentPhone, { parentPhone = it }, "Parent / Guardian mobile number", Icons.Default.Phone, KeyboardType.Phone,
-                        error = fe["guardian_phone"], supporting = "Used for fee and attendance updates")
-                    Field(guardianWa, { guardianWa = it }, "Parent / Guardian WhatsApp (optional)", Icons.AutoMirrored.Filled.Chat, KeyboardType.Phone,
-                        error = fe["guardian_whatsapp"], supporting = "Teachers share reports on this number")
-                    QuickChip("Same as parent / guardian mobile", parentPhone.isNotBlank() && guardianWa == parentPhone) { guardianWa = parentPhone }
-                    // v2.1: freelancing & professional courses (the admin's list); with one chosen, class and subjects are optional
-                    SectionLabel("Freelancing & skills courses (optional)", Icons.Default.Work)
+                    err("class_level")?.let { FieldError(it) }
+                    Field(school, { school = it }, "School or institution (optional)", Icons.Default.AccountBalance, error = err("school"))
+                    // v2.1: freelancing courses (the admin's list); with one chosen, class and subjects are optional
+                    SectionLabel("Freelancing courses (optional)", Icons.Default.Work)
                     Text("Want to learn a skill? Pick any. If you only want these courses, you can skip class and subjects.",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     ChoiceChips(freelanceChoices, skillInterests) { skillInterests = it }
                 } else {
-                    SectionLabel("Teaching profile", Icons.Default.WorkspacePremium)
-                    Field(qualification, { qualification = it }, "Qualification (e.g. MSc Physics)", Icons.Default.School, error = fe["qualification"])
-                    Field(experience, { experience = it.filter(Char::isDigit).take(2) }, "Teaching experience (years)", Icons.Default.Timeline,
-                        KeyboardType.Number, error = fe["experience_years"])
-                    SectionLabel("Professional skills", Icons.Default.Work)
+                    Field(qualification, { qualification = it }, "Qualification (e.g. MSc Physics) *", Icons.Default.School, error = err("qualification"))
+                    Field(experience, { experience = it.filter(Char::isDigit).take(2) }, "Teaching experience in years (optional)", Icons.Default.Timeline,
+                        KeyboardType.Number, error = err("experience_years"))
+                    SectionLabel("Professional skills (optional)", Icons.Default.Work)
                     ChoiceChips(skillChoices, skills) { skills = it }
-                    Field(otherSkills, { otherSkills = it.take(300) }, "Other skills (optional)", Icons.Default.Add, error = fe["other_skills"])
+                    Field(otherSkills, { otherSkills = it.take(300) }, "Other skills (optional)", Icons.Default.Add, error = err("other_skills"))
                 }
+                SectionLabel(if (teacher) "Subjects you teach" else "Subjects you want to study", Icons.AutoMirrored.Filled.MenuBook)
+                subjectGroups.forEach { (group, list) ->
+                    if (subjectGroups.size > 1) Text(group, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    ChoiceChips(list, subjects.filter { it in list }) { sel -> subjects = subjects.filterNot { it in list } + sel }
+                }
+                Field(otherSubject, { otherSubject = it }, "Other subjects (optional)", Icons.Default.Add, error = err("subjects"))
+                SectionLabel(if (teacher) "Available timing" else "Feasible timing", Icons.Default.Schedule)
+                ChoiceChips(TIMING_CHOICES, timing) { timing = it }
+                err("preferred_timing")?.let { FieldError(it) }
+            }
+            else -> {
+                if (!teacher) {
+                    Field(parentName, { parentName = it }, "Parent / Guardian name (optional)", Icons.Default.Person, error = err("parent_name"))
+                    Field(parentPhone, { parentPhone = it }, "Parent / Guardian mobile number *", Icons.Default.Phone, KeyboardType.Phone,
+                        error = err("guardian_phone"), supporting = "Used for fee and attendance updates")
+                    Field(guardianWa, { guardianWa = it }, "Parent / Guardian WhatsApp (optional)", Icons.AutoMirrored.Filled.Chat, KeyboardType.Phone,
+                        error = err("guardian_whatsapp"), supporting = "Teachers share reports on this number")
+                    QuickChip("Same as parent / guardian mobile", parentPhone.isNotBlank() && guardianWa == parentPhone) { guardianWa = parentPhone }
+                }
+                Field(pw, { pw = it }, "Password (at least 8 characters) *", Icons.Default.Lock, KeyboardType.Password,
+                    ImeAction.Done, onIme = { if (check(3)) submit() }, password = true, error = err("password"))
+                var more by rememberSaveable { mutableStateOf(false) }
+                if ("area" in fe || "email" in fe || "username" in fe || "bio" in fe) more = true
+                TextButton({ more = !more }) { Text((if (more) "▾ " else "▸ ") + "More details (optional): area, email, username" + if (teacher) ", introduction" else "") }
+                AnimatedVisibility(more, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        Field(area, { area = it }, "Area / city", Icons.Default.LocationOn, error = err("area"))
+                        Field(email, { email = it }, "Email", Icons.Default.AlternateEmail, KeyboardType.Email, error = err("email"))
+                        Field(username, { username = it.trim().take(30) }, "Username", Icons.Default.AccountCircle, error = err("username"),
+                            supporting = "You can also sign in with this. Letters, numbers, dot or underscore.")
+                        if (teacher) Field(bio, { bio = it.take(600) }, "Short introduction", Icons.Default.Description, lines = 3, error = err("bio"))
+                    }
+                }
+                if (teacher) {
+                    if (!showCode) TextButton({ showCode = true }) { Text("I have an academy teacher code") }
+                    AnimatedVisibility(showCode, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+                        Field(code, { code = it }, "Academy teacher code", Icons.Default.Key, imeAction = ImeAction.Done, onIme = { if (check(3)) submit() },
+                            error = err("teacher_code"))
+                    }
+                }
+                Text(
+                    if (teacher) "Teacher accounts are checked by the academy admin before first sign-in."
+                    else "You go straight to your panel. Then choose your class — the academy approves it and assigns your teachers.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
-
-        SectionLabel(if (teacher) "Subjects you teach" else "Subjects you want to study", Icons.AutoMirrored.Filled.MenuBook)
-        subjectGroups.forEach { (group, list) ->
-            if (subjectGroups.size > 1) Text(group, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            ChoiceChips(list, subjects.filter { it in list }) { sel -> subjects = subjects.filterNot { it in list } + sel }
-        }
-        Field(otherSubject, { otherSubject = it }, "Other subjects (optional)", Icons.Default.Add, error = fe["subjects"])
-
-        SectionLabel(if (teacher) "Available timing" else "Feasible timing", Icons.Default.Schedule)
-        ChoiceChips(TIMING_CHOICES, timing) { timing = it }
-        fe["preferred_timing"]?.let { FieldError(it) }
-
-        SectionLabel("A few more details", Icons.Default.Tune)
-        Field(area, { area = it }, "Area / city (optional)", Icons.Default.LocationOn, error = fe["area"])
-        Field(email, { email = it }, "Email (optional)", Icons.Default.AlternateEmail, KeyboardType.Email, error = fe["email"])
-        Field(username, { username = it.trim().take(30) }, "Username (optional)", Icons.Default.AccountCircle, error = fe["username"],
-            supporting = "You can also sign in with this. Letters, numbers, dot or underscore.")
-        if (teacher) {
-            Field(bio, { bio = it.take(600) }, "Short introduction (optional)", Icons.Default.Description, lines = 3, error = fe["bio"])
-        }
-        Field(pw, { pw = it }, "Password (min 8 characters)", Icons.Default.Lock, KeyboardType.Password,
-            if (teacher && showCode) ImeAction.Next else ImeAction.Done, onIme = submit, password = true, error = fe["password"])
-
-        if (teacher) {
-            if (!showCode) {
-                TextButton({ showCode = true }) { Text("I have an academy teacher code") }
-            }
-            AnimatedVisibility(showCode, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
-                Field(code, { code = it }, "Academy teacher code", Icons.Default.Key, imeAction = ImeAction.Done, onIme = submit,
-                    error = fe["teacher_code"])
+        if (local.isNotEmpty()) ErrorBanner("Please check the highlighted fields.") else ErrorBanner(s.error)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (step > 1) TextButton({ step--; local = emptyMap() }) { Text("‹ Back") }
+            Box(Modifier.weight(1f)) {
+                if (step < 3) PrimaryButton("Next", false, Icons.Default.ChevronRight) { if (check(step)) step++ }
+                else PrimaryButton(if (teacher) "Send teacher request" else "Create account", s.busy, Icons.Default.HowToReg) { if (check(3)) submit() }
             }
         }
-        Text(
-            if (teacher) "Teacher accounts are checked by the academy admin before first sign-in."
-            else "You go straight to your panel. Then choose your class — the academy approves it and assigns your teachers.",
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        ErrorBanner(s.error)
-        PrimaryButton(if (teacher) "Send teacher request" else "Create account", s.busy, Icons.Default.HowToReg, submit)
+        Text("* required", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    if (picking) DobPickerDialog(dob, onDismiss = { picking = false }) { dob = it; picking = false }
+}
+
+/** v2.4: "1 About you — 2 … — 3 …" progress bar for the sign-up steps. */
+@Composable
+private fun StepsBar(steps: List<String>, step: Int) {
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        steps.forEachIndexed { i, t ->
+            val on = i + 1 <= step
+            Column(Modifier.weight(1f)) {
+                Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp))
+                    .background(if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant))
+                Spacer(Modifier.height(4.dp))
+                Text("${i + 1}. $t", style = MaterialTheme.typography.labelSmall, maxLines = 1,
+                    fontWeight = if (i + 1 == step) FontWeight.Bold else FontWeight.Normal,
+                    color = if (on) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+private val DOB_SHOWN = java.time.format.DateTimeFormatter.ofPattern("d MMMM yyyy")
+
+/** v2.4: date of birth with a calendar (was a typed YYYY-MM-DD box). Tapping the field opens the picker. */
+@Composable
+private fun DobField(dob: String, error: String?, onPick: () -> Unit, onClear: () -> Unit) {
+    val shown = runCatching { java.time.LocalDate.parse(dob).format(DOB_SHOWN) }.getOrDefault("")
+    val source = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    LaunchedEffect(pressed) { if (pressed) onPick() }
+    OutlinedTextField(shown, {}, readOnly = true, label = { Text("Date of birth (optional)") }, placeholder = { Text("Tap to choose") },
+        leadingIcon = { Icon(Icons.Default.Cake, null) },
+        trailingIcon = {
+            if (dob.isNotBlank()) IconButton(onClear) { Icon(Icons.Default.Close, "Clear date") }
+            else IconButton(onPick) { Icon(Icons.Default.CalendarMonth, "Choose date") }
+        },
+        isError = error != null, supportingText = error?.let { { Text(it) } }, interactionSource = source, singleLine = true,
+        modifier = Modifier.fillMaxWidth())
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DobPickerDialog(current: String, onDismiss: () -> Unit, onPicked: (String) -> Unit) {
+    val utc = java.time.ZoneOffset.UTC
+    val today = java.time.LocalDate.now()
+    val initial = runCatching { java.time.LocalDate.parse(current) }.getOrNull() ?: today.minusYears(12)
+    val state = rememberDatePickerState(
+        initialSelectedDateMillis = initial.atStartOfDay(utc).toInstant().toEpochMilli(),
+        yearRange = (today.year - 80)..today.year,
+        selectableDates = object : SelectableDates {
+            override fun isSelectableDate(utcTimeMillis: Long) = utcTimeMillis <= today.atStartOfDay(utc).toInstant().toEpochMilli()
+            override fun isSelectableYear(year: Int) = year <= today.year
+        },
+    )
+    DatePickerDialog(onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton({
+                state.selectedDateMillis?.let { onPicked(java.time.Instant.ofEpochMilli(it).atZone(utc).toLocalDate().toString()) } ?: onDismiss()
+            }) { Text("OK") }
+        },
+        dismissButton = { TextButton(onDismiss) { Text("Cancel") } }) {
+        DatePicker(state, title = { Text("Date of birth", Modifier.padding(start = 24.dp, top = 16.dp)) })
     }
 }
 

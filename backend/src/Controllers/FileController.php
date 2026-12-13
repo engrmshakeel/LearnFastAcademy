@@ -171,8 +171,8 @@ final class FileController
         $batches = Auth::batchIds($user) ?: [0];
         $in = implode(',', $batches);
         $ok = Db::value(
-            "SELECT 1 FROM materials WHERE file_id = :f AND batch_id IN ($in)
-             UNION SELECT 1 FROM videos WHERE (file_id = :f2 OR thumbnail_file_id = :f3) AND batch_id IN ($in)
+            "SELECT 1 FROM materials WHERE file_id = :f AND batch_id IN ($in) AND is_archived = 0
+             UNION SELECT 1 FROM videos WHERE (file_id = :f2 OR thumbnail_file_id = :f3) AND batch_id IN ($in) AND is_archived = 0
              UNION SELECT 1 FROM assignments WHERE prompt_file_id = :f4 AND batch_id IN ($in)
              LIMIT 1",
             ['f' => $fileId, 'f2' => $fileId, 'f3' => $fileId, 'f4' => $fileId],

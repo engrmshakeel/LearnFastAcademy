@@ -103,8 +103,8 @@ final class StatsController
             $cid = (int) $c['chapter_id'];
             $suggestions[] = [
                 'chapter_id' => $cid, 'chapter' => $c['chapter'], 'subject' => $c['subject'], 'accuracy' => $pct($c),
-                'materials' => Db::all('SELECT id, title, file_id FROM materials WHERE chapter_id = ? ORDER BY seq LIMIT 3', [$cid]),
-                'videos' => Db::all('SELECT id, title FROM videos WHERE chapter_id = ? ORDER BY seq LIMIT 3', [$cid]),
+                'materials' => Db::all('SELECT id, title, file_id FROM materials WHERE chapter_id = ? AND is_archived = 0 ORDER BY seq LIMIT 3', [$cid]),
+                'videos' => Db::all('SELECT id, title FROM videos WHERE chapter_id = ? AND is_archived = 0 ORDER BY seq LIMIT 3', [$cid]),
                 // exact book pages the student got wrong
                 'citations' => Db::all(
                     "SELECT DISTINCT ci.material_id, ci.book_title, ci.page, ci.chapter_label

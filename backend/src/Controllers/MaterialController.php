@@ -18,6 +18,7 @@ final class MaterialController
     public static function index(Request $r): array
     {
         [$where, $p] = Scope::where($r, 'm');
+        if ($r->user['role'] === 'student') $where .= ($where ? ' AND' : 'WHERE') . ' m.is_archived = 0'; // v2.4
         if (!empty($r->query['kind'])) {
             $where .= ($where ? ' AND' : 'WHERE') . ' m.kind = ?';
             $p[] = $r->query['kind'];
@@ -42,6 +43,7 @@ final class MaterialController
     {
         $m = self::find($r->int('id'));
         Auth::assertBatchAccess($r->user, (int) $m['batch_id']);
+        if ($r->user['role'] === 'student' && (int) $m['is_archived']) throw HttpError::notFound('Material'); // v2.4
         return self::map($m, Citations::forOwners('material', [$m['id']])[(int) $m['id']] ?? []);
     }
 
@@ -109,6 +111,7 @@ final class MaterialController
             'file_id' => (int) $m['file_id'], 'size_bytes' => (int) $m['size_bytes'], 'sha256' => $m['sha256'],
             'page_count' => $m['page_count'] !== null ? (int) $m['page_count'] : null,
             'seq' => (int) $m['seq'], 'updated_at' => $m['updated_at'], 'citations' => $citations,
+            'is_archived' => !empty($m['is_archived']), // v2.4
         ];
     }
 }

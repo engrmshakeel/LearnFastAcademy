@@ -1059,3 +1059,21 @@ data class StudentDeleteCounts(
 
 @Serializable
 data class StudentDeletePreview(val id: Long, val name: String, val studentCode: String? = null, val willDelete: StudentDeleteCounts = StudentDeleteCounts())
+
+// ============================================================ v2.4 admin content library
+@Serializable
+data class ContentItem(
+    val type: String, val id: Long, val kind: String = "", val title: String, val description: String? = null, val author: String? = null,
+    val batchId: Long = 0, val batchName: String? = null, val subjectName: String? = null, val chapterTitle: String? = null,
+    val teacherId: Long = 0, val teacherName: String? = null, val createdAt: String? = null, val isArchived: Boolean = false,
+    val fileId: Long = 0, val durationSec: Int? = null, val sizeBytes: Long = 0,
+)
+
+@Serializable
+data class NamedId(val id: Long, val name: String)
+
+@Serializable
+data class ContentPage(
+    val items: List<ContentItem> = emptyList(), val page: Int = 1, val hasMore: Boolean = false, val total: Int = 0,
+    val totalBytes: Long = 0, val archived: Int = 0, val batches: List<NamedId> = emptyList(), val teachers: List<NamedId> = emptyList(),
+)

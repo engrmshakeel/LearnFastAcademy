@@ -18,8 +18,8 @@ android {
         applicationId = "site.learnfastacademy.app"
         minSdk = 24
         targetSdk = 35
-        versionCode = 13
-        versionName = "2.3"
+        versionCode = 14
+        versionName = "2.4"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         // Single switch for the backend on the learnfastacademy.site hosting account
