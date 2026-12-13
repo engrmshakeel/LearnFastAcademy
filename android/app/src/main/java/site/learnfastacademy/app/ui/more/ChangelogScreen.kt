@@ -36,6 +36,11 @@ data class Release(val version: String, val code: Int, val title: String, val ch
 /** In-app change log, newest first. Keep in step with CHANGELOG.md in the repository. */
 object Changelog {
     val releases = listOf(
+        Release("2.3", 13, "Easier clean-up of Education updates", listOf(
+            ChangeKind.NEW to "Admins: delete all approved or all rejected Education updates at once (type DELETE to confirm). Deleted headlines are not collected again.",
+            ChangeKind.NEW to "Admins choose how long approved updates are kept (1 week to 1 year, or always). Pinned updates always stay.",
+            ChangeKind.IMPROVED to "New headlines are now collected automatically every 30 minutes, and the review screen shows when the last check ran.",
+        )),
         Release("2.2", 12, "Read news without leaving the app", listOf(
             ChangeKind.NEW to "Built-in browser: Education updates and links in academy News now open inside the app, with back and forward, reload, share, copy link and a text-size button.",
             ChangeKind.IMPROVED to "\"Open in browser\" is always in the menu. WhatsApp, YouTube, phone and download links still open in the right app on your phone.",

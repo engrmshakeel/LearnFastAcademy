@@ -191,6 +191,11 @@ class EduReviewViewModel @Inject constructor(private val api: LfaApi) : ActionVi
         }
     }
 
+    /** v2.3: delete every approved (or rejected) item; the server needs the typed word DELETE. */
+    fun clearAll(status: String, confirm: String, includePinned: Boolean, done: () -> Unit) = act(null, {
+        safeCall { api.eduClear(buildJsonObject { put("status", status); put("confirm", confirm.trim()); put("include_pinned", includePinned) }) }
+    }) { say("${it.deleted} ${it.status} item(s) deleted"); picked.clear(); queue.refresh(); done() }
+
     fun pin(i: EduItem) = act(if (i.isPinned) "Unpinned" else "Pinned to the top", { safeCall { api.eduUpdate(i.id, buildJsonObject { put("is_pinned", !i.isPinned) }) } }) { queue.refresh() }
 
     fun fetchNow() {
@@ -214,6 +219,8 @@ fun EduReviewScreen(nav: NavHostController, vm: EduReviewViewModel = hiltViewMod
     MessageEffect(msg, snack, vm::clearMessage)
     val ctx = LocalContext.current
     val openLink = site.learnfastacademy.app.ui.browser.rememberLinkOpener() // v2.2: built-in browser
+    var clearing by remember { mutableStateOf<String?>(null) } // v2.3 "approved" / "rejected"
+    clearing?.let { st -> s.data?.let { q -> ClearAllDialog(st, q.counts, onDismiss = { clearing = null }) { word, pinned -> vm.clearAll(st, word, pinned) { clearing = null } } } }
     Scaffold(topBar = { AppTopBar("Review education updates", "Only approved items are shown to everyone", onBack = { nav.popBackStack() }) {
         IconButton({ nav.navigate(EduSourcesRoute) }) { Icon(Icons.Default.Tune, "Sources") }
     } }, snackbarHost = { SnackbarHost(snack) },
@@ -245,9 +252,21 @@ fun EduReviewScreen(nav: NavHostController, vm: EduReviewViewModel = hiltViewMod
                     Spacer(Modifier.width(6.dp)); Text("Check now")
                 }
             }
+            s.data?.let { q ->
+                val n = if (status == "approved") q.counts.approved else q.counts.rejected
+                Text(autoLine(q.autoCheckMinutes, q.lastCheckAt) + when (status) {
+                    "approved" -> " · " + keepLine(q.keepApprovedDays)
+                    "rejected" -> " · Rejected items are deleted automatically after 30 days."
+                    else -> ""
+                }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp))
+                if (status != "pending" && n > 0) TextButton({ clearing = status }, Modifier.padding(horizontal = 8.dp)) {
+                    Icon(Icons.Default.DeleteSweep, null, tint = MaterialTheme.colorScheme.error); Spacer(Modifier.width(6.dp))
+                    Text("Delete all $status ($n)…", color = MaterialTheme.colorScheme.error)
+                }
+            }
             StateContent(s, vm.queue::refresh, isEmpty = { it.items.isEmpty() }, emptyIcon = Icons.Default.FactCheck,
                 emptyTitle = if (status == "pending") "Nothing waiting" else "Nothing here",
-                emptyMessage = if (status == "pending") "New headlines are collected every hour. Tap Check now to look straight away." else null) { q ->
+                emptyMessage = if (status == "pending") "New headlines are collected automatically every ${s.data?.autoCheckMinutes ?: 30} minutes. Tap Check now to look straight away." else null) { q ->
                 LazyColumn(contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 96.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     items(q.items, key = { it.id }) { i ->
                         EduCard(i.copy(categoryLabel = q.categories.firstOrNull { it.key == (vm.categoryOf[i.id] ?: i.category) }?.label ?: i.categoryLabel), extra = {
@@ -290,6 +309,9 @@ class EduSourcesViewModel @Inject constructor(private val api: LfaApi) : ActionV
     val data = Loader(viewModelScope) { safeCall { api.eduSources() } }
     fun toggle(s: EduSource) = act(if (s.isActive) "Switched off" else "Switched on", { safeCall { api.eduUpdateSource(s.id, buildJsonObject { put("is_active", !s.isActive) }) } }) { data.refresh() }
     fun delete(s: EduSource) = act("Source deleted", { safeCall { api.eduDeleteSource(s.id) } }) { data.refresh() }
+    fun saveKeep(days: Int) = act(null, { safeCall { api.eduSaveSettings(buildJsonObject { put("keep_approved_days", days) }) } }) {
+        say("Saved · " + keepLine(it.keepApprovedDays) + if (it.removed > 0) " · ${it.removed} older item(s) deleted now" else ""); data.refresh()
+    }
     fun saveBlocked(words: String) = act("Blocked words saved", { safeCall { api.eduSaveSettings(buildJsonObject { put("blocked_words", words) }) } }) { data.refresh() }
     fun add(name: String, search: String, url: String, lang: String, category: String, eduOnly: Boolean, done: () -> Unit) = act(null, {
         safeCall { api.eduAddSource(buildJsonObject {
@@ -306,7 +328,7 @@ fun EduSourcesScreen(nav: NavHostController, vm: EduSourcesViewModel = hiltViewM
     MessageEffect(msg, snack, vm::clearMessage)
     var adding by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf<EduSource?>(null) }
-    Scaffold(topBar = { AppTopBar("News sources", "English and Urdu, read every hour", onBack = { nav.popBackStack() }) },
+    Scaffold(topBar = { AppTopBar("News sources", "English and Urdu, read every 30 minutes", onBack = { nav.popBackStack() }) },
         floatingActionButton = { ExtendedFloatingActionButton(onClick = { adding = true }, icon = { Icon(Icons.Default.Add, null) }, text = { Text("Add source") }) },
         snackbarHost = { SnackbarHost(snack) }) { pad ->
         StateContent(s, vm.data::refresh, Modifier.padding(pad), isEmpty = { false }) { d ->
@@ -336,6 +358,24 @@ fun EduSourcesScreen(nav: NavHostController, vm: EduSourcesViewModel = hiltViewM
                         OutlinedTextField(blocked, { blocked = it }, label = { Text("Never collect headlines with these words") }, placeholder = { Text("e.g. betting, casino") },
                             supportingText = { Text("Separate with commas. English or Urdu.") }, minLines = 2, modifier = Modifier.fillMaxWidth())
                         FilledTonalButton({ vm.saveBlocked(blocked) }, enabled = blocked != d.blockedWords) { Text("Save") }
+                    }
+                }
+                item { // v2.3
+                    var keep by remember(d.keepApprovedDays) { mutableIntStateOf(d.keepApprovedDays) }
+                    var open by remember { mutableStateOf(false) }
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Automatic clean-up", style = MaterialTheme.typography.titleSmall)
+                        Text(autoLine(d.autoCheckMinutes, d.lastCheckAt), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Delete approved updates after", style = MaterialTheme.typography.bodyMedium)
+                        Box {
+                            OutlinedButton({ open = true }) { Text(keepLabel(keep)); Icon(Icons.Default.ArrowDropDown, null) }
+                            DropdownMenu(open, { open = false }) {
+                                d.keepChoices.forEach { k -> DropdownMenuItem({ Text(keepLabel(k)) }, onClick = { keep = k; open = false }) }
+                            }
+                        }
+                        Text("Counted from the day an item was approved. Pinned items always stay. Waiting and rejected items are deleted after 30 days.",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        FilledTonalButton({ vm.saveKeep(keep) }, enabled = keep != d.keepApprovedDays) { Text("Save") }
                     }
                 }
             }
@@ -436,4 +476,37 @@ fun EduHomeCarousel(onSeeAll: () -> Unit, modifier: Modifier = Modifier, vm: Edu
             }
         }
     }
+}
+
+
+// ============================================================ v2.3 automatic collection and clean-up
+private fun autoLine(minutes: Int, last: String?) =
+    "Checked automatically every $minutes minutes" + (last?.let { " · last check ${Dates.day(it)}" } ?: "")
+
+private fun keepLabel(d: Int) = when (d) { 0 -> "Keep them (never delete)"; 7 -> "7 days (1 week)"; 365 -> "365 days (1 year)"; else -> "$d days" }
+
+private fun keepLine(d: Int) = if (d == 0) "Approved updates are kept until you delete them"
+    else "Approved updates are deleted automatically $d days after approval (pinned ones stay)"
+
+/** Typed confirmation for "Delete all approved / rejected" (owner's rule: destructive actions need a typed word). */
+@Composable
+private fun ClearAllDialog(status: String, counts: site.learnfastacademy.app.domain.model.EduCounts, onDismiss: () -> Unit, onConfirm: (word: String, includePinned: Boolean) -> Unit) {
+    var word by remember { mutableStateOf("") }
+    var pinned by remember { mutableStateOf(false) }
+    val pinnedCount = if (status == "approved") counts.approvedPinned else 0
+    val n = if (status == "approved") counts.approved - (if (pinned) 0 else pinnedCount) else counts.rejected
+    AlertDialog(onDismissRequest = onDismiss, title = { Text("Delete all $status updates?") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("This removes $n $status item(s)" + (if (status == "approved") " from News for everyone" else "") +
+                    ". It cannot be undone. The same headlines will not be collected again.")
+                if (pinnedCount > 0) Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(pinned, { pinned = it }); Text("Also delete the $pinnedCount pinned item(s)")
+                }
+                OutlinedTextField(word, { word = it }, label = { Text("Type DELETE to confirm") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            }
+        },
+        confirmButton = { Button({ onConfirm(word, pinned) }, enabled = word.trim() == "DELETE",
+            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)) { Text("Delete") } },
+        dismissButton = { TextButton(onDismiss) { Text("Cancel") } })
 }

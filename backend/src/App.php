@@ -103,6 +103,7 @@ final class App
         $r->get('/edu-news', [C\EduNewsController::class, 'index']);
         $r->get('/admin/edu-news', [C\EduNewsController::class, 'queue'], 'admin');
         $r->post('/admin/edu-news/decide', [C\EduNewsController::class, 'decide'], 'admin');
+        $r->post('/admin/edu-news/clear', [C\EduNewsController::class, 'clear'], 'admin'); // v2.3
         $r->patch('/admin/edu-news/{id}', [C\EduNewsController::class, 'update'], 'admin');
         $r->get('/admin/edu-sources', [C\EduNewsController::class, 'sources'], 'admin');
         $r->post('/admin/edu-sources', [C\EduNewsController::class, 'createSource'], 'admin');

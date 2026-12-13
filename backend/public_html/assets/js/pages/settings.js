@@ -1,6 +1,6 @@
-import { html, mount, $, post, patch, toast, session, signOut, applyTheme, showFormError, clearFormErrors, logo, VERSION } from '../core.js?v=27';
-import { header, state, isTeacher, roleLabel } from '../app.js?v=27';
-import { input } from './_ui.js?v=27';
+import { html, mount, $, post, patch, toast, session, signOut, applyTheme, showFormError, clearFormErrors, logo, VERSION } from '../core.js?v=28';
+import { header, state, isTeacher, roleLabel } from '../app.js?v=28';
+import { input } from './_ui.js?v=28';
 
 const CREDITS = { by: 'Muhammad Shakeel', phone: '0300-4097608', phoneDial: '+923004097608', whatsapp: '0300-4097608', whatsappIntl: '923004097608', email: 'engrshakeel78@gmail.com' };
 
@@ -79,6 +79,11 @@ export async function settings({ el }) {
 }
 
 const LOG = [
+  ['Version 2.3', 'versionCode 13 · app and website', [
+    'Admins can delete all approved or all rejected Education updates at once (type DELETE to confirm); deleted headlines are not collected again.',
+    'Admins choose how long approved updates are kept (1 week to 1 year, or always). Pinned updates always stay.',
+    'New headlines are collected automatically every 30 minutes; the review page shows the last check.',
+  ]],
   ['Version 2.2', 'versionCode 12 · Android app', [
     'Built-in browser in the app: Education updates and links in academy News open inside the app, with back, forward, reload, share, copy link, text size and Open in browser.',
   ]],

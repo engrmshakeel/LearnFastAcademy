@@ -1,13 +1,13 @@
-import { html, mount, $, get, post, put, patch, del, modal, toast, confirmBox, ago, fmtDate, session, showFormError, clearFormErrors } from '../core.js?v=27';
-import { header, isAdmin, isMainAdmin, empty, route, roleLabel, nav, loadSession, state, can } from '../app.js?v=27';
-import { urlTabs, onClick } from './_ui.js?v=27';
-import { enrolmentsTab } from './courses.js?v=27';
-import { loadAcademy } from './payment.js?v=27';
-import { requestsTab } from './requests.js?v=27';
-import { paymentsTab } from './fees.js?v=27';
-import { integrationsTab } from './integrations.js?v=27';
-import { loginDetails } from './people.js?v=27';
-import { teachersTab } from './teachers.js?v=27';
+import { html, mount, $, get, post, put, patch, del, modal, toast, confirmBox, ago, fmtDate, session, showFormError, clearFormErrors } from '../core.js?v=28';
+import { header, isAdmin, isMainAdmin, empty, route, roleLabel, nav, loadSession, state, can } from '../app.js?v=28';
+import { urlTabs, onClick } from './_ui.js?v=28';
+import { enrolmentsTab } from './courses.js?v=28';
+import { loadAcademy } from './payment.js?v=28';
+import { requestsTab } from './requests.js?v=28';
+import { paymentsTab } from './fees.js?v=28';
+import { integrationsTab } from './integrations.js?v=28';
+import { loginDetails } from './people.js?v=28';
+import { teachersTab } from './teachers.js?v=28';
 
 const RULES = [
   ['student_signup_enabled', 'Student sign-up', 'New students can create an account on the website and app.'],

@@ -36,7 +36,30 @@ final class EduNewsController
             . ' ORDER BY ' . ($status === 'pending' ? 'COALESCE(i.published_at, i.created_at) DESC' : 'i.is_pinned DESC, i.decided_at DESC') . ', i.id DESC LIMIT 200', $args);
         $counts = ['pending' => 0, 'approved' => 0, 'rejected' => 0];
         foreach (Db::all('SELECT status, COUNT(*) AS n FROM edu_items GROUP BY status') as $c) $counts[$c['status']] = (int) $c['n'];
-        return ['categories' => self::categoryList(), 'counts' => $counts, 'items' => array_map([self::class, 'map'], $rows)];
+        $counts['approved_pinned'] = (int) Db::value("SELECT COUNT(*) FROM edu_items WHERE status = 'approved' AND is_pinned = 1"); // v2.3
+        return ['categories' => self::categoryList(), 'counts' => $counts, 'items' => array_map([self::class, 'map'], $rows)] + self::autoInfo();
+    }
+
+    /**
+     * v2.3 POST /admin/edu-news/clear {status: approved|rejected, confirm: "DELETE", include_pinned?} — deletes every approved
+     * (or rejected) item at once. Typed confirmation; the links are remembered so the next collection does not bring them back.
+     */
+    public static function clear(Request $r): array
+    {
+        Perms::require($r->user, 'news.manage');
+        $d = V::check($r->body(), ['status' => 'required|in:approved,rejected', 'confirm' => 'required|max:20', 'include_pinned' => 'bool']);
+        if (trim((string) $d['confirm']) !== 'DELETE') throw new HttpError(409, 'confirm_delete', 'Type DELETE in capital letters to confirm.');
+        $pinned = $d['status'] === 'approved' && !empty($d['include_pinned']);
+        $n = EduNews::remove('status = ?' . ($d['status'] === 'approved' && !$pinned ? ' AND is_pinned = 0' : ''), [$d['status']]);
+        Audit::log($r->user, 'edu_news.clear', 'edu_news', null, ['status' => $d['status'], 'deleted' => $n, 'include_pinned' => $pinned]);
+        return ['deleted' => $n, 'status' => $d['status']];
+    }
+
+    /** Collection schedule and clean-up rule, shown on the admin screens. */
+    private static function autoInfo(): array
+    {
+        return ['auto_check_minutes' => EduNews::AUTO_CHECK_MINUTES, 'last_check_at' => Db::value('SELECT MAX(last_fetched_at) FROM edu_sources WHERE is_active = 1'),
+            'keep_approved_days' => EduNews::keepApprovedDays(), 'keep_choices' => EduNews::KEEP_CHOICES];
     }
 
     /** POST /admin/edu-news/decide {approve:[ids], reject:[ids], categories:{id: category}} */
@@ -91,7 +114,7 @@ final class EduNewsController
     public static function sources(Request $r): array
     {
         Perms::require($r->user, 'news.manage');
-        return ['categories' => self::categoryList(), 'blocked_words' => Settings::text('edu_blocked_words'),
+        return self::autoInfo() + ['categories' => self::categoryList(), 'blocked_words' => Settings::text('edu_blocked_words'),
             'sources' => array_map([self::class, 'mapSource'], Db::all('SELECT s.*, (SELECT COUNT(*) FROM edu_items i WHERE i.source_id = s.id AND i.status = \'pending\') AS pending
                 FROM edu_sources s ORDER BY s.is_active DESC, s.lang, s.name'))];
     }
@@ -131,7 +154,7 @@ final class EduNewsController
         return null;
     }
 
-    /** POST /admin/edu-fetch {source_id?} — read the sources now instead of waiting for the hourly run. */
+    /** POST /admin/edu-fetch {source_id?} — read the sources now instead of waiting for the automatic run (every 30 minutes). */
     public static function fetchNow(Request $r): array
     {
         Perms::require($r->user, 'news.manage');
@@ -140,14 +163,24 @@ final class EduNewsController
         return EduNews::fetchAll($sid ?: null, 45);
     }
 
-    /** PUT /admin/edu-settings {blocked_words} — words or phrases (comma or new line) that are never collected. */
+    /**
+     * PUT /admin/edu-settings {blocked_words?, keep_approved_days?} — words never collected (comma or new line), and (v2.3)
+     * how many days approved updates are kept (0 = keep). A shorter period is applied straight away.
+     */
     public static function saveSettings(Request $r): array
     {
         Perms::require($r->user, 'news.manage');
-        $d = V::check($r->body(), ['blocked_words' => 'max:3000']);
-        Settings::setText(['edu_blocked_words' => (string) ($d['blocked_words'] ?? '')]);
-        Audit::log($r->user, 'edu_news.settings', 'settings', null, ['blocked_words' => true]);
-        return ['blocked_words' => Settings::text('edu_blocked_words')];
+        $b = $r->body();
+        $d = V::check($b, ['blocked_words' => 'max:3000', 'keep_approved_days' => 'int']);
+        $set = [];
+        if (array_key_exists('blocked_words', $b)) $set['edu_blocked_words'] = (string) ($d['blocked_words'] ?? '');
+        if (array_key_exists('keep_approved_days', $b)) $set['edu_keep_approved_days'] = (string) (int) $b['keep_approved_days'];
+        if (!$set) throw HttpError::validation(['keep_approved_days' => 'Nothing to save.']);
+        Settings::setText($set);
+        $removed = isset($set['edu_keep_approved_days']) ? EduNews::housekeep() : 0;
+        Audit::log($r->user, 'edu_news.settings', 'settings', null, ['blocked_words' => isset($set['edu_blocked_words']),
+            'keep_approved_days' => isset($set['edu_keep_approved_days']) ? (int) $set['edu_keep_approved_days'] : null, 'removed' => $removed]);
+        return ['blocked_words' => Settings::text('edu_blocked_words'), 'keep_approved_days' => EduNews::keepApprovedDays(), 'removed' => $removed];
     }
 
     // ------------------------------------------------------------------ helpers

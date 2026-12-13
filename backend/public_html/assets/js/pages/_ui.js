@@ -1,5 +1,5 @@
 // Small building blocks shared by page modules.
-import { html, $, $$, get } from '../core.js?v=27';
+import { html, $, $$, get } from '../core.js?v=28';
 
 /** Tabs that are part of the URL (?tab=…) so every tab has its own permalink. */
 export function urlTabs(tabs, current) {

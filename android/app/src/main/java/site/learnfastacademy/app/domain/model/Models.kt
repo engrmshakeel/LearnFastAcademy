@@ -1009,10 +1009,17 @@ data class EduItem(
 data class EduPage(val categories: List<EduCategory> = emptyList(), val items: List<EduItem> = emptyList(), val page: Int = 1, val hasMore: Boolean = false)
 
 @Serializable
-data class EduCounts(val pending: Int = 0, val approved: Int = 0, val rejected: Int = 0)
+data class EduCounts(val pending: Int = 0, val approved: Int = 0, val rejected: Int = 0, val approvedPinned: Int = 0)
 
 @Serializable
-data class EduQueue(val categories: List<EduCategory> = emptyList(), val counts: EduCounts = EduCounts(), val items: List<EduItem> = emptyList())
+data class EduQueue(
+    val categories: List<EduCategory> = emptyList(), val counts: EduCounts = EduCounts(), val items: List<EduItem> = emptyList(),
+    // v2.3 automatic collection and clean-up
+    val autoCheckMinutes: Int = 30, val lastCheckAt: String? = null, val keepApprovedDays: Int = 120,
+)
+
+@Serializable
+data class EduCleared(val deleted: Int = 0, val status: String = "")
 
 @Serializable
 data class EduDecision(val approved: Int = 0, val rejected: Int = 0)
@@ -1028,13 +1035,17 @@ data class EduSource(
 )
 
 @Serializable
-data class EduSources(val categories: List<EduCategory> = emptyList(), val blockedWords: String = "", val sources: List<EduSource> = emptyList())
+data class EduSources(
+    val categories: List<EduCategory> = emptyList(), val blockedWords: String = "", val sources: List<EduSource> = emptyList(),
+    val autoCheckMinutes: Int = 30, val lastCheckAt: String? = null, // v2.3
+    val keepApprovedDays: Int = 120, val keepChoices: List<Int> = listOf(7, 15, 30, 60, 90, 120, 180, 365, 0),
+)
 
 @Serializable
 data class EduSourceAdded(val source: EduSource, val new: Int = 0)
 
 @Serializable
-data class EduSettings(val blockedWords: String = "")
+data class EduSettings(val blockedWords: String = "", val keepApprovedDays: Int = 120, val removed: Int = 0)
 
 // ---------------------------------------------------------------- v2.1 students: sign-in details and delete preview
 @Serializable

@@ -780,3 +780,10 @@ CREATE TABLE IF NOT EXISTS edu_items (
   INDEX idx_edu_created (created_at),
   FOREIGN KEY (source_id) REFERENCES edu_sources(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- v2.3: links of deleted Education updates, so the collector does not bring them back (kept 60 days)
+CREATE TABLE IF NOT EXISTS edu_removed (
+  url_hash   CHAR(40) NOT NULL PRIMARY KEY,
+  removed_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX (removed_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

@@ -1,8 +1,8 @@
 // v2.0 Education updates: headlines from English and Urdu news feeds (jobs, admissions, tests, scholarships, results,
 // education policy, tech). Review is mandatory: students see only what an admin approved. Tapping opens the source website.
-import { html, mount, $, get, post, patch, put, del, toast, fmtDate, ago, confirmBox, modal } from '../core.js?v=27';
-import { header, empty, route, nav, isAdmin, can } from '../app.js?v=27';
-import { onClick, input } from './_ui.js?v=27';
+import { html, mount, $, get, post, patch, put, del, toast, fmtDate, ago, confirmBox, modal } from '../core.js?v=28';
+import { header, empty, route, nav, isAdmin, can } from '../app.js?v=28';
+import { onClick, input } from './_ui.js?v=28';
 
 const A = '/app';
 const canReview = () => isAdmin() && can('news.manage');
@@ -59,9 +59,12 @@ export async function eduReview({ el, query }) {
     <div class="row wrap" style="margin:10px 0">
       ${status === 'pending' && r.items.length ? html`<label class="check"><input type="checkbox" id="all"> Select all</label>
         <button class="btn sm" id="okSel">✓ Approve selected</button><button class="btn ghost sm" id="noSel" style="color:var(--error)">Reject selected</button>` : ''}
-      <button class="btn tonal sm" id="fetch">⟳ Check sources now</button><span class="small muted grow" id="fst"></span></div>
+      <button class="btn tonal sm" id="fetch">⟳ Check sources now</button>
+      ${status !== 'pending' && c[status] ? html`<button class="btn ghost sm" id="clear" style="color:var(--error)">🗑 Delete all ${status} (${c[status]})…</button>` : ''}
+      <span class="small muted grow" id="fst"></span></div>
+    <p class="small muted" style="margin:0 0 10px">${autoLine(r)}${status === 'approved' ? html` · ${keepLine(r.keep_approved_days)} · <a href="${A}/news/sources#cleanup" data-link>Change</a>` : ''}${status === 'rejected' ? ' · Rejected items are deleted automatically after 30 days.' : ''}</p>
     ${r.items.length ? html`<div class="stack">${r.items.map((i) => card(i, true))}</div>`
-      : empty(status === 'pending' ? '✅' : '🗂', status === 'pending' ? 'Nothing waiting' : 'Nothing here', status === 'pending' ? 'New headlines are collected every hour. Use "Check sources now" to look straight away.' : '')}`);
+      : empty(status === 'pending' ? '✅' : '🗂', status === 'pending' ? 'Nothing waiting' : 'Nothing here', status === 'pending' ? `New headlines are collected automatically every ${r.auto_check_minutes || 30} minutes. Use "Check sources now" to look straight away.` : '')}`);
   const picked = () => [...el.querySelectorAll('[data-pick]:checked')].map((x) => Number(x.dataset.pick));
   const cats = (ids) => Object.fromEntries(ids.map((id) => [id, el.querySelector(`[data-cat="${id}"]`)?.value]).filter(([, v]) => v));
   const decide = async (approve, reject) => {
@@ -75,6 +78,7 @@ export async function eduReview({ el, query }) {
   onClick(el, '[data-ok]', (d) => decide([Number(d.ok)], []));
   onClick(el, '[data-no]', (d) => decide([], [Number(d.no)]));
   onClick(el, '[data-pin]', async (d) => { const i = r.items.find((x) => String(x.id) === d.pin); await patch(`/admin/edu-news/${i.id}`, { is_pinned: !i.is_pinned }); route(); });
+  $('#clear', el)?.addEventListener('click', () => clearAll(status, c));
   $('#fetch', el).addEventListener('click', async (e) => {
     e.target.disabled = true; $('#fst', el).textContent = 'Reading the news sources… (up to a minute)';
     try { const f = await post('/admin/edu-fetch', {}); toast(`${f.new} new item(s) from ${f.sources} source(s)${f.errors.length ? ` · ${f.errors.length} source(s) had a problem` : ''}`); route(); }
@@ -82,13 +86,32 @@ export async function eduReview({ el, query }) {
   });
 }
 
+// v2.3 automatic collection and clean-up
+const autoLine = (r) => `Checked automatically every ${r.auto_check_minutes || 30} minutes${r.last_check_at ? ` · last check ${ago(r.last_check_at)}` : ''}`;
+const keepLabel = (d) => (d === 0 ? 'Keep them (never delete)' : d === 7 ? '7 days (1 week)' : d === 365 ? '365 days (1 year)' : `${d} days`);
+const keepLine = (d) => (d === 0 ? 'Approved updates are kept until you delete them' : `Approved updates are deleted automatically ${d} days after approval (pinned ones stay)`);
+
+/** v2.3 "Delete all approved / rejected": typed confirmation; the links are remembered so they are not collected again. */
+function clearAll(status, c) {
+  const pinned = status === 'approved' ? c.approved_pinned || 0 : 0;
+  modal({ title: `Delete all ${status} updates?`, submit: 'Delete', danger: true,
+    body: html`<p>This removes <b>${status === 'approved' ? c.approved - pinned : c[status]}</b> ${status} item(s)${status === 'approved' ? ' from News for everyone' : ''}. It cannot be undone.
+        The same headlines will not be collected again.</p>
+      ${pinned ? html`<label class="check"><input type="checkbox" name="include_pinned"> Also delete the ${pinned} pinned item(s)</label>` : ''}
+      <label class="field"><span>Type <b>DELETE</b> to confirm</span><input class="input" name="confirm" autocomplete="off" required pattern="DELETE"></label>`,
+    onSubmit: async (fd) => {
+      const res = await post('/admin/edu-news/clear', { status, confirm: fd.get('confirm'), include_pinned: fd.get('include_pinned') === 'on' });
+      toast(`${res.deleted} ${status} item(s) deleted`); route();
+    } });
+}
+
 /** /app/news/sources — news feeds, Google News searches and blocked words. */
 export async function eduSources({ el }) {
-  header({ title: 'Education update sources', sub: 'English and Urdu news feeds, read every hour', back: '/news/review' });
+  header({ title: 'Education update sources', sub: 'English and Urdu news feeds, read every 30 minutes', back: '/news/review' });
   if (!canReview()) { mount(el, empty('🔒', 'Not allowed', 'You need the "Post News" permission.')); return; }
   const r = await get('/admin/edu-sources');
   const catName = (k) => r.categories.find((c) => c.key === k)?.label || 'Automatic';
-  mount(el, html`<div class="row wrap" style="margin-bottom:12px"><button class="btn" id="addS">＋ Add a source</button></div>
+  mount(el, html`<div class="row wrap" style="margin-bottom:12px"><button class="btn" id="addS">＋ Add a source</button><span class="small muted">${autoLine(r)}</span></div>
     <div class="card flush">${r.sources.map((s) => html`<div class="li" style="align-items:flex-start">
       <div class="bub sm ${s.is_active ? (s.last_status?.startsWith('error') ? 'rose' : 'mint') : ''}">${s.lang === 'ur' ? 'اردو' : 'EN'}</div>
       <div class="grow" style="min-width:0"><div class="t" dir="auto">${s.name}${s.is_active ? '' : html` <span class="badge">Off</span>`}</div>
@@ -99,7 +122,17 @@ export async function eduSources({ el }) {
     <div class="sec">Blocked words</div>
     <form class="card stack" id="bw"><label class="field"><span>Headlines containing any of these words are never collected</span>
       <textarea class="input" name="blocked_words" rows="3" placeholder="e.g. betting, casino">${r.blocked_words || ''}</textarea>
-      <div class="hint">Separate with commas or new lines. English or Urdu.</div></label><div><button class="btn tonal">Save</button></div></form>`);
+      <div class="hint">Separate with commas or new lines. English or Urdu.</div></label><div><button class="btn tonal">Save</button></div></form>
+    <div class="sec" id="cleanup">Automatic clean-up</div>
+    <form class="card stack" id="keep"><label class="field"><span>Delete approved updates after</span>
+      <select class="input" name="days">${(r.keep_choices || [7, 15, 30, 60, 90, 120, 180, 365, 0]).map((d) => html`<option value="${d}" ${d === r.keep_approved_days ? 'selected' : ''}>${keepLabel(d)}</option>`)}</select>
+      <div class="hint">Counted from the day an item was approved. Pinned items always stay. Waiting and rejected items are deleted after 30 days.</div></label>
+      <div><button class="btn tonal">Save</button></div></form>`);
+  $('#keep', el).addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const res = await put('/admin/edu-settings', { keep_approved_days: Number(e.target.days.value) });
+    toast(`Saved · ${keepLine(res.keep_approved_days)}${res.removed ? ` · ${res.removed} older item(s) deleted now` : ''}`);
+  });
   onClick(el, '[data-flip]', async (d) => { const s = r.sources.find((x) => String(x.id) === d.flip); await patch(`/admin/edu-sources/${s.id}`, { is_active: !s.is_active }); route(); });
   onClick(el, '[data-del]', async (d) => {
     const s = r.sources.find((x) => String(x.id) === d.del);

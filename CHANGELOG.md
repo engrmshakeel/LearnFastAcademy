@@ -1,5 +1,18 @@
 # Changelog
 
+## Version 2.3 (versionCode 13)
+
+- **Delete all approved / all rejected Education updates** (web Review page and app Review screen, `news.manage`):
+  `POST /admin/edu-news/clear {status, confirm:"DELETE", include_pinned?}`; typed confirmation; pinned items are kept unless
+  ticked; audit `edu_news.clear`.
+- **Deleted headlines are not collected again**: new table `edu_removed` (`cron/migrate_v23.php`) remembers the links of
+  deleted items for 60 days; the collector skips them. The automatic clean-up uses it too.
+- **Keep approved updates for …** (Sources page → Automatic clean-up): 7, 15, 30, 60, 90, 120 (default), 180, 365 days or
+  always; counted from approval; pinned always stay. Text setting `edu_keep_approved_days`; `PUT /admin/edu-settings
+  {keep_approved_days}` applies a shorter period straight away and reports how many were removed.
+- **Collection every 30 minutes** (Hostinger cron `17,47 * * * *`, was hourly). `GET /admin/edu-news` and `/admin/edu-sources`
+  return `auto_check_minutes`, `last_check_at`, `keep_approved_days` (and `keep_choices`); `counts.approved_pinned`.
+
 ## Version 2.2 (versionCode 12)
 
 - **Built-in browser (Android)**: Education updates (list, Home carousel, admin review) and links inside academy News posts

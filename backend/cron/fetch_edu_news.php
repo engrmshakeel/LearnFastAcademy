@@ -1,6 +1,6 @@
 <?php
 /**
- * v2.0 Education updates — run every hour by a Hostinger cron job (CLI only):
+ * v2.0 Education updates — run every 30 minutes (v2.3; minutes 17 and 47) by a Hostinger cron job (CLI only):
  *   /usr/bin/php /home/u428219400/domains/learnfastacademy.site/public_html/_app/cron/fetch_edu_news.php
  * Reads the active news sources and queues new headlines for admin review. Nothing is published automatically.
  */

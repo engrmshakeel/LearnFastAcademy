@@ -1,0 +1,88 @@
+{
+ "categories": [
+  {
+   "key": "jobs",
+   "label": "Jobs"
+  },
+  {
+   "key": "admissions",
+   "label": "Admissions"
+  },
+  {
+   "key": "tests",
+   "label": "Tests"
+  },
+  {
+   "key": "scholarships",
+   "label": "Scholarships"
+  },
+  {
+   "key": "results",
+   "label": "Results"
+  },
+  {
+   "key": "policy",
+   "label": "Education Policy"
+  },
+  {
+   "key": "tech",
+   "label": "Tech"
+  },
+  {
+   "key": "general",
+   "label": "Education"
+  }
+ ],
+ "counts": {
+  "pending": 0,
+  "approved": 2,
+  "rejected": 0,
+  "approved_pinned": 1
+ },
+ "items": [
+  {
+   "id": 13,
+   "title": "Approved pinned two",
+   "summary": null,
+   "url": "https://example.org/2",
+   "image_url": null,
+   "source_name": "Dawn",
+   "lang": "en",
+   "category": "jobs",
+   "category_label": "Jobs",
+   "status": "approved",
+   "is_pinned": true,
+   "published_at": null,
+   "created_at": "2026-12-13 14:08:06"
+  },
+  {
+   "id": 15,
+   "title": "Approved four",
+   "summary": null,
+   "url": "https://example.org/4",
+   "image_url": null,
+   "source_name": "Dawn",
+   "lang": "en",
+   "category": "jobs",
+   "category_label": "Jobs",
+   "status": "approved",
+   "is_pinned": false,
+   "published_at": null,
+   "created_at": "2026-12-13 14:08:23"
+  }
+ ],
+ "auto_check_minutes": 30,
+ "last_check_at": null,
+ "keep_approved_days": 30,
+ "keep_choices": [
+  7,
+  15,
+  30,
+  60,
+  90,
+  120,
+  180,
+  365,
+  0
+ ]
+}

@@ -53,6 +53,7 @@ interface LfaApi {
                                          @Query("q") q: String? = null, @Query("page") page: Int = 1, @Query("limit") limit: Int? = null): EduPage
     @GET("admin/edu-news") suspend fun eduQueue(@Query("status") status: String, @Query("lang") lang: String? = null): EduQueue
     @POST("admin/edu-news/decide") suspend fun eduDecide(@Body body: JsonObject): EduDecision
+    @POST("admin/edu-news/clear") suspend fun eduClear(@Body body: JsonObject): EduCleared // v2.3
     @PATCH("admin/edu-news/{id}") suspend fun eduUpdate(@Path("id") id: Long, @Body body: JsonObject): EduItem
     @GET("admin/edu-sources") suspend fun eduSources(): EduSources
     @POST("admin/edu-sources") suspend fun eduAddSource(@Body body: JsonObject): EduSourceAdded

@@ -118,6 +118,16 @@ class ApiContractTest {
         assertTrue(decode("v21_edu_carousel", EduPage.serializer()).items.size <= 10)
     }
 
+    /** v2.3: Education updates clean-up — schedule, keep period, delete all. */
+    @Test fun v23() {
+        val q = decode("v23_edu_queue", EduQueue.serializer())
+        assertTrue(q.autoCheckMinutes == 30 && q.keepApprovedDays == 30 && q.counts.approvedPinned >= 1 && q.counts.approved >= q.counts.approvedPinned)
+        val s = decode("v23_edu_sources", EduSources.serializer())
+        assertTrue(s.autoCheckMinutes == 30 && 0 in s.keepChoices && s.keepChoices.size == 9)
+        assertEquals(120, decode("v23_edu_settings", EduSettings.serializer()).keepApprovedDays)
+        assertEquals("rejected", decode("v23_edu_cleared", EduCleared.serializer()).status)
+    }
+
     @Test fun authAndProfile() {
         val t = decode("login", AuthTokens.serializer())
         assertEquals(Role.teacher, t.user.role)

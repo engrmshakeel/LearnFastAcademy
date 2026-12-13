@@ -84,9 +84,7 @@ final class EduNews
                 Db::exec('UPDATE edu_sources SET last_fetched_at = NOW(), last_status = ?, last_new = 0 WHERE id = ?', ['error · ' . $msg, $src['id']]);
             }
         }
-        // Housekeeping: undecided or rejected items go after 30 days, approved ones after 120 days (pinned stay).
-        Db::exec("DELETE FROM edu_items WHERE status IN ('pending','rejected') AND created_at < NOW() - INTERVAL 30 DAY");
-        Db::exec("DELETE FROM edu_items WHERE status = 'approved' AND is_pinned = 0 AND COALESCE(published_at, created_at) < NOW() - INTERVAL 120 DAY");
+        self::housekeep();
         return ['sources' => $done, 'new' => $new, 'errors' => $errors];
     }
 
@@ -169,6 +167,42 @@ final class EduNews
         return $out;
     }
 
+    /** v2.3: choices for "delete approved updates after … days" (0 = keep them). */
+    public const KEEP_CHOICES = [7, 15, 30, 60, 90, 120, 180, 365, 0];
+    /** Collection runs every 30 minutes (Hostinger cron job, minutes 17 and 47). Shown to admins. */
+    public const AUTO_CHECK_MINUTES = 30;
+
+    public static function keepApprovedDays(): int
+    {
+        $d = (int) Settings::text('edu_keep_approved_days');
+        return in_array($d, self::KEEP_CHOICES, true) ? $d : 120;
+    }
+
+    /**
+     * v2.3: deletes items and remembers their links (edu_removed), so the next collection does not bring them back.
+     * @param string $where SQL condition on edu_items
+     */
+    public static function remove(string $where, array $args = []): int
+    {
+        Db::exec("INSERT IGNORE INTO edu_removed (url_hash) SELECT url_hash FROM edu_items WHERE $where", $args);
+        return Db::exec("DELETE FROM edu_items WHERE $where", $args);
+    }
+
+    /**
+     * Housekeeping after every collection: undecided or rejected items go after 30 days; approved ones after the admin's
+     * chosen period (default 120 days, pinned stay). Remembered links are forgotten after 60 days, when feeds no longer
+     * list them (items older than 30 days are never collected).
+     * @return int approved items removed
+     */
+    public static function housekeep(): int
+    {
+        self::remove("status IN ('pending','rejected') AND created_at < NOW() - INTERVAL 30 DAY");
+        $days = self::keepApprovedDays();
+        $n = $days > 0 ? self::remove("status = 'approved' AND is_pinned = 0 AND COALESCE(decided_at, published_at, created_at) < NOW() - INTERVAL $days DAY") : 0;
+        Db::exec('DELETE FROM edu_removed WHERE removed_at < NOW() - INTERVAL 60 DAY');
+        return $n;
+    }
+
     private static function store(array $src, array $it, array $blocked): bool
     {
         $hash = sha1($it['url']);
@@ -181,6 +215,7 @@ final class EduNews
         // Google News titles end with " - Source name"
         if (str_contains($it['url'], 'news.google.com') && preg_match('/^(.*\S)\s+-\s+([^-]{2,60})$/u', $title, $m)) { $title = $m[1]; $sourceName = $m[2]; }
         if (Db::value('SELECT 1 FROM edu_items WHERE url_hash = ? OR (title = ? AND created_at > NOW() - INTERVAL 7 DAY) LIMIT 1', [$hash, $title])) return false;
+        if (Db::value('SELECT 1 FROM edu_removed WHERE url_hash = ?', [$hash])) return false; // v2.3: deleted by an admin
         Db::exec('INSERT INTO edu_items (source_id, url_hash, title, summary, url, image_url, source_name, lang, category, published_at)
                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', [
             $src['id'], $hash, $title, $it['summary'] ?: null, $it['url'], $it['image'], $sourceName ?? self::displayName((string) $src['name']),

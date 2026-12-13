@@ -22,8 +22,8 @@ final class MetaController
     {
         $out = [
             'app' => Config::get('app_name', 'Learn Fast Academy'),
-            'latest_version_name' => '2.2',
-            'latest_version_code' => 12,
+            'latest_version_name' => '2.3',
+            'latest_version_code' => 13,
             'min_supported_version_code' => 1,
             'domain' => 'learnfastacademy.site',
             'download_url' => null, 'apk_sha256' => null, 'apk_size' => null, 'release_notes' => [],

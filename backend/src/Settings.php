@@ -33,6 +33,7 @@ final class Settings
         // v1.6 official academy contact and the two payment accounts shown on Fees & Payments (with copy buttons)
         'academy_phone'   => '0300-4097608',
         'academy_whatsapp' => '0300-4097608',
+        'edu_keep_approved_days' => '120', // v2.3: approved Education updates are deleted after this many days (0 = keep; pinned always stay)
         'edu_blocked_words' => '', // v2.0: words / phrases never collected into Education updates (comma or new line) // v1.8: the academy's WhatsApp number (website button, app contact, messages)
         'jazzcash_title'  => 'Muhammad Shakeel',
         'jazzcash_number' => '03004097608',
@@ -87,6 +88,9 @@ final class Settings
             if (!array_key_exists($k, self::TEXT_DEFAULTS)) { $errors[$k] = 'Unknown setting.'; continue; }
             if ($k === 'tiktok_pixel_id' && $v !== '' && !preg_match('/^[A-Z0-9]{8,32}$/', strtoupper($v))) {
                 $errors[$k] = 'A TikTok Pixel ID has 8–32 letters and numbers, e.g. CQ1A2B3C4D5E6F7G8H9I.';
+            }
+            if ($k === 'edu_keep_approved_days' && (!ctype_digit($v) || !in_array((int) $v, EduNews::KEEP_CHOICES, true))) {
+                $errors[$k] = 'Choose one of the offered periods.';
             }
             if ($k === 'edu_blocked_words' && mb_strlen($v) > 3000) $errors[$k] = 'Please keep the list under 3000 characters.';
             if ($k === 'course_payment_instructions' && mb_strlen($v) > 1000) {
