@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -114,6 +116,8 @@ private fun SessionGraph(app: AppViewModel, session: SessionState) {
         }
         is SessionState.SignedIn -> if (s.user.mustChangePassword) site.learnfastacademy.app.ui.auth.ForcePasswordScreen(s.user) else { // v2.1
             val user = s.user
+            val openInApp = remember(nav) { { url: String, title: String? -> nav.navigate(BrowserRoute(url, title.orEmpty())) } } // v2.2
+            CompositionLocalProvider(site.learnfastacademy.app.ui.browser.LocalInAppBrowser provides openInApp) {
             NavHost(nav, startDestination = MainRoute,
                 enterTransition = enter, exitTransition = exit, popEnterTransition = popEnter, popExitTransition = popExit) {
                 composable<MainRoute> { MainShell(app, user, nav) }
@@ -186,6 +190,11 @@ private fun SessionGraph(app: AppViewModel, session: SessionState) {
                 composable<ClassRoute> { ClassScreen(app, user, nav) }
                 composable<TeacherRequestsRoute> { site.learnfastacademy.app.ui.teacher.TeacherRequestsScreen(user, onBack = { nav.popBackStack() }) }
                 composable<MeetRoute> { site.learnfastacademy.app.ui.live.MeetScreen(onLeave = { nav.popBackStack() }) }
+                composable<BrowserRoute> { e ->
+                    val r = e.toRoute<BrowserRoute>()
+                    site.learnfastacademy.app.ui.browser.BrowserScreen(r.url, r.title, onClose = { nav.popBackStack() })
+                }
+            }
             }
         }
     }

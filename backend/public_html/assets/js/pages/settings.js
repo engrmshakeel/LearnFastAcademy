@@ -1,6 +1,6 @@
-import { html, mount, $, post, patch, toast, session, signOut, applyTheme, showFormError, clearFormErrors, logo, VERSION } from '../core.js?v=26';
-import { header, state, isTeacher, roleLabel } from '../app.js?v=26';
-import { input } from './_ui.js?v=26';
+import { html, mount, $, post, patch, toast, session, signOut, applyTheme, showFormError, clearFormErrors, logo, VERSION } from '../core.js?v=27';
+import { header, state, isTeacher, roleLabel } from '../app.js?v=27';
+import { input } from './_ui.js?v=27';
 
 const CREDITS = { by: 'Muhammad Shakeel', phone: '0300-4097608', phoneDial: '+923004097608', whatsapp: '0300-4097608', whatsappIntl: '923004097608', email: 'engrshakeel78@gmail.com' };
 
@@ -79,6 +79,9 @@ export async function settings({ el }) {
 }
 
 const LOG = [
+  ['Version 2.2', 'versionCode 12 · Android app', [
+    'Built-in browser in the app: Education updates and links in academy News open inside the app, with back, forward, reload, share, copy link, text size and Open in browser.',
+  ]],
   ['Version 2.1', 'versionCode 11 · app and website', [
     'Students added by the admin or a teacher get a username and a temporary password (shown once, with Copy and Send on WhatsApp). At the first sign-in they choose their own password.',
     'Admins edit every student detail (username, class, subjects, parent, freelancing courses) and can delete a student with all their records after typing the name.',

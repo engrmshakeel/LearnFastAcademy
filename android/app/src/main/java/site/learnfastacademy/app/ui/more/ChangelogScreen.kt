@@ -36,6 +36,10 @@ data class Release(val version: String, val code: Int, val title: String, val ch
 /** In-app change log, newest first. Keep in step with CHANGELOG.md in the repository. */
 object Changelog {
     val releases = listOf(
+        Release("2.2", 12, "Read news without leaving the app", listOf(
+            ChangeKind.NEW to "Built-in browser: Education updates and links in academy News now open inside the app, with back and forward, reload, share, copy link and a text-size button.",
+            ChangeKind.IMPROVED to "\"Open in browser\" is always in the menu. WhatsApp, YouTube, phone and download links still open in the right app on your phone.",
+        )),
         Release("2.1", 11, "Student accounts, freelancing sign-up and a new Home", listOf(
             ChangeKind.NEW to "When an admin or teacher adds a student, a username and a temporary password are made automatically. Copy them or send them to the student on WhatsApp. The student sets their own password at first sign-in.",
             ChangeKind.NEW to "Admins can edit every detail of a student (name, username, phone, class, subjects, parent) or delete a student completely after typing their name.",

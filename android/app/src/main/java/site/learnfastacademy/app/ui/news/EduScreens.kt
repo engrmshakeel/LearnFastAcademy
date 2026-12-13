@@ -103,6 +103,7 @@ class EduListViewModel @Inject constructor(private val api: LfaApi) : ActionView
 @Composable
 fun EduList(canReview: Boolean, vm: EduListViewModel = hiltViewModel()) {
     val ctx = LocalContext.current
+    val openLink = site.learnfastacademy.app.ui.browser.rememberLinkOpener() // v2.2: built-in browser
     val items by vm.items.collectAsStateWithLifecycle()
     val cats by vm.categories.collectAsStateWithLifecycle()
     val cat by vm.category.collectAsStateWithLifecycle()
@@ -132,18 +133,17 @@ fun EduList(canReview: Boolean, vm: EduListViewModel = hiltViewModel()) {
                     if (cat.isNotEmpty() || lang.isNotEmpty() || q.isNotBlank()) "Try another category, language or search."
                     else "Approved news about jobs, admissions, tests and scholarships will appear here.")
             }
-            items(items, key = { it.id }) { i -> EduCard(i) { openLink(ctx, i.url) } }
+            items(items, key = { it.id }) { i -> EduCard(i) { openLink(i.url, i.title) } }
             if (vm.hasMore) item { Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { FilledTonalButton(vm::more, enabled = !loading) { Text("More") } } }
             if (items.isNotEmpty()) item {
-                Text("Headlines from news websites, checked by the academy. Tap one to read the full story on its website.",
+                Text("Headlines from news websites, checked by the academy. Tap one to read the full story without leaving the app.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
 }
 
-private fun openLink(ctx: android.content.Context, url: String) =
-    runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+
 
 @Composable
 private fun EduCard(i: EduItem, modifier: Modifier = Modifier, extra: @Composable ColumnScope.() -> Unit = {}, onClick: () -> Unit) {
@@ -213,6 +213,7 @@ fun EduReviewScreen(nav: NavHostController, vm: EduReviewViewModel = hiltViewMod
     val snack = remember { SnackbarHostState() }
     MessageEffect(msg, snack, vm::clearMessage)
     val ctx = LocalContext.current
+    val openLink = site.learnfastacademy.app.ui.browser.rememberLinkOpener() // v2.2: built-in browser
     Scaffold(topBar = { AppTopBar("Review education updates", "Only approved items are shown to everyone", onBack = { nav.popBackStack() }) {
         IconButton({ nav.navigate(EduSourcesRoute) }) { Icon(Icons.Default.Tune, "Sources") }
     } }, snackbarHost = { SnackbarHost(snack) },
@@ -266,7 +267,7 @@ fun EduReviewScreen(nav: NavHostController, vm: EduReviewViewModel = hiltViewMod
                                     else -> TextButton({ vm.decide(listOf(i.id), emptyList()) }) { Text("Approve after all") }
                                 }
                             }
-                        }) { openLink(ctx, i.url) }
+                        }) { openLink(i.url, i.title) }
                     }
                 }
             }
@@ -396,6 +397,7 @@ fun EduHomeCarousel(onSeeAll: () -> Unit, modifier: Modifier = Modifier, vm: Edu
     val list = s.data.orEmpty()
     if (list.isEmpty()) return
     val ctx = LocalContext.current
+    val openLink = site.learnfastacademy.app.ui.browser.rememberLinkOpener() // v2.2: built-in browser
     val pager = androidx.compose.foundation.pager.rememberPagerState { list.size }
     val still = remember { android.provider.Settings.Global.getFloat(ctx.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
     val dragged by pager.interactionSource.collectIsDraggedAsState()
@@ -414,14 +416,14 @@ fun EduHomeCarousel(onSeeAll: () -> Unit, modifier: Modifier = Modifier, vm: Edu
             }
             androidx.compose.foundation.pager.HorizontalPager(pager, pageSpacing = 12.dp) { k ->
                 val i = list[k]
-                Row(Modifier.fillMaxWidth().clickable { openLink(ctx, i.url) }, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(Modifier.fillMaxWidth().clickable { openLink(i.url, i.title) }, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     i.imageUrl?.let { AsyncImage(it, null, Modifier.size(88.dp, 66.dp).clip(RoundedCornerShape(10.dp)), contentScale = ContentScale.Crop) }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(listOfNotNull(i.categoryLabel, i.sourceName).joinToString(" · "), style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(i.title, fontWeight = FontWeight.SemiBold, maxLines = 3, overflow = TextOverflow.Ellipsis,
                             style = MaterialTheme.typography.titleSmall.copy(textDirection = contentDir), modifier = Modifier.fillMaxWidth())
-                        Text("Opens the news website ↗", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Tap to read the full story", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }

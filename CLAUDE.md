@@ -1,7 +1,7 @@
 # CLAUDE.md — Learn Fast Academy: instruction manual for Claude
 
 Read this file first. It describes how the project is built, how it is deployed, and the rules the owner set.
-Current release: **version 2.1 (versionCode 11)**, live on **https://learnfastacademy.site** and in the Android app.
+Current release: **version 2.2 (versionCode 12)**, live on **https://learnfastacademy.site** and in the Android app.
 Older but still useful detail: `README.md`, `docs/ARCHITECTURE.md`, `docs/API.md`, `docs/TESTING.md`, `CHANGELOG.md`.
 
 ---
@@ -115,8 +115,8 @@ docs/                    API.md, ARCHITECTURE.md, TESTING.md, question-bank-temp
 - **Web pages:**
   - Each module imports `../core.js?v=N` and `../app.js?v=N`. **Every import and every `<script>`/`<link>` must use the same `?v=N`.**
     The browser treats a different query string as a different module, and Hostinger's CDN caches plain URLs for 7 days.
-    When anything in `public_html/assets` changes, bump N everywhere (currently **v=26**):
-    `grep -rl "?v=26" backend/public_html | xargs sed -i 's/?v=26/?v=27/g'`, and set `V` in `backend/seo/build_pages.py`.
+    When anything in `public_html/assets` changes, bump N everywhere (currently **v=27**):
+    `grep -rl "?v=27" backend/public_html | xargs sed -i 's/?v=27/?v=28/g'`, and set `V` in `backend/seo/build_pages.py`.
   - Escape output by building HTML only with the `html``…`` tag from core.js.
   - Use `?.` on buttons that may be hidden by permissions.
 - **Android:**
@@ -157,6 +157,9 @@ docs/                    API.md, ARCHITECTURE.md, TESTING.md, question-bank-temp
     `#card:has(> .skel)`, `#navlogo:empty`, `#herologo:empty`); re-measure after changing those parts.
   - Structured data: no `MobileApplication` (needs ratings) and no `Course` items (need one page per course); courses are an
     `OfferCatalog` on the organization. Never invent reviews, ratings, numbers, prices or areas.
+- **Built-in browser (v2.2, Android):** news links open in `ui/browser/BrowserScreen.kt` via `rememberLinkOpener()`
+  (`LocalInAppBrowser` is provided by `LfaNavHost`). Use it for any new outside web link a user reads; `opensInApp()` decides
+  which links stay in the app (http/https only, not WhatsApp/YouTube/Play/social). Never add a JavaScript bridge or send tokens.
 - **WhatsApp to parents:**
   - `POST /admin/whatsapp/prepare` returns `wa_url`, built from the parent's number: `guardian_whatsapp`, else `guardian_phone`.
   - The share pages `/share/?k=&id=&e=&t=` use HMAC-signed links valid for 60 days.
@@ -208,7 +211,7 @@ mysql lfa < backend/database/schema.sql      # (or an older schema + every cron/
 LFA_CONFIG=/path/config.php php -S 127.0.0.1:8088 backend/tests/local_router.php   # API at http://127.0.0.1:8088/api
 # For the website + web app use a small router that serves public_html, /api → api/index.php, /app/* → app/index.html.
 # Set a local admin password: UPDATE users SET password_hash=<password_hash('…')> WHERE role='admin'
-for t in smoke_test smoke_v16 smoke_v16_2 smoke_v16_3 smoke_v18 smoke_v19 smoke_v20 smoke_v21; do
+for t in smoke_test smoke_v16 smoke_v16_2 smoke_v16_3 smoke_v18 smoke_v19 smoke_v20 smoke_v21 smoke_v22; do
   mysql lfa -e "DELETE FROM rate_limits"   # suites register many users; clear the rate limit between them
   LFA_API=http://127.0.0.1:8088/api LFA_ADMIN_PASSWORD=<local admin password> python3 backend/tests/$t.py
 done
@@ -266,6 +269,7 @@ The release certificate's SHA-256 starts `75:26:3E:2D` and ends `41:67:54`. Chec
 | 1.8 | WhatsApp to parents + share pages, live-class WebView fix, Integrations (API keys), editable academy WhatsApp | `WhatsAppController`, `share/`, `MeetScreen.kt`, `Integrations.php` |
 | 2.0 | Education updates from English + Urdu news feeds, mandatory admin review, sources and blocked words, in-app notification only | `EduNews.php`, `EduNewsController`, `cron/fetch_edu_news.php`, `pages/edunews.js`, `ui/news/EduScreens.kt` |
 | 2.1 | student usernames + temporary passwords, forced password change, full student edit/delete, freelancing sign-up, per-person About & Credits, Home Academy News highlight + Education carousel | `UserController`, `Router.php`, `migrate_v21.php`, `pages/people.js`, `ui/academy/StudentDialogs.kt`, `ui/auth/ForcePasswordScreen.kt`, `EduHomeCarousel` |
+| 2.2 | built-in browser for news links in the app | `ui/browser/BrowserScreen.kt`, `BrowserRoute`, `BrowserLinksTest` |
 | 1.9 | News, phone notifications + required switch, teacher management, archive/delete class, CSV tests in app, update notice once + background download, collapsing headers everywhere | `NewsController`, `TeacherController`, `Notify::everyone`, `ui/news/*`, `NotificationGate.kt`, `UpdateDownloadWorker.kt` |
 
 **Planned, not built yet** (ask before starting):
@@ -277,6 +281,7 @@ The release certificate's SHA-256 starts `75:26:3E:2D` and ends `41:67:54`. Chec
 - password reset by email (the SMTP keys can be stored in Integrations).
 
 **Not yet tested on a real phone** (no emulator was available):
+- the built-in browser (2.2);
 - the in-app update and background download;
 - the notification permission gate;
 - the live-class WebView;

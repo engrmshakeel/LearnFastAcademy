@@ -1,6 +1,6 @@
-import { html, mount, get, post, patch, del, modal, toast, confirmBox, ago, fmtDate, toLocalInput, fromLocalInput } from '../core.js?v=26';
-import { header, state, isTeacher, empty, route } from '../app.js?v=26';
-import { input, onClick, toggle } from './_ui.js?v=26';
+import { html, mount, get, post, patch, del, modal, toast, confirmBox, ago, fmtDate, toLocalInput, fromLocalInput } from '../core.js?v=27';
+import { header, state, isTeacher, empty, route } from '../app.js?v=27';
+import { input, onClick, toggle } from './_ui.js?v=27';
 
 const CAT = { schedule: ['🕒', 'Timing', 'ocean'], holiday: ['🌴', 'Holiday', 'mint'], reschedule: ['🔁', 'Rescheduled', 'sunset'], test: ['✍️', 'Test', 'grape'],
   homework: ['📝', 'Homework', 'sunset'], fee: ['💳', 'Fee', 'rose'], general: ['📣', 'General', 'royal'] };

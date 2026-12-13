@@ -1,6 +1,6 @@
-import { html, mount, $, $$, get, post, patch, put, del, fileUrl, uploadFile, toast, confirmBox, fmtDate, pct, showFormError, clearFormErrors, toLocalInput, fromLocalInput, size } from '../core.js?v=26';
-import { header, batch, isTeacher, needBatch, empty, nav, route } from '../app.js?v=26';
-import { urlTabs, scopePicker, scopeFields, input, toggle, progressBar, setProgress, citations } from './_ui.js?v=26';
+import { html, mount, $, $$, get, post, patch, put, del, fileUrl, uploadFile, toast, confirmBox, fmtDate, pct, showFormError, clearFormErrors, toLocalInput, fromLocalInput, size } from '../core.js?v=27';
+import { header, batch, isTeacher, needBatch, empty, nav, route } from '../app.js?v=27';
+import { urlTabs, scopePicker, scopeFields, input, toggle, progressBar, setProgress, citations } from './_ui.js?v=27';
 
 const A = '/app';
 const STATUS = { pending: ['To do', 'info'], overdue: ['Overdue', 'bad'], submitted: ['Submitted', 'ok'], late: ['Submitted late', 'warn'], reviewed: ['Checked', 'ok'] };

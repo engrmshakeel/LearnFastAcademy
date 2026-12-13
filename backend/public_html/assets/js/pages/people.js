@@ -1,10 +1,10 @@
-import { html, mount, $, $$, get, post, patch, put, del, modal, toast, confirmBox, fmtDate, pct, formJson } from '../core.js?v=26';
-import { header, batch, state, isTeacher, isAdmin, needBatch, empty, route, nav, loadSession, can, canCreateClass } from '../app.js?v=26';
-import { input, onClick } from './_ui.js?v=26';
-import { pickStudents, askRemove } from './requests.js?v=26';
-import { payAccounts, wireCopy } from './payment.js?v=26';
-import { studentFees } from './fees.js?v=26';
-import { waBtn, wireWhatsApp } from './whatsapp.js?v=26';
+import { html, mount, $, $$, get, post, patch, put, del, modal, toast, confirmBox, fmtDate, pct, formJson } from '../core.js?v=27';
+import { header, batch, state, isTeacher, isAdmin, needBatch, empty, route, nav, loadSession, can, canCreateClass } from '../app.js?v=27';
+import { input, onClick } from './_ui.js?v=27';
+import { pickStudents, askRemove } from './requests.js?v=27';
+import { payAccounts, wireCopy } from './payment.js?v=27';
+import { studentFees } from './fees.js?v=27';
+import { waBtn, wireWhatsApp } from './whatsapp.js?v=27';
 
 // v1.5: a teacher without admin rights adds or removes students through requests the admin approves.
 const scoped = () => isTeacher() && !isAdmin();

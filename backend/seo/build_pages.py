@@ -7,7 +7,7 @@ FAQ and page-specific data), a visible FAQ, contact details and links to the oth
 import json, os, html, datetime
 
 ROOT = os.path.join(os.path.dirname(__file__), "..", "public_html")
-V = "26"                                   # same ?v=N as every other asset (CLAUDE.md section 4)
+V = "27"                                   # same ?v=N as every other asset (CLAUDE.md section 4)
 SITE = "https://learnfastacademy.site"
 UPDATED = "2026-12-13"
 FACTS = {

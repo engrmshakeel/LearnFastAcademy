@@ -167,6 +167,7 @@ fun NewsPostScreen(user: User, nav: NavHostController, vm: NewsPostViewModel = h
     val snack = remember { SnackbarHostState() }
     MessageEffect(msg, snack, vm::clearMessage)
     val ctx = LocalContext.current
+    val openLink = site.learnfastacademy.app.ui.browser.rememberLinkOpener() // v2.2
     val canWrite = user.admin && user.can("news.manage")
     var confirm by remember { mutableStateOf(false) }
     Scaffold(topBar = { AppTopBar("News", s.data?.let { whenText(it) + (it.authorName?.let { a -> " · $a" } ?: "") }, onBack = { nav.popBackStack() }) {
@@ -183,7 +184,7 @@ fun NewsPostScreen(user: User, nav: NavHostController, vm: NewsPostViewModel = h
                 Text(n.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                 images.firstOrNull()?.let { AsyncImage(mediaUrl(it.fileId), null, media.imageLoader,
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable { media.playVideo(ctx, it) }, contentScale = ContentScale.FillWidth) }
-                n.body.split(Regex("\n{2,}")).filter { it.isNotBlank() }.forEach { LinkText(it.trim()) { url -> open(ctx, url) } }
+                n.body.split(Regex("\n{2,}")).filter { it.isNotBlank() }.forEach { LinkText(it.trim()) { url -> openLink(url, null) } } // v2.2: built-in browser
                 n.youtubeId?.let { yt ->
                     Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable { open(ctx, n.videoUrl ?: "https://youtu.be/$yt") }, contentAlignment = Alignment.Center) {
                         AsyncImage(ytThumb(yt), "Video", Modifier.fillMaxWidth().aspectRatio(16f / 9f), contentScale = ContentScale.Crop)

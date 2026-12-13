@@ -1,6 +1,6 @@
-import { html, mount, $, $$, get, post, patch, put, del, api, modal, toast, confirmBox, fmtDate, pct, dur, showFormError, clearFormErrors, toLocalInput, fromLocalInput } from '../core.js?v=26';
-import { header, batch, isTeacher, needBatch, empty, nav, route } from '../app.js?v=26';
-import { scopePicker, scopeFields, input, toggle, onClick, citations } from './_ui.js?v=26';
+import { html, mount, $, $$, get, post, patch, put, del, api, modal, toast, confirmBox, fmtDate, pct, dur, showFormError, clearFormErrors, toLocalInput, fromLocalInput } from '../core.js?v=27';
+import { header, batch, isTeacher, needBatch, empty, nav, route } from '../app.js?v=27';
+import { scopePicker, scopeFields, input, toggle, onClick, citations } from './_ui.js?v=27';
 
 const A = '/app';
 const L = (i) => String.fromCharCode(65 + i);

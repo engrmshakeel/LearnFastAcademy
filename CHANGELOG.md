@@ -1,5 +1,14 @@
 # Changelog
 
+## Version 2.2 (versionCode 12)
+
+- **Built-in browser (Android)**: Education updates (list, Home carousel, admin review) and links inside academy News posts
+  open in an in-app browser screen (`ui/browser/BrowserScreen.kt`, `BrowserRoute`): page title and site, padlock for https,
+  loading bar, back / forward, reload, share, copy link, text size (remembered) and Open in browser; error screen with Try again.
+- Locked down: only http/https pages; no file or content access, no location, no mixed content, nothing from the app is sent to
+  the page. WhatsApp, YouTube, Play Store, Facebook, phone, e-mail and download links go to the phone's own apps
+  (`opensInApp()`, covered by `BrowserLinksTest`). The website keeps opening links in a new tab. No server changes.
+
 ## Version 2.1 (versionCode 11)
 
 - **Student logins**: `POST /students` (admin or teacher) makes a unique username from the name (`Auth::uniqueUsername`,
