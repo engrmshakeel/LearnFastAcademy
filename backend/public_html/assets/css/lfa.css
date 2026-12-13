@@ -456,3 +456,37 @@ button.li { width: 100%; background: none; border: 0; font: inherit; color: inhe
 .ec-dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--outline, #ccd); transition: width .2s; }
 .ec-dots i.on { width: 16px; border-radius: 3px; background: var(--primary, #4F46E5); }
 .news-card { border-top: 4px solid var(--primary); } /* v2.1: Academy News keeps the brand accent in the News list too */
+
+/* ------------------------------------------------------------ public information pages + home content (SEO) */
+.landing.info-top { min-height: 0; }
+.landing nav .brand img { border-radius: 10px; vertical-align: middle; }
+.info-hero { position: relative; z-index: 1; max-width: 1040px; width: 100%; margin: 0 auto; padding: 8px 16px 44px; }
+.info-hero h1 { font-size: clamp(1.9rem, 4.4vw, 3rem); letter-spacing: -.02em; margin: 6px 0 .35em; }
+.info-hero h1 em { font-style: normal; background: linear-gradient(90deg, #FDE68A, #FBCFE8); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.info-hero .lead { font-size: clamp(1rem, 1.6vw, 1.15rem); opacity: .92; max-width: 700px; }
+.info-hero .cta-row { margin-top: 18px; }
+.crumbs { font-size: .85rem; opacity: .85; margin: 0; }
+.crumbs a { color: #fff; text-decoration: underline; }
+.info-wrap { max-width: 1040px; margin: 0 auto; padding: 40px 16px 24px; }
+.info-sec { margin: 0 0 44px; }
+.info-sec h2, .info-cta h2 { font-size: clamp(1.35rem, 2.6vw, 1.75rem); letter-spacing: -.01em; }
+.info-sec > p { max-width: 760px; }
+.info-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+.info-card { display: block; background: var(--card); color: var(--fg); border: 1px solid var(--outline-v); border-radius: var(--radius); padding: 18px; box-shadow: var(--shadow); }
+.info-card h3 { font-size: 1.05rem; }
+.info-card p { margin: 0; color: var(--muted); }
+a.info-card:hover { text-decoration: none; border-color: var(--primary); }
+a.info-card h3 { color: var(--primary); }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; padding: 0; margin: 0; }
+.chips li { background: var(--primary-c); color: var(--on-primary-c); border-radius: 999px; padding: 6px 12px; font-size: .9rem; }
+.faq details { background: var(--card); border: 1px solid var(--outline-v); border-radius: var(--radius-s); padding: 14px 16px; margin-bottom: 10px; }
+.faq summary { font-weight: 700; cursor: pointer; }
+.faq details p { margin: 10px 0 0; color: var(--muted); }
+.info-cta { background: var(--hero); color: #fff; border-radius: var(--radius); padding: 28px 20px; text-align: center; margin: 0 0 24px; }
+.info-cta .cta-row { justify-content: center; }
+.site-foot { border-top: 1px solid var(--outline-v); background: var(--c-low); color: var(--muted); font-size: .9rem; padding: 28px 16px; }
+.site-foot-in { max-width: 1040px; margin: 0 auto; display: flex; flex-wrap: wrap; gap: 20px 48px; justify-content: space-between; }
+.site-foot b { color: var(--fg); }
+.foot-links { list-style: none; padding: 0; margin: 0; columns: 2; column-gap: 28px; }
+.foot-links li { margin-bottom: 6px; }
+@media (max-width: 600px) { .info-hero { text-align: left; } .info-hero .cta-row .btn { flex: 1 1 100%; } .foot-links { columns: 1; } }

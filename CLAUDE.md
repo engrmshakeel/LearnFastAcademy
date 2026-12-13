@@ -66,6 +66,7 @@ backend/
     Storage.php          upload purposes, allowed types and sizes (material, video, payment, news_image, news_video …)
     Db.php, V.php (validation), HttpError.php, Request.php, Response.php, Config.php, Lookups.php, Payments.php …
     Controllers/         one class per area (FeeController, NewsController, TeacherController, WhatsAppController …)
+  seo/build_pages.py     public SEO pages + sitemap generator
   public_html/
     api/index.php        API entry
     index.html           landing page; app/index.html web app shell
@@ -114,8 +115,8 @@ docs/                    API.md, ARCHITECTURE.md, TESTING.md, question-bank-temp
 - **Web pages:**
   - Each module imports `../core.js?v=N` and `../app.js?v=N`. **Every import and every `<script>`/`<link>` must use the same `?v=N`.**
     The browser treats a different query string as a different module, and Hostinger's CDN caches plain URLs for 7 days.
-    When anything in `public_html/assets` changes, bump N everywhere (currently **v=23**):
-    `grep -rl "?v=23" backend/public_html | xargs sed -i 's/?v=23/?v=24/g'`.
+    When anything in `public_html/assets` changes, bump N everywhere (currently **v=24**):
+    `grep -rl "?v=24" backend/public_html | xargs sed -i 's/?v=24/?v=25/g'`, and set `V` in `backend/seo/build_pages.py`.
   - Escape output by building HTML only with the `html``…`` tag from core.js.
   - Use `?.` on buttons that may be hidden by permissions.
 - **Android:**
@@ -142,6 +143,13 @@ docs/                    API.md, ARCHITECTURE.md, TESTING.md, question-bank-temp
   except `/me`, `/me/password`, `/auth/logout`, `/lookups`, `/site/config`; apps 1.x/2.0 are exempt by User-Agent.
   Never log a password in the audit log. Student delete removes everything belonging to the student (typed name required).
   `users.show_credits` (main admin, per person) hides About & Credits.
+- **SEO / AI search (Dec 2026):** public pages are plain HTML so Google and AI assistants can read them.
+  - `backend/seo/build_pages.py` writes `/online-tuition/`, `/home-tuition-karachi/`, `/quran-classes/`, `/freelancing-courses/`,
+    `/about/` and `sitemap.xml` (shared layout, JSON-LD, visible FAQ). Edit facts there, re-run, deploy the files.
+  - Home page (`index.html`) has its own head tags, JSON-LD (organization, website, app, FAQ) and content section below the sign-in.
+  - `robots.txt` (blocks /app/, /api/, /share/, /download/; allows AI crawlers), `llms.txt` (facts for AI assistants),
+    `.htaccess` redirects www → apex and /index.html → /. Google Search Console is verified (meta tag in `index.html`).
+  - Facts only: Karachi-based, online everywhere, phone 0300-4097608. Never invent reviews, numbers, prices or areas.
 - **WhatsApp to parents:**
   - `POST /admin/whatsapp/prepare` returns `wa_url`, built from the parent's number: `guardian_whatsapp`, else `guardian_phone`.
   - The share pages `/share/?k=&id=&e=&t=` use HMAC-signed links valid for 60 days.

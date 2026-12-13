@@ -1,6 +1,6 @@
 // v1.4 ad landing pages (TikTok / PPC): /find-tutor and /become-tutor.
 // Short form → POST /api/leads. Optional TikTok Pixel (ID set by the admin; nothing loads when it is empty).
-import { html, mount, $, $$, api, logo, showFormError, clearFormErrors, applyTheme } from './core.js?v=23';
+import { html, mount, $, $$, api, logo, showFormError, clearFormErrors, applyTheme } from './core.js?v=24';
 
 const KIND = document.body.dataset.kind === 'become_tutor' ? 'become_tutor' : 'find_tutor';
 const TUTOR = KIND === 'become_tutor';
@@ -111,7 +111,7 @@ function wire() {
       mount($('#card'), html`<div class="done-card fade-up"><div class="big">🎉</div><h2>Request received</h2><p>${r.message}</p>
         <p class="small muted">Keep your phone close. Our number may be new to you — please answer.</p>
         <div class="row wrap" style="justify-content:center;margin-top:12px"><a class="btn tonal" href="/">Visit Learn Fast Academy</a>
-          ${TUTOR ? html`<a class="btn ghost" href="/?tab=signup">Create a teacher account</a>` : html`<a class="btn ghost" href="/become-tutor">Are you a teacher?</a>`}</div></div>`);
+          ${TUTOR ? html`<a class="btn ghost" href="/?tab=signup">Create a teacher account</a>` : html`<a class="btn ghost" href="/become-tutor/">Are you a teacher?</a>`}</div></div>`);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (err) {
       showFormError(f, err); btn.disabled = false; btn.innerHTML = text;

@@ -1,0 +1,23 @@
+# Learn Fast Academy
+
+> Learn Fast Academy is a Karachi-based tuition academy and online learning platform (learnfastacademy.site). It arranges home tutors in Karachi, live online classes for students across Pakistan and abroad (KG to Class 12, Matric, Intermediate, O Level, A Level), online Quran classes, and freelancing / IT skills courses. Students, teachers and parents use the same account on the website and the Android app. Contact: phone / WhatsApp 0300-4097608 (+92 300 4097608).
+
+## Key facts
+- Based in: Karachi, Sindh, Pakistan. Home tuition: Karachi. Online classes: anywhere in Pakistan and abroad.
+- Classes: KG and Nursery / Prep, Class 1–12 (Matric = Class 9–10, Intermediate = Class 11–12), O Level, A Level.
+- School subjects: English, Mathematics, Physics, Chemistry, Biology, Computer Science, Urdu, Sindhi, Pakistan Studies, Islamiat, General Science, Social Studies.
+- Quran and Arabic: Nazra Quran, Hifz-ul-Quran, Tajweed, Quran Translation, Arabic, Islamic Studies.
+- Freelancing and IT courses: Freelancing for Beginners, Graphic Designing, Web Designing, WordPress Development, Website Development, Android App Development, Video Editing, AI Video Generation, AI Tools & Automation, Digital Marketing, SEO, Social Media Marketing, Content Creation, E-Commerce, Virtual Assistance, Amazon and E-Commerce Training.
+- Learning app (web + Android): books and notes, video lessons (online or offline), homework with camera upload, timed MCQ tests, progress and leaderboard, attendance, fees and payments, live online classes, notices, academy news and education updates.
+- How to get a tutor: fill the form at https://learnfastacademy.site/find-tutor/ or WhatsApp 0300-4097608; the academy replies within 24 hours. Requesting a tutor is free; fees depend on class, subjects and days per week.
+- Teachers can apply at https://learnfastacademy.site/become-tutor/.
+
+## Pages
+- [Home](https://learnfastacademy.site/): overview, sign in and sign up
+- [Online tuition](https://learnfastacademy.site/online-tuition/): live online classes for every class
+- [Home tutors in Karachi](https://learnfastacademy.site/home-tuition-karachi/): home tuition in Karachi
+- [Online Quran classes](https://learnfastacademy.site/quran-classes/): Nazra, Hifz, Tajweed, translation, Arabic
+- [Freelancing courses](https://learnfastacademy.site/freelancing-courses/): freelancing and IT skills courses
+- [About](https://learnfastacademy.site/about/): who we are and contact details
+- [Find a tutor](https://learnfastacademy.site/find-tutor/): request a home or online tutor
+- [Become a tutor](https://learnfastacademy.site/become-tutor/): teach with Learn Fast Academy

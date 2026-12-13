@@ -1,5 +1,5 @@
 // Landing page: sign in / sign up in one hero card. Signing in opens the web app at /app/home.
-import { html, mount, $, $$, api, session, signIn, logo, showFormError, clearFormErrors, applyTheme, VERSION } from './core.js?v=23';
+import { html, mount, $, $$, api, session, signIn, logo, showFormError, clearFormErrors, applyTheme, VERSION } from './core.js?v=24';
 
 // v1.7: the version shown on the page comes from the app itself, and the Android link points to the latest signed APK.
 $$('[data-version]').forEach((e) => { e.textContent = VERSION; });
