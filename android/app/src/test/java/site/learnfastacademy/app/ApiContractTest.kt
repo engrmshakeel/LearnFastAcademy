@@ -105,6 +105,19 @@ class ApiContractTest {
         assertTrue(decode("v20_admin_summary", AdminSummary.serializer()).eduPending >= 0)
     }
 
+    /** v2.1: student login made by the admin, forced password change, delete preview, Home carousel data. */
+    @Test fun v21() {
+        val c = decode("v21_student_created", User.serializer())
+        assertTrue(c.username!!.startsWith("fixture.student") && c.mustChangePassword && c.temporaryPassword!!.isNotBlank()
+            && c.loginMessage!!.contains(c.username!!))
+        val r = decode("v21_reset", TempLogin.serializer())
+        assertTrue(r.temporaryPassword.length >= 8 && r.username == c.username && r.loginMessage!!.contains(r.temporaryPassword))
+        decode("v21_me_must_change", User.serializer()).also { assertTrue(it.mustChangePassword && it.showCredits) }
+        val p = decode("v21_delete_preview", StudentDeletePreview.serializer())
+        assertTrue(p.name == "Fixture Student" && p.studentCode!!.startsWith("LFA-") && p.willDelete.classes == 0)
+        assertTrue(decode("v21_edu_carousel", EduPage.serializer()).items.size <= 10)
+    }
+
     @Test fun authAndProfile() {
         val t = decode("login", AuthTokens.serializer())
         assertEquals(Role.teacher, t.user.role)

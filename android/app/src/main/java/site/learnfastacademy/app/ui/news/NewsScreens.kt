@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -340,14 +341,20 @@ fun NewsEditorScreen(nav: NavHostController, vm: NewsEditorViewModel = hiltViewM
 fun LatestNewsCard(nav: NavHostController, modifier: Modifier = Modifier, vm: NewsViewModel = hiltViewModel(key = "home-news")) {
     val s by vm.list.state.collectAsStateWithLifecycle()
     val n = s.data?.firstOrNull() ?: return
-    OutlinedCard(modifier.fillMaxWidth().clickable { nav.navigate(NewsPostRoute(n.id)) }) {
-        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Default.Newspaper, null, tint = MaterialTheme.colorScheme.primary); Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text("Latest news · " + whenText(n), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(n.title, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    // v2.1: the academy's own news is highlighted in the brand colours, so it never looks like the Education updates
+    Box(modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(site.learnfastacademy.app.ui.components.heroBrush())
+        .clickable { nav.navigate(NewsPostRoute(n.id)) }.padding(16.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("📢 ACADEMY NEWS" + if (n.isPinned) " · 📌 PINNED" else "", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold,
+                color = androidx.compose.ui.graphics.Color.White.copy(alpha = .92f))
+            Text(n.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = androidx.compose.ui.graphics.Color.White,
+                maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (n.summary.isNotBlank()) Text(n.summary, style = MaterialTheme.typography.bodySmall, color = androidx.compose.ui.graphics.Color.White.copy(alpha = .9f),
+                maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+                Text("Learn Fast Academy · " + whenText(n), style = MaterialTheme.typography.labelSmall, color = androidx.compose.ui.graphics.Color.White.copy(alpha = .85f), modifier = Modifier.weight(1f))
+                Text("Read more ›", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = androidx.compose.ui.graphics.Color.White)
             }
-            Icon(Icons.Default.ChevronRight, null)
         }
     }
 }

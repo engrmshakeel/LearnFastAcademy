@@ -1,5 +1,25 @@
 # Changelog
 
+## Version 2.1 (versionCode 11)
+
+- **Student logins**: `POST /students` (admin or teacher) makes a unique username from the name (`Auth::uniqueUsername`,
+  e.g. `ali.khan`, `ali.khan2`) and a temporary password, returned once with `login_message` (Copy + Send on WhatsApp via
+  wa.me — free route). The password is never written to the audit log. Admin password resets work the same way.
+- **Forced password change**: `users.must_change_password` (set on new students and every reset). Until the user sets their own
+  password, the API answers 403 `password_change_required` except `/me`, `/me/password`, `/auth/logout`, `/lookups`,
+  `/site/config`. Apps older than 2.1 (User-Agent `LearnFastAcademy/1.x|2.0`) are not blocked, so nobody is locked out.
+  `POST /me/password` needs no current password in this mode and keeps the calling device signed in.
+- **Edit and delete students**: `PATCH /students/{id}` edits everything (username, phones, class, subjects, parent, skills).
+  `GET /admin/students/{id}/delete-preview` + `DELETE /admin/students/{id}?confirm_name=` (`users.manage`) delete the student and
+  everything that belongs to them (submissions, results, attendance, payments, enrolments, files …) after the typed name; audit `student.delete`.
+- **Freelancing sign-up**: `user_profiles.skill_interests`; the student sign-up shows the Freelancing & Skills list; with any
+  chosen, class and subjects are optional.
+- **About & Credits per person**: `users.show_credits` (default on), `PATCH /admin/users/{id}` `show_credits` (main admin only),
+  returned in `/me`. Web and app hide the page when off.
+- **Home**: highlighted Academy News card (brand gradient) above a neutral Education updates carousel (one headline, 6 s,
+  swipe, pauses on touch, no auto-slide with reduced motion). `GET /edu-news` accepts `limit` (5–50).
+- Upgrade: run `cron/migrate_v21.php` once (additive columns).
+
 ## Version 2.0 (versionCode 10)
 
 - **Education updates** (News → Education updates, web and app): headlines from English and Urdu news feeds — Google News

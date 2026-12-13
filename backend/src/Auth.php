@@ -116,12 +116,31 @@ final class Auth
             'is_admin' => ($u['real_role'] ?? $u['role']) === 'admin' || ($u['role'] === 'teacher' && !empty($u['extended_access'])),
             'is_main_admin' => ($u['real_role'] ?? $u['role']) === 'admin',
             'extended_access' => !empty($u['extended_access']),
+            'must_change_password' => !empty($u['must_change_password']),            // v2.1 temporary password from the admin
+            'show_credits' => !array_key_exists('show_credits', $u) || (bool) $u['show_credits'], // v2.1 per-person switch
         ];
+    }
+
+    /**
+     * v2.1: a free username made from the person's name ("Ali Khan" → "ali.khan", "ali.khan2" …).
+     * Names without Latin letters (e.g. Urdu) become "student" + number.
+     */
+    public static function uniqueUsername(string $name, string $fallback = 'student'): string
+    {
+        $base = strtolower(trim((string) preg_replace('/[^a-z0-9]+/i', '.', iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $name) ?: ''), '.'));
+        $base = substr(preg_replace('/\.{2,}/', '.', $base) ?? '', 0, 24);
+        if (strlen($base) < 3 || !preg_match('/^[a-z][a-z0-9.]*$/', $base)) $base = $fallback . (preg_match('/^[a-z0-9.]+$/', $base) && $base !== '' ? '.' . $base : '');
+        $base = rtrim(substr($base, 0, 24), '.');
+        $try = $base;
+        for ($n = 2; Db::value('SELECT 1 FROM users WHERE username = ?', [$try]); $n++) $try = $base . $n;
+        return $try;
     }
 
     public const PROFILE_FIELDS = ['class_level', 'subjects', 'preferred_timing', 'parent_name', 'area', 'qualification', 'experience_years', 'bio',
         // v1.6
-        'father_name', 'dob', 'gender', 'school', 'guardian_whatsapp', 'skills', 'other_skills'];
+        'father_name', 'dob', 'gender', 'school', 'guardian_whatsapp', 'skills', 'other_skills',
+        // v2.1 freelancing & professional courses a student wants to learn (comma-separated)
+        'skill_interests'];
 
     /** v1.6 Student ID, e.g. LFA-00042 (from the account number, so it never changes and needs no extra column). */
     public static function studentCode(int $id): string

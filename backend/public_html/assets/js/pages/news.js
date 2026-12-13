@@ -1,9 +1,9 @@
 // v1.9 News: the academy's latest posts with pictures and videos, for every signed-in user. Admins with the
 // "news.manage" permission write, publish, pin and delete posts.
-import { html, mount, $, get, post, patch, del, modal, toast, confirmBox, fmtDate, ago, fileUrl, uploadFile } from '../core.js?v=22';
-import { header, isAdmin, empty, route, nav, can } from '../app.js?v=22';
-import { onClick, urlTabs } from './_ui.js?v=22';
-import { eduList } from './edunews.js?v=22';
+import { html, mount, $, get, post, patch, del, modal, toast, confirmBox, fmtDate, ago, fileUrl, uploadFile } from '../core.js?v=23';
+import { header, isAdmin, empty, route, nav, can } from '../app.js?v=23';
+import { onClick, urlTabs } from './_ui.js?v=23';
+import { eduList } from './edunews.js?v=23';
 
 const A = '/app';
 const canWrite = () => isAdmin() && can('news.manage');
@@ -117,13 +117,18 @@ function editor(n = null) {
   }
 }
 
-/** Small "latest news" card for the home page. */
+/**
+ * v2.1 Home highlight: the academy's own news (pinned post first, else the newest) in the academy's brand colours,
+ * so it never looks like the Education updates collected from other websites.
+ */
 export async function latestNewsCard() {
   try {
     const [n] = await get('/news', { limit: 1 });
     if (!n) return '';
-    return html`<a class="card news-mini" href="${A}/news/${n.id}" data-link><div class="bub royal">📰</div>
-      <div class="grow"><div class="small muted">Latest news · ${when(n)}</div><div class="t">${n.title}</div>
-        ${n.summary ? html`<div class="small ellipsis">${n.summary}</div>` : ''}</div><span class="muted">›</span></a>`;
+    return html`<a class="news-highlight" href="${A}/news/${n.id}" data-link>
+      <div class="nh-label">📢 Academy News${n.is_pinned ? ' · 📌 Pinned' : ''}</div>
+      <div class="nh-title">${n.title}</div>
+      ${n.summary ? html`<div class="nh-sum">${n.summary}</div>` : ''}
+      <div class="nh-foot"><span>Learn Fast Academy · ${when(n)}</span><span>Read more ›</span></div></a>`;
   } catch { return ''; }
 }

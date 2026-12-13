@@ -1,8 +1,8 @@
 // v1.5 payment screenshots: a paid join / enrolment request needs a picture of the payment. The browser reads the text
 // in the picture (Tesseract.js, on this device, nothing is sent to a third party) and the server turns it into fields:
 // method, amount, transaction ID, date. They fill the form; the admin sees the picture and the checks.
-import { html, $, $$, get, post, uploadFile, fmtDate, toast } from '../core.js?v=22';
-import { input } from './_ui.js?v=22';
+import { html, $, $$, get, post, uploadFile, fmtDate, toast } from '../core.js?v=23';
+import { input } from './_ui.js?v=23';
 
 // v1.6: the academy's official methods are JazzCash and Bank Al Habib. Older requests may still say Easypaisa / Other.
 export const PAY_METHODS = [['jazzcash', 'JazzCash'], ['bank', 'Bank Al Habib']];

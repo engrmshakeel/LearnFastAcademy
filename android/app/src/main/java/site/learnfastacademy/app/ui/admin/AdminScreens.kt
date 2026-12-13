@@ -111,7 +111,7 @@ class AdminViewModel @Inject constructor(private val repo: AdminRepository) : Ac
 class AdminUserViewModel @Inject constructor(handle: SavedStateHandle, private val repo: AdminRepository) : ActionViewModel() {
     private val id = handle.toRoute<AdminUserRoute>().userId
     val user = Loader(viewModelScope) { repo.user(id) }
-    private val _temp = MutableStateFlow<String?>(null)
+    private val _temp = MutableStateFlow<site.learnfastacademy.app.domain.model.TempLogin?>(null)
     val tempPassword = _temp.asStateFlow()
     fun clearTemp() { _temp.value = null }
 
@@ -119,7 +119,8 @@ class AdminUserViewModel @Inject constructor(handle: SavedStateHandle, private v
     fun reject() = act("Rejected", { repo.reject(id) }) { user.set(it) }
     fun setActive(on: Boolean) = act(if (on) "Account activated" else "Account deactivated", { repo.setActive(id, on) }) { user.set(it) }
     fun setRole(role: String) = act("Role changed to $role", { repo.setRole(id, role) }) { user.set(it) }
-    fun resetPassword() = act(null, { repo.resetPassword(id) }) { _temp.value = it }
+    fun resetPassword() = act(null, { repo.resetLogin(id) }) { _temp.value = it }
+    fun setShowCredits(on: Boolean) = act(if (on) "About & Credits shown" else "About & Credits hidden for this person", { repo.setShowCredits(id, on) }) { user.set(it) } // v2.1
     fun setCoAdmin(on: Boolean) = act(if (on) "Co-admin access turned on" else "Co-admin access turned off", { repo.setExtendedAccess(id, on) }) { user.set(it); loadPerms() }
     // v1.6 stage 2: per-user permissions (main admin)
     private val _perms = MutableStateFlow<site.learnfastacademy.app.domain.model.UserPermissions?>(null)
@@ -414,6 +415,19 @@ fun AdminUserScreen(me: User, onBack: () -> Unit, vm: AdminUserViewModel = hiltV
                         style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(16.dp))
                     return@Column
                 }
+                // v2.1: only the main admin decides who sees About & Credits
+                if (me.mainAdmin && u.role != Role.admin) {
+                    SectionHeader("What ${u.name} sees")
+                    SectionCard(index = 1) {
+                        ListItem(
+                            headlineContent = { Text("Show \"About & Credits\"", fontWeight = FontWeight.SemiBold) },
+                            supportingContent = { Text("Off: the About & Credits page is hidden for ${u.name} in the app and on the website.") },
+                            leadingContent = { IconBubble(Icons.Default.Info, LfaGradients.Grape, size = 36.dp, iconSize = 18.dp) },
+                            trailingContent = { Switch(u.showCredits, { on -> vm.setShowCredits(on) }) },
+                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                        )
+                    }
+                }
                 if (me.mainAdmin && u.role == Role.teacher) {
                     SectionHeader("Admin access")
                     SectionCard(index = 1) {
@@ -471,15 +485,10 @@ fun AdminUserScreen(me: User, onBack: () -> Unit, vm: AdminUserViewModel = hiltV
     confirm?.let { (title, action) ->
         ConfirmDialog(title, "You can change this again later.", "Yes", onConfirm = { confirm = null; action() }, onDismiss = { confirm = null })
     }
-    temp?.let { pw ->
-        AlertDialog(onDismissRequest = vm::clearTemp, title = { Text("Temporary password") },
-            text = { Text("Share this with the user; they should change it after signing in.\n\n$pw", style = MaterialTheme.typography.bodyLarge) },
-            confirmButton = {
-                TextButton({
-                    (ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("Password", pw))
-                    vm.clearTemp()
-                }) { Text("Copy & close") }
-            })
+    temp?.let { t -> // v2.1: username + temporary password, copy and WhatsApp
+        val u = s.data
+        site.learnfastacademy.app.ui.academy.LoginDetailsDialog(u?.name.orEmpty(), t.username, t.temporaryPassword, t.loginMessage,
+            listOf(u?.phone, u?.profile?.guardianWhatsapp, u?.guardianPhone), onDone = vm::clearTemp)
     }
 }
 

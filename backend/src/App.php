@@ -149,6 +149,8 @@ final class App
         $r->patch('/students/{id}', [C\UserController::class, 'update'], 'teacher');
         $r->delete('/students/{id}', [C\UserController::class, 'deactivate'], 'teacher');
         $r->post('/students/{id}/reset-password', [C\UserController::class, 'resetPassword'], 'teacher');
+        $r->get('/admin/students/{id}/delete-preview', [C\UserController::class, 'deletePreview'], 'admin:users.manage'); // v2.1
+        $r->delete('/admin/students/{id}', [C\UserController::class, 'deleteStudent'], 'admin:users.manage');
 
         // ---- batches / subjects / chapters / tags -------------------------
         $r->get('/batches', [C\BatchController::class, 'index']);

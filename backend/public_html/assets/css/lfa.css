@@ -433,3 +433,26 @@ button.li { width: 100%; background: none; border: 0; font: inherit; color: inhe
 .edu-check { padding-top: 4px; }
 [lang="ur"] { font-family: "Noto Nastaliq Urdu", "Jameel Noori Nastaleeq", "Noto Naskh Arabic", system-ui, sans-serif; line-height: 1.9; }
 @media (max-width: 560px) { .edu-img { width: 72px; height: 56px; } }
+
+/* ---- v2.1 Home: highlighted Academy News vs neutral Education updates carousel ------------------ */
+.news-highlight { display: block; padding: 16px 18px; margin-bottom: 12px; border-radius: 18px; color: #fff; text-decoration: none;
+  background: linear-gradient(135deg, var(--royal-1, #4F46E5), var(--royal-2, #9333EA)); box-shadow: 0 10px 28px rgba(79, 70, 229, .28); }
+.news-highlight .nh-label { font-size: .78rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; opacity: .92; }
+.news-highlight .nh-title { font-size: 1.2rem; font-weight: 800; margin: 4px 0; line-height: 1.3; }
+.news-highlight .nh-sum { opacity: .92; font-size: .92rem; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.news-highlight .nh-foot { display: flex; justify-content: space-between; gap: 8px; margin-top: 10px; font-size: .8rem; opacity: .9; }
+.news-highlight:hover { filter: brightness(1.05); }
+.edu-carousel { margin-bottom: 12px; border: 1px solid var(--outline, #d7d9e5); border-radius: 16px; background: var(--card); padding: 10px 12px; }
+.edu-carousel .ec-head { display: flex; justify-content: space-between; font-size: .82rem; font-weight: 700; color: var(--muted, #667); margin-bottom: 6px; }
+.ec-track { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; border-radius: 12px; }
+.ec-track::-webkit-scrollbar { display: none; }
+.ec-slide { flex: 0 0 100%; scroll-snap-align: start; display: flex; gap: 12px; align-items: flex-start; color: inherit; text-decoration: none; min-width: 0; }
+.ec-slide img { width: 96px; height: 72px; object-fit: cover; border-radius: 10px; flex: none; }
+.ec-body { min-width: 0; flex: 1; }
+.ec-title { font-weight: 600; margin: 4px 0 2px; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.ec-nav { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 4px; }
+.ec-nav .icon-btn { width: 28px; height: 28px; }
+.ec-dots { display: flex; gap: 5px; }
+.ec-dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--outline, #ccd); transition: width .2s; }
+.ec-dots i.on { width: 16px; border-radius: 3px; background: var(--primary, #4F46E5); }
+.news-card { border-top: 4px solid var(--primary); } /* v2.1: Academy News keeps the brand accent in the News list too */

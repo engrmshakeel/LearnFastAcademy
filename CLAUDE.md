@@ -1,7 +1,7 @@
 # CLAUDE.md — Learn Fast Academy: instruction manual for Claude
 
 Read this file first. It describes how the project is built, how it is deployed, and the rules the owner set.
-Current release: **version 2.0 (versionCode 10)**, live on **https://learnfastacademy.site** and in the Android app.
+Current release: **version 2.1 (versionCode 11)**, live on **https://learnfastacademy.site** and in the Android app.
 Older but still useful detail: `README.md`, `docs/ARCHITECTURE.md`, `docs/API.md`, `docs/TESTING.md`, `CHANGELOG.md`.
 
 ---
@@ -75,10 +75,10 @@ backend/
     assets/css/lfa.css   all styles
     share/               public printable invoice / receipt / report pages (signed links from WhatsApp)
     find-tutor/, become-tutor/   ad landing pages; download/ (APK + latest.json, not in git)
-  cron/                  migrate_v13 … migrate_v20 (run once each), cleanup.php, fetch_edu_news.php (PERMANENT hourly cron job)
+  cron/                  migrate_v13 … migrate_v21 (run once each), cleanup.php, fetch_edu_news.php (PERMANENT hourly cron job)
   database/schema.sql    current full schema
   config/config.sample.php   template only
-  tests/                 smoke_test.py, smoke_v16*.py, smoke_v18.py, smoke_v19.py, local_router.php, capture_fixtures.py
+  tests/                 smoke_test.py, smoke_v16*.py, smoke_v18.py … smoke_v21.py, local_router.php, capture_fixtures.py
 android/
   app/build.gradle.kts   versionCode / versionName, signing from ~/.gradle/gradle.properties (LFA_KEYSTORE…)
   app/src/main/java/site/learnfastacademy/app/
@@ -114,8 +114,8 @@ docs/                    API.md, ARCHITECTURE.md, TESTING.md, question-bank-temp
 - **Web pages:**
   - Each module imports `../core.js?v=N` and `../app.js?v=N`. **Every import and every `<script>`/`<link>` must use the same `?v=N`.**
     The browser treats a different query string as a different module, and Hostinger's CDN caches plain URLs for 7 days.
-    When anything in `public_html/assets` changes, bump N everywhere (currently **v=22**):
-    `grep -rl "?v=22" backend/public_html | xargs sed -i 's/?v=22/?v=23/g'`.
+    When anything in `public_html/assets` changes, bump N everywhere (currently **v=23**):
+    `grep -rl "?v=23" backend/public_html | xargs sed -i 's/?v=23/?v=24/g'`.
   - Escape output by building HTML only with the `html``…`` tag from core.js.
   - Use `?.` on buttons that may be hidden by permissions.
 - **Android:**
@@ -137,6 +137,11 @@ docs/                    API.md, ARCHITECTURE.md, TESTING.md, question-bank-temp
   `pending`. **Review is mandatory** (owner's decision): nothing is shown until an admin approves it. Keep only headline,
   short summary, source and link (never copy full articles). Approval sends one in-app notification of kind `edu_updates`,
   which the app must never turn into a phone notification (`SyncWorker` skips it; the API hides it from apps before 2.0).
+- **Student accounts (v2.1):** new students (and every password reset) get a username + temporary password, shown once
+  with Copy / WhatsApp (`login_message`). `users.must_change_password` makes `Router` answer 403 `password_change_required`
+  except `/me`, `/me/password`, `/auth/logout`, `/lookups`, `/site/config`; apps 1.x/2.0 are exempt by User-Agent.
+  Never log a password in the audit log. Student delete removes everything belonging to the student (typed name required).
+  `users.show_credits` (main admin, per person) hides About & Credits.
 - **WhatsApp to parents:**
   - `POST /admin/whatsapp/prepare` returns `wa_url`, built from the parent's number: `guardian_whatsapp`, else `guardian_phone`.
   - The share pages `/share/?k=&id=&e=&t=` use HMAC-signed links valid for 60 days.
@@ -188,7 +193,7 @@ mysql lfa < backend/database/schema.sql      # (or an older schema + every cron/
 LFA_CONFIG=/path/config.php php -S 127.0.0.1:8088 backend/tests/local_router.php   # API at http://127.0.0.1:8088/api
 # For the website + web app use a small router that serves public_html, /api → api/index.php, /app/* → app/index.html.
 # Set a local admin password: UPDATE users SET password_hash=<password_hash('…')> WHERE role='admin'
-for t in smoke_test smoke_v16 smoke_v16_2 smoke_v16_3 smoke_v18 smoke_v19 smoke_v20; do
+for t in smoke_test smoke_v16 smoke_v16_2 smoke_v16_3 smoke_v18 smoke_v19 smoke_v20 smoke_v21; do
   mysql lfa -e "DELETE FROM rate_limits"   # suites register many users; clear the rate limit between them
   LFA_API=http://127.0.0.1:8088/api LFA_ADMIN_PASSWORD=<local admin password> python3 backend/tests/$t.py
 done
@@ -196,7 +201,7 @@ done
 
 Notes:
 - Run the suites on a **fresh** database, in this order. The local admin signs in with phone `03184097608`.
-- The version checks in `smoke_v18`/`smoke_v19`/`smoke_v20` pass only when `download/latest.json` (or the fallback in `MetaController`) has the new version.
+- The version checks in `smoke_v18` … `smoke_v21` pass only when `download/latest.json` (or the fallback in `MetaController`) has the new version.
 - Also check `php -l` on changed files and keep the PHP server log free of warnings.
 
 Android:
@@ -245,6 +250,7 @@ The release certificate's SHA-256 starts `75:26:3E:2D` and ends `41:67:54`. Chec
 | 1.7 | in-app updates, website version, collapsing admin header | `MetaController`, `UpdateRepository`, `UpdateUi.kt`, `CollapsingHeader.kt` |
 | 1.8 | WhatsApp to parents + share pages, live-class WebView fix, Integrations (API keys), editable academy WhatsApp | `WhatsAppController`, `share/`, `MeetScreen.kt`, `Integrations.php` |
 | 2.0 | Education updates from English + Urdu news feeds, mandatory admin review, sources and blocked words, in-app notification only | `EduNews.php`, `EduNewsController`, `cron/fetch_edu_news.php`, `pages/edunews.js`, `ui/news/EduScreens.kt` |
+| 2.1 | student usernames + temporary passwords, forced password change, full student edit/delete, freelancing sign-up, per-person About & Credits, Home Academy News highlight + Education carousel | `UserController`, `Router.php`, `migrate_v21.php`, `pages/people.js`, `ui/academy/StudentDialogs.kt`, `ui/auth/ForcePasswordScreen.kt`, `EduHomeCarousel` |
 | 1.9 | News, phone notifications + required switch, teacher management, archive/delete class, CSV tests in app, update notice once + background download, collapsing headers everywhere | `NewsController`, `TeacherController`, `Notify::everyone`, `ui/news/*`, `NotificationGate.kt`, `UpdateDownloadWorker.kt` |
 
 **Planned, not built yet** (ask before starting):

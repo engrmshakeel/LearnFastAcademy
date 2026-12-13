@@ -1,6 +1,6 @@
-import { html, mount, $, post, patch, toast, session, signOut, applyTheme, showFormError, clearFormErrors, logo, VERSION } from '../core.js?v=22';
-import { header, state, isTeacher, roleLabel } from '../app.js?v=22';
-import { input } from './_ui.js?v=22';
+import { html, mount, $, post, patch, toast, session, signOut, applyTheme, showFormError, clearFormErrors, logo, VERSION } from '../core.js?v=23';
+import { header, state, isTeacher, roleLabel } from '../app.js?v=23';
+import { input } from './_ui.js?v=23';
 
 const CREDITS = { by: 'Muhammad Shakeel', phone: '0300-4097608', phoneDial: '+923004097608', whatsapp: '0300-4097608', whatsappIntl: '923004097608', email: 'engrshakeel78@gmail.com' };
 
@@ -26,6 +26,7 @@ export async function settings({ el }) {
         : html`<div class="form-grid">${input('class_level', 'Class / grade', p.class_level)}${input('father_name', "Father's name", p.father_name)}</div>
           <div class="form-grid">${input('parent_name', 'Parent / Guardian name', p.parent_name)}${input('guardian_whatsapp', 'Parent / Guardian WhatsApp', p.guardian_whatsapp, { type: 'tel' })}</div>
           ${input('school', 'School or institution', p.school)}
+          ${input('skill_interests', 'Freelancing & skills courses I want to learn', p.skill_interests, { ph: 'e.g. Graphic Design, Web Development' })}
           ${input('subjects', 'Subjects I want to study', p.subjects)}${input('preferred_timing', 'Feasible timing', p.preferred_timing)}${input('area', 'Area / city', p.area)}`}
       <div><button class="btn">Save profile</button></div></form>
 
@@ -78,6 +79,12 @@ export async function settings({ el }) {
 }
 
 const LOG = [
+  ['Version 2.1', 'versionCode 11 · app and website', [
+    'Students added by the admin or a teacher get a username and a temporary password (shown once, with Copy and Send on WhatsApp). At the first sign-in they choose their own password.',
+    'Admins edit every student detail (username, class, subjects, parent, freelancing courses) and can delete a student with all their records after typing the name.',
+    'Sign-up: students can pick Freelancing & professional skills courses, and may join for those courses only.',
+    'The main admin can hide About & Credits for a specific person.',
+    'Home: the academy\'s own news is highlighted in the academy colours, with Education updates below as a carousel (one headline at a time).']],
   ['Version 2.0', 'versionCode 10 · app and website', [
     'News → Education updates: the latest Jobs, Admissions, Tests, Scholarships, Results, Education Policy and Tech news from English and Urdu news websites, with category, language and search filters. Tap a headline to read it on its website.',
     'Every headline is checked by the academy first: admins approve or reject collected items in the review queue, and can change the category, pin items, add or switch off sources and block words.',

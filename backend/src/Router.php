@@ -32,6 +32,12 @@ final class Router
             if ($auth !== null) {
                 $req->user = Auth::authenticate($req);
                 Auth::require($req, $auth === 'any' ? null : $auth);
+                // v2.1: someone who signed in with a temporary password from the admin must choose their own first.
+                // (Android apps before 2.1 do not know this screen, so they are not blocked; the update notice reaches them.)
+                if (!empty($req->user['must_change_password']) && !in_array($req->path, ['/me', '/me/password', '/auth/logout', '/lookups', '/site/config'], true)
+                    && !preg_match('#LearnFastAcademy/(1\.\d+|2\.0)\b#', (string) $req->header('user-agent'))) {
+                    throw new HttpError(403, 'password_change_required', 'Please choose your own password first.');
+                }
             }
             Auth::$teachWrite = $auth !== null && str_starts_with($auth, 'teacher') && $method !== 'GET';
             $result = $handler($req);

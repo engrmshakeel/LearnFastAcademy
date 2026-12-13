@@ -83,7 +83,12 @@ final class AdminController
     {
         $u = self::find($r->int('id'));
         $d = V::check($r->body(), ['is_active' => 'bool', 'role' => 'in:teacher,student', 'name' => 'min:2|max:120', 'roll_no' => 'max:30',
-            'extended_access' => 'bool', 'username' => 'max:30']);
+            'extended_access' => 'bool', 'username' => 'max:30', 'show_credits' => 'bool']);
+        if (array_key_exists('show_credits', $d)) { // v2.1: only the main admin decides who sees About & Credits
+            if (empty($r->user['is_main_admin'])) throw HttpError::forbidden('Only the main admin can show or hide About & Credits.');
+            if ($u['role'] === 'admin') throw HttpError::validation(['show_credits' => 'The main admin always sees About & Credits.']);
+            $d['show_credits'] = $d['show_credits'] ? 1 : 0;
+        }
         if (isset($d['username'])) { // v1.6
             $d['username'] = Auth::cleanUsername($d['username']) ?? throw HttpError::validation(['username' => 'Use 3–30 letters, numbers, dot or underscore, starting with a letter.']);
             if (Db::value('SELECT 1 FROM users WHERE username = ? AND id <> ?', [$d['username'], $u['id']])) {
@@ -114,10 +119,12 @@ final class AdminController
         if ($u['role'] === 'admin') throw HttpError::forbidden('Change the admin password from Settings → Change password.');
         self::assertCanManage($r, $u);
         $temp = substr(str_replace(['+', '/', '='], '', base64_encode(random_bytes(9))), 0, 10);
-        Db::update('users', (int) $u['id'], ['password_hash' => password_hash($temp, PASSWORD_DEFAULT)]);
+        $username = $u['username'] ?: Auth::uniqueUsername((string) $u['name'], $u['role'] === 'teacher' ? 'teacher' : 'student'); // v2.1
+        Db::update('users', (int) $u['id'], ['password_hash' => password_hash($temp, PASSWORD_DEFAULT), 'must_change_password' => 1, 'username' => $username]);
         Db::exec('UPDATE refresh_tokens SET revoked = 1 WHERE user_id = ?', [$u['id']]);
         Audit::log($r->user, 'user.reset_password', 'user', (int) $u['id']);
-        return ['temporary_password' => $temp];
+        return ['temporary_password' => $temp, 'username' => $username,
+            'login_message' => UserController::loginMessage(['name' => $u['name'], 'username' => $username], $temp)];
     }
 
     public static function settings(Request $r): array { return Settings::all(); }

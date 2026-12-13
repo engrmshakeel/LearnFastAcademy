@@ -1,10 +1,10 @@
-import { html, mount, $, $$, get, post, patch, put, del, modal, toast, confirmBox, fmtDate, pct, formJson } from '../core.js?v=22';
-import { header, batch, state, isTeacher, isAdmin, needBatch, empty, route, nav, loadSession, can, canCreateClass } from '../app.js?v=22';
-import { input, onClick } from './_ui.js?v=22';
-import { pickStudents, askRemove } from './requests.js?v=22';
-import { payAccounts, wireCopy } from './payment.js?v=22';
-import { studentFees } from './fees.js?v=22';
-import { waBtn, wireWhatsApp } from './whatsapp.js?v=22';
+import { html, mount, $, $$, get, post, patch, put, del, modal, toast, confirmBox, fmtDate, pct, formJson } from '../core.js?v=23';
+import { header, batch, state, isTeacher, isAdmin, needBatch, empty, route, nav, loadSession, can, canCreateClass } from '../app.js?v=23';
+import { input, onClick } from './_ui.js?v=23';
+import { pickStudents, askRemove } from './requests.js?v=23';
+import { payAccounts, wireCopy } from './payment.js?v=23';
+import { studentFees } from './fees.js?v=23';
+import { waBtn, wireWhatsApp } from './whatsapp.js?v=23';
 
 // v1.5: a teacher without admin rights adds or removes students through requests the admin approves.
 const scoped = () => isTeacher() && !isAdmin();
@@ -12,11 +12,34 @@ const classChoices = () => state.batches.filter((x) => !scoped() || !x.is_course
 const viaAdmin = html`<div class="small muted">${'Classes you tick are sent to the admin for approval.'}</div>`;
 const A = '/app';
 
-function tempPassword(name, pw) {
-  modal({ title: 'Temporary password', submit: 'Copy & close', cancel: null, body: html`<p>Share this with <b>${name}</b>. They sign in with their phone, email or roll number and can change it in Settings.</p>
-    <div class="card" style="font-size:1.5rem;font-weight:800;text-align:center;letter-spacing:.05em;background:var(--primary-c)">${pw}</div>`,
-    onSubmit: async () => { try { await navigator.clipboard.writeText(pw); toast('Copied'); } catch { /* ignore */ } } });
+/**
+ * v2.1: sign-in details shown ONCE after creating a student or resetting a password: username + temporary password,
+ * copy buttons and "Send on WhatsApp" (free wa.me link) to the student's or parent's number.
+ */
+export function loginDetails(u, pw, username, message, phones = []) {
+  const intl = (n) => { let d = String(n || '').replace(/\D/g, ''); if (d.startsWith('0') && d.length === 11) d = '92' + d.slice(1); return d.length >= 10 ? d : ''; };
+  const to = phones.map(intl).find(Boolean) || '';
+  const text = message || `Username: ${username}\nTemporary password: ${pw}`;
+  modal({ title: 'Sign-in details', submit: null, cancel: 'Done',
+    body: html`<p style="margin:0">Give these to <b>${u}</b>. They are shown only once. At the first sign-in ${u} chooses their own password.</p>
+      <div class="card stack" style="background:var(--primary-c)">
+        <div class="spread"><span>Username</span><b class="mono" style="font-size:1.2rem">${username || '—'}</b>${username ? html`<button type="button" class="btn ghost sm" data-copy="${username}">📋 Copy</button>` : ''}</div>
+        <div class="spread"><span>Temporary password</span><b class="mono" style="font-size:1.2rem">${pw}</b><button type="button" class="btn ghost sm" data-copy="${pw}">📋 Copy</button></div></div>
+      <div class="row wrap"><button type="button" class="btn tonal" data-copy="${text}">📋 Copy message</button>
+        <a class="btn wa-btn" href="https://wa.me/${to}?text=${encodeURIComponent(text)}" target="_blank" rel="noopener">🟢 Send on WhatsApp</a></div>
+      <div class="small muted">${to ? `WhatsApp opens for +${to}. Press Send.` : 'No phone number saved: choose the chat in WhatsApp.'}</div>`,
+    onOpen: (f) => f.querySelectorAll('[data-copy]').forEach((b) => b.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(b.dataset.copy); toast('Copied Successfully!'); } catch { toast('Could not copy', true); }
+    })) });
 }
+const tempPassword = (name, pw, r = {}, phones = []) => loginDetails(name, pw, r.username, r.login_message, phones);
+
+/** v2.1 profile fields in the add / edit student forms. */
+const studentExtras = (u = {}) => { const p = u.profile || {}; return html`
+  <div class="form-grid">${input('username', 'Username', u.username || '', { ph: u.username ? '' : 'Leave empty: made from the name' })}${input('class_level', 'Class', p.class_level || '')}</div>
+  ${input('subjects', 'Subjects', p.subjects || '', { ph: 'e.g. Maths, Physics' })}
+  ${input('skill_interests', 'Freelancing & skills courses', p.skill_interests || '', { ph: 'e.g. Graphic Design, Web Development' })}
+  <div class="form-grid">${input('parent_name', 'Parent / guardian name', p.parent_name || '')}${input('guardian_whatsapp', 'Parent WhatsApp', p.guardian_whatsapp || '', { type: 'tel' })}</div>`; };
 
 // ------------------------------------------------------------------ students
 export async function students({ el, query }) {
@@ -28,8 +51,9 @@ export async function students({ el, query }) {
   mount(el, html`<form class="row" style="margin-bottom:12px" id="search"><input class="input grow" name="q" value="${query.q || ''}" placeholder="Search name, roll no, phone"><button class="btn outline">Search</button></form>
     ${list.length ? html`<div class="card flush">${list.map((u) => html`<div class="li"><div class="bub ${u.is_active ? 'ocean' : 'rose'}">${u.name.slice(0, 1)}</div>
       <div class="grow"><div class="t">${u.name}${u.roll_no ? html` <span class="small muted">#${u.roll_no}</span>` : ''}${u.is_active ? '' : html` <span class="badge bad">Off</span>`}</div>
-        <div class="s">${[u.phone || u.email, u.batch_ids.map(batchName).filter(Boolean).join(', ') || 'No batch'].filter(Boolean).join(' · ')}</div></div>
+        <div class="s">${[u.username && "@" + u.username, u.phone || u.email, u.batch_ids.map(batchName).filter(Boolean).join(', ') || 'No batch'].filter(Boolean).join(' · ')}</div></div>
       <button class="btn ghost sm" data-edit="${u.id}">Edit</button><button class="btn ghost sm" data-reset="${u.id}" data-name="${u.name}">Password</button>
+      ${isAdmin() && can('users.manage') ? html`<button class="btn ghost sm" data-delst="${u.id}" style="color:var(--error)">Delete</button>` : ''}
       <a class="btn ghost sm" href="${A}/progress/${u.id}?name=${encodeURIComponent(u.name)}" data-link>Progress</a>
       ${isAdmin() ? waBtn('report', u.id, 'Report') : ''}</div>`)}</div>`
     : empty('👥', 'No students yet', 'Add your home-tuition students; each gets a temporary password to sign in.')}`);
@@ -37,23 +61,26 @@ export async function students({ el, query }) {
   wireWhatsApp(el);
   $('#add')?.addEventListener('click', () => modal({ title: 'New student', body: html`${input('name', 'Full name', '', { required: true })}
       <div class="form-grid">${input('phone', 'Mobile number', '', { type: 'tel' })}${input('roll_no', 'Roll no.', '')}${input('email', 'Email (optional)', '', { type: 'email' })}${input('guardian_phone', 'Parent phone', '', { type: 'tel' })}</div>
+      ${studentExtras()}
       <div class="field"><span>Batches</span><div class="chips">${classChoices().map((x) => html`<label class="chip"><input type="checkbox" name="batch" value="${x.id}" ${b && x.id === b.id ? 'checked' : ''}> ${x.name}</label>`)}</div></div>
+      <div class="small muted">A username and a temporary password are created. The student chooses their own password at the first sign-in.</div>
       ${scoped() ? viaAdmin : ''}`,
     onSubmit: async (fd) => {
       const body = formJson(fd); delete body.batch; body.batch_ids = fd.getAll('batch').map(Number);
-      const u = await post('/students', body); route(); tempPassword(u.name, u.temporary_password);
+      const u = await post('/students', body); route(); tempPassword(u.name, u.temporary_password, u, [u.phone, fd.get('guardian_whatsapp'), fd.get('guardian_phone')]);
       if (scoped() && body.batch_ids.length) toast('Account created. The admin approves the student joining your class.');
     } }));
   onClick(el, '[data-edit]', (d) => {
     const u = list.find((x) => x.id === Number(d.edit));
     modal({ title: 'Edit student', body: html`${input('name', 'Full name', u.name, { required: true })}
       <div class="form-grid">${input('phone', 'Mobile number', u.phone, { type: 'tel' })}${input('roll_no', 'Roll no.', u.roll_no)}${input('email', 'Email', u.email, { type: 'email' })}${input('guardian_phone', 'Parent phone', u.guardian_phone, { type: 'tel' })}</div>
+      ${studentExtras(u)}
       <div class="field"><span>Batches</span><div class="chips">${classChoices().map((x) => html`<label class="chip"><input type="checkbox" name="batch" value="${x.id}" ${u.batch_ids.includes(x.id) ? 'checked' : ''}> ${x.name}</label>`)}</div></div>
       ${scoped() ? viaAdmin : ''}
       <label class="check"><input type="checkbox" name="is_active" ${u.is_active ? 'checked' : ''}> Account active</label>`,
       onSubmit: async (fd) => {
         const body = formJson(fd, { drop: false }); delete body.batch; body.is_active = fd.get('is_active') === 'on';
-        for (const k of ['phone', 'email', 'guardian_phone', 'roll_no']) if (!body[k]) delete body[k];
+        for (const k of ['phone', 'email', 'guardian_phone', 'roll_no', 'username', 'guardian_whatsapp']) if (!body[k]) delete body[k];
         await patch(`/students/${u.id}`, body);
         const want = new Set(fd.getAll('batch').map(Number));
         let asked = 0;
@@ -66,7 +93,25 @@ export async function students({ el, query }) {
   });
   onClick(el, '[data-reset]', async (d) => {
     if (!(await confirmBox(`Reset ${d.name}'s password?`, 'They will be signed out on every phone and need the new temporary password.', 'Reset', false))) return;
-    const r = await post(`/students/${d.reset}/reset-password`); tempPassword(d.name, r.temporary_password);
+    const r = await post(`/students/${d.reset}/reset-password`);
+    const u = list.find((x) => x.id === Number(d.reset));
+    tempPassword(d.name, r.temporary_password, r, [u?.phone, u?.profile?.guardian_whatsapp, u?.guardian_phone]);
+  });
+  // v2.1: delete a student for good (admin / co-admin with users.manage) after seeing what goes and typing the name
+  onClick(el, '[data-delst]', async (d) => {
+    const pv = await get(`/admin/students/${d.delst}/delete-preview`);
+    const w = pv.will_delete;
+    const lines = [['Fee invoices', w.invoices], ['Payments & receipts', w.payments], ['Test results', w.test_attempts], ['Attendance records', w.attendance],
+      ['Homework submissions', w.homework], ['Class places', w.classes], ['Uploaded files', w.files]].filter(([, n]) => n > 0);
+    modal({ title: `Delete ${pv.name} (${pv.student_code})?`, submit: 'Delete for good', danger: true,
+      body: html`<div class="banner error">⚠️ <span>This deletes the account <b>and everything linked to it</b>. It cannot be undone.</span></div>
+        ${lines.length ? html`<ul class="small" style="margin:4px 0">${lines.map(([k, n]) => html`<li>${n} ${k.toLowerCase()}</li>`)}</ul>` : html`<p class="small muted">No fees, results or attendance are linked.</p>`}
+        <p class="small muted" style="margin:0">To keep the records, deactivate the account instead (Edit → Account active).</p>
+        ${input('confirm_name', `Type "${pv.name}" to confirm`, '', { required: true })}`,
+      onSubmit: async (fd) => {
+        await del(`/admin/students/${pv.id}?confirm_name=${encodeURIComponent(fd.get('confirm_name'))}`);
+        toast(`${pv.name} deleted`); route();
+      } });
   });
 }
 

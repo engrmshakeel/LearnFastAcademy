@@ -112,7 +112,7 @@ private fun SessionGraph(app: AppViewModel, session: SessionState) {
             composable<CreditsRoute> { CreditsScreen(onBack = { nav.popBackStack() }, onWhatsNew = { nav.navigate(ChangelogRoute) }) }
             composable<ChangelogRoute> { ChangelogScreen(onBack = { nav.popBackStack() }) }
         }
-        is SessionState.SignedIn -> {
+        is SessionState.SignedIn -> if (s.user.mustChangePassword) site.learnfastacademy.app.ui.auth.ForcePasswordScreen(s.user) else { // v2.1
             val user = s.user
             NavHost(nav, startDestination = MainRoute,
                 enterTransition = enter, exitTransition = exit, popEnterTransition = popEnter, popExitTransition = popExit) {
@@ -165,7 +165,10 @@ private fun SessionGraph(app: AppViewModel, session: SessionState) {
                 composable<DoubtThreadRoute> { DoubtThreadScreen(user, onBack = { nav.popBackStack() }) }
 
                 composable<SettingsRoute> { SettingsScreen(app, user, onBack = { nav.popBackStack() }) }
-                composable<CreditsRoute> { CreditsScreen(onBack = { nav.popBackStack() }, onWhatsNew = { nav.navigate(ChangelogRoute) }) }
+                composable<CreditsRoute> {
+                    if (user.showCredits) CreditsScreen(onBack = { nav.popBackStack() }, onWhatsNew = { nav.navigate(ChangelogRoute) })
+                    else LaunchedEffect(Unit) { nav.popBackStack() } // v2.1 hidden for this person
+                }
                 composable<ChangelogRoute> { ChangelogScreen(onBack = { nav.popBackStack() }) }
 
                 composable<AdminUserRoute> { AdminUserScreen(me = user, onBack = { nav.popBackStack() }) }

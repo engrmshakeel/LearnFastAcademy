@@ -41,6 +41,10 @@ data class User(
     val username: String? = null,
     val studentCode: String? = null,        // Student ID, e.g. LFA-00042
     val permissions: Map<String, Boolean>? = null, // v1.6 stage 2 (from GET /me)
+    // v2.1
+    val mustChangePassword: Boolean = false,  // temporary password from the academy: choose your own first
+    val showCredits: Boolean = true,          // the main admin can hide About & Credits for this person
+    val loginMessage: String? = null,         // sign-in details to copy / send on WhatsApp (shown once)
 ) {
     /** v1.6 per-user permission; the server checks it too. Older servers send none = allowed. */
     fun can(perm: String) = permissions?.get(perm) != false
@@ -75,6 +79,7 @@ data class UserProfile(
     val guardianWhatsapp: String? = null,
     val skills: String? = null,
     val otherSkills: String? = null,
+    val skillInterests: String? = null, // v2.1 freelancing / professional courses the student wants
 )
 
 // ---------------------------------------------------------------- v1.6 stage 3: invoices and fee payments
@@ -1030,3 +1035,16 @@ data class EduSourceAdded(val source: EduSource, val new: Int = 0)
 
 @Serializable
 data class EduSettings(val blockedWords: String = "")
+
+// ---------------------------------------------------------------- v2.1 students: sign-in details and delete preview
+@Serializable
+data class TempLogin(val temporaryPassword: String, val username: String? = null, val loginMessage: String? = null)
+
+@Serializable
+data class StudentDeleteCounts(
+    val invoices: Int = 0, val payments: Int = 0, val testAttempts: Int = 0, val attendance: Int = 0,
+    val homework: Int = 0, val classes: Int = 0, val files: Int = 0,
+)
+
+@Serializable
+data class StudentDeletePreview(val id: Long, val name: String, val studentCode: String? = null, val willDelete: StudentDeleteCounts = StudentDeleteCounts())

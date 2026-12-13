@@ -1,12 +1,12 @@
 // v1.4 open sign-up: students see every class (tuition batch) and ask to join; the admin approves and picks each
 // subject's teacher for the student. v1.5: a payment screenshot is required for a class with a fee; teachers see every
 // class too and ask the admin to teach a subject.
-import { html, mount, $, get, post, del, modal, toast, confirmBox, ago } from '../core.js?v=22';
-import { header, state, isTeacher, isAdmin, empty, route, nav, loadSession } from '../app.js?v=22';
-import { input, urlTabs } from './_ui.js?v=22';
-import { rs } from './courses.js?v=22';
-import { payAccounts, wireCopy, paymentFields, wirePayment, paymentBody, checkChips } from './payment.js?v=22';
-import { askToTeach, requestsTab } from './requests.js?v=22';
+import { html, mount, $, get, post, del, modal, toast, confirmBox, ago } from '../core.js?v=23';
+import { header, state, isTeacher, isAdmin, empty, route, nav, loadSession } from '../app.js?v=23';
+import { input, urlTabs } from './_ui.js?v=23';
+import { rs } from './courses.js?v=23';
+import { payAccounts, wireCopy, paymentFields, wirePayment, paymentBody, checkChips } from './payment.js?v=23';
+import { askToTeach, requestsTab } from './requests.js?v=23';
 
 const A = '/app';
 const scoped = () => isTeacher() && !isAdmin();
@@ -92,7 +92,7 @@ export async function klass({ el, params }) {
     await del(`/classes/${c.id}/join`); toast('Request cancelled'); route();
   });
   if (isAdmin()) {
-    const { enrolList } = await import('./courses.js?v=22');
+    const { enrolList } = await import('./courses.js?v=23');
     enrolList($('#req', el), { course_id: c.id }, true);
   }
 }

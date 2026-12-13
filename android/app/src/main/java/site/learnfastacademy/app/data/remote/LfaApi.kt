@@ -29,6 +29,7 @@ interface LfaApi {
     @GET("me") suspend fun me(): User
     @PATCH("me") suspend fun updateMe(@Body body: JsonObject): User
     @POST("me/password") suspend fun changePassword(@Body body: Map<String, String>)
+    @POST("me/password") suspend fun setOwnPassword(@Body body: Map<String, String>): JsonObject // v2.1 after a temporary password
 
     // ---- v1.6 lists, site settings, notification inbox --------------------------
     @GET("lookups") suspend fun lookups(): Lookups
@@ -49,7 +50,7 @@ interface LfaApi {
     @POST("admin/whatsapp/prepare") suspend fun prepareWhatsApp(@Body body: JsonObject): WhatsAppShare
     // v2.0 Education updates
     @GET("edu-news") suspend fun eduNews(@Query("category") category: String? = null, @Query("lang") lang: String? = null,
-                                         @Query("q") q: String? = null, @Query("page") page: Int = 1): EduPage
+                                         @Query("q") q: String? = null, @Query("page") page: Int = 1, @Query("limit") limit: Int? = null): EduPage
     @GET("admin/edu-news") suspend fun eduQueue(@Query("status") status: String, @Query("lang") lang: String? = null): EduQueue
     @POST("admin/edu-news/decide") suspend fun eduDecide(@Body body: JsonObject): EduDecision
     @PATCH("admin/edu-news/{id}") suspend fun eduUpdate(@Path("id") id: Long, @Body body: JsonObject): EduItem
@@ -141,6 +142,8 @@ interface LfaApi {
     @PATCH("students/{id}") suspend fun updateStudent(@Path("id") id: Long, @Body body: JsonObject): User
     @DELETE("students/{id}") suspend fun deactivateStudent(@Path("id") id: Long)
     @POST("students/{id}/reset-password") suspend fun resetPassword(@Path("id") id: Long): JsonObject
+    @GET("admin/students/{id}/delete-preview") suspend fun studentDeletePreview(@Path("id") id: Long): StudentDeletePreview // v2.1
+    @DELETE("admin/students/{id}") suspend fun deleteStudent(@Path("id") id: Long, @Query("confirm_name") confirmName: String): JsonObject
 
     // ---- batches / subjects / chapters ---------------------------------
     @GET("batches") suspend fun batches(): List<Batch>

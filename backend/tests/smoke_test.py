@@ -64,6 +64,10 @@ S1 = call("POST", "/auth/login", json={"identifier": "9-01", "password": s1["tem
 S1 = S1["tokens"]["access_token"] if "tokens" in S1 else S1["access_token"]
 S2 = call("POST", "/auth/login", json={"identifier": "sara@example.test", "password": s2["temporary_password"]})
 S2 = S2["tokens"]["access_token"] if "tokens" in S2 else S2["access_token"]
+# v2.1: a student made by the teacher/admin chooses their own password at first sign-in
+call("GET", "/batches", S1, expect=403)                                         # blocked until then
+call("POST", "/me/password", S1, json={"new_password": "student-own-1"})
+call("POST", "/me/password", S2, json={"new_password": "student-own-2"})
 call("GET", "/me", S1); call("GET", "/batches", S1)
 call("POST", "/batches", S1, json={"name": "x"}, expect=403)
 call("GET", "/me", "garbage", expect=401)
@@ -181,7 +185,7 @@ if call("GET", "/batches", NK): fails.append("new student has no classes yet")
 call("GET", f"/materials?batch_id={bid}", NK, expect=403)
 call("PUT", "/admin/settings", A, json={"students_access_enabled": False})
 call("GET", "/me", S1, expect=403)
-call("POST", "/auth/login", json={"identifier": "9-01", "password": s1["temporary_password"]}, expect=403)
+call("POST", "/auth/login", json={"identifier": "9-01", "password": "student-own-1"}, expect=403)
 call("PUT", "/admin/settings", A, json={"students_access_enabled": True, "student_signup_enabled": False, "discussion_students_can_post": True})
 call("POST", "/auth/register", json={"name": "Z", "phone": "03444444444", "password": "secret123", "subjects": "x", "preferred_timing": "x",
      "class_level": "9", "guardian_phone": "03333333333"}, expect=403)
@@ -190,7 +194,12 @@ us = call("GET", "/admin/users?role=student", A)
 uid = (us if isinstance(us, list) else us["items"])[0]["id"]
 call("PATCH", f"/admin/users/{uid}", A, json={"is_active": False})
 call("PATCH", f"/admin/users/{uid}", A, json={"is_active": True})
-call("POST", f"/admin/users/{uid}/reset-password", A)
+rp = call("POST", f"/admin/users/{uid}/reset-password", A)
+# v2.1: after a reset the student chooses a new password before using the app again
+tok_of = {st["user"]["id"]: NK, s1["id"]: S1, s2["id"]: S2}
+check_reset = rp.get("temporary_password") and rp.get("username")
+if not check_reset: fails.append("reset gives username + temporary password")
+if uid in tok_of: call("POST", "/me/password", tok_of[uid], json={"new_password": "after-reset-1"})
 call("GET", f"/admin/users/{tid}", A)
 # ---- v1.4: co-admin, teacher contacts, live classes, ad leads ----
 T2REG = dict(TREG, name="Teacher Two", email="t2@example.test", phone="03121212121")

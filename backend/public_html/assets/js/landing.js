@@ -1,5 +1,5 @@
 // Landing page: sign in / sign up in one hero card. Signing in opens the web app at /app/home.
-import { html, mount, $, $$, api, session, signIn, logo, showFormError, clearFormErrors, applyTheme, VERSION } from './core.js?v=22';
+import { html, mount, $, $$, api, session, signIn, logo, showFormError, clearFormErrors, applyTheme, VERSION } from './core.js?v=23';
 
 // v1.7: the version shown on the page comes from the app itself, and the Android link points to the latest signed APK.
 $$('[data-version]').forEach((e) => { e.textContent = VERSION; });
@@ -28,7 +28,10 @@ let CLASSES = ['KG', 'Nursery / Prep', 'Class 1', 'Class 2', 'Class 3', 'Class 4
   'Class 11', 'Class 12', 'O Level', 'A Level'];
 let SKILLS = ['Freelancing', 'Video Generation', 'AI Video Editing', 'Graphic Designing', 'Web Designing', 'WordPress Development', 'App Development',
   'Android Development', 'Software Development', 'IT Teacher', 'Computer Science Teacher', 'Digital Marketing', 'SEO Expert', 'Content Creator', 'Other Skills'];
+// v2.1: freelancing & professional courses a student can pick at sign-up (the admin's "Freelancing categories" list)
+let FREELANCE = ['Graphic Design', 'Web Development', 'App Development', 'Video Editing', 'AI Tools', 'Digital Marketing', 'Content Writing', 'SEO', 'E-commerce', 'Freelancing Basics'];
 const lists = api('GET', '/lookups').then((l) => {
+  if (l.freelance_category?.length) FREELANCE = l.freelance_category.map((x) => x.name);
   if (l.class_level?.length) CLASSES = l.class_level.map((x) => x.name);
   if (l.teacher_skill?.length) SKILLS = l.teacher_skill.map((x) => x.name);
   if (l.subject?.length) {
@@ -94,6 +97,9 @@ function signupForm(teacher) {
         ${field('guardian_phone', 'Parent / Guardian mobile number', { type: 'tel', mode: 'tel', required: true, hint: 'Used for fee and attendance updates' })}
         ${field('guardian_whatsapp', 'Parent / Guardian WhatsApp number (optional)', { type: 'tel', mode: 'tel', hint: 'Reports from teachers are shared on this number' })}
         <div class="chips"><button type="button" class="chip" data-same-g="1">Same as parent / guardian mobile</button></div>
+        <div class="sec-label">💼 Freelancing & professional skills courses (optional)</div>
+        <div class="small muted" style="margin:-4px 0 6px">Want to learn a skill? Pick any. If you only want these courses, you can skip class and subjects.</div>
+        ${chips('skill_interests', FREELANCE)}
       `}
       <div class="sec-label">📖 ${teacher ? 'Subjects you teach' : 'Subjects you want to study'}</div>
       ${SUBJECTS.map(([g, list]) => html`${SUBJECTS.length > 1 ? html`<div class="small muted" style="margin:6px 0 2px">${g}</div>` : ''}${chips('subjects', list)}`)}
@@ -167,7 +173,10 @@ function wire() {
       const v = el.name === 'password' ? el.value : el.value.trim();
       if (v) body[el.name] = v;
     }
-    if (!teacher) { const c = pick('class_level')[0]; if (c) body.class_level = c; }
+    if (!teacher) {
+      const c = pick('class_level')[0]; if (c) body.class_level = c;
+      const fl = pick('skill_interests'); if (fl.length) body.skill_interests = fl.join(', '); // v2.1
+    }
     if (teacher) {
       const sk = pick('skills'); if (sk.length) body.skills = sk.join(', ');
       if (su.other_skills.value.trim()) body.other_skills = su.other_skills.value.trim();

@@ -1,8 +1,8 @@
 // v2.0 Education updates: headlines from English and Urdu news feeds (jobs, admissions, tests, scholarships, results,
 // education policy, tech). Review is mandatory: students see only what an admin approved. Tapping opens the source website.
-import { html, mount, $, get, post, patch, put, del, toast, fmtDate, ago, confirmBox, modal } from '../core.js?v=22';
-import { header, empty, route, nav, isAdmin, can } from '../app.js?v=22';
-import { onClick, input } from './_ui.js?v=22';
+import { html, mount, $, get, post, patch, put, del, toast, fmtDate, ago, confirmBox, modal } from '../core.js?v=23';
+import { header, empty, route, nav, isAdmin, can } from '../app.js?v=23';
+import { onClick, input } from './_ui.js?v=23';
 
 const A = '/app';
 const canReview = () => isAdmin() && can('news.manage');
@@ -121,4 +121,44 @@ export async function eduSources({ el }) {
       const res = await post('/admin/edu-sources', body);
       toast(`Source added · ${res.new} new item(s) waiting for review`); route();
     } }));
+}
+
+/**
+ * v2.1 Home carousel: approved Education updates, ONE headline at a time, sliding every 6 seconds (paused while the
+ * pointer or a finger is on it, and never moving when the device asks for reduced motion). Neutral style on purpose,
+ * so it is clearly different from the highlighted Academy News.
+ */
+export async function eduCarousel() {
+  let r;
+  try { r = await get('/edu-news', { limit: 10 }); } catch { return null; }
+  if (!r.items.length) return null;
+  const box = document.createElement('section');
+  box.className = 'edu-carousel';
+  box.setAttribute('aria-label', 'Education updates');
+  box.innerHTML = String(html`<div class="ec-head"><span>🗞 Education updates</span><a href="${A}/news?tab=edu" data-link>See all ›</a></div>
+    <div class="ec-track" tabindex="0">${r.items.map((i) => html`<a class="ec-slide" href="${i.url}" target="_blank" rel="noopener nofollow">
+      ${i.image_url ? html`<img src="${i.image_url}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}
+      <div class="ec-body"><div class="small muted"><span class="badge info">${i.category_label}</span> ${i.source_name || ''} · ${when(i)}</div>
+        <div class="ec-title" dir="auto" lang="${i.lang}">${i.title}</div><div class="small muted">Opens the news website ↗</div></div></a>`)}</div>
+    <div class="ec-nav">${r.items.length > 1 ? html`<button type="button" class="icon-btn" data-ec="-1" aria-label="Previous">‹</button>
+      <span class="ec-dots">${r.items.map((_, k) => html`<i class="${k === 0 ? 'on' : ''}"></i>`)}</span>
+      <button type="button" class="icon-btn" data-ec="1" aria-label="Next">›</button>` : ''}</div>`);
+  const track = box.querySelector('.ec-track');
+  const dots = [...box.querySelectorAll('.ec-dots i')];
+  const n = r.items.length;
+  let idx = 0, paused = false;
+  const go = (k, smooth = true) => { idx = (k + n) % n; track.scrollTo({ left: idx * track.clientWidth, behavior: smooth ? 'smooth' : 'auto' }); };
+  track.addEventListener('scroll', () => {
+    const k = Math.round(track.scrollLeft / Math.max(1, track.clientWidth));
+    if (k !== idx) idx = k;
+    dots.forEach((d, j) => d.classList.toggle('on', j === idx));
+  }, { passive: true });
+  box.querySelectorAll('[data-ec]').forEach((b) => b.addEventListener('click', () => go(idx + Number(b.dataset.ec))));
+  for (const ev of ['pointerenter', 'touchstart', 'focusin']) box.addEventListener(ev, () => { paused = true; }, { passive: true });
+  for (const ev of ['pointerleave', 'touchend', 'focusout']) box.addEventListener(ev, () => { paused = false; }, { passive: true });
+  const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  if (n > 1 && !still) {
+    const t = setInterval(() => { if (!box.isConnected) { clearInterval(t); return; } if (!paused && !document.hidden) go(idx + 1); }, 6000);
+  }
+  return box;
 }

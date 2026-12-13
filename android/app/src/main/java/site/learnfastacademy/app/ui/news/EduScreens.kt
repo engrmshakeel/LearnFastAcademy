@@ -2,7 +2,9 @@ package site.learnfastacademy.app.ui.news
 
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -373,4 +375,63 @@ private fun AddSourceDialog(categories: List<EduCategory>, onDismiss: () -> Unit
         },
         confirmButton = { Button({ onAdd(name, search, url, lang, cat, eduOnly) }, enabled = name.trim().length >= 2 && (search.isNotBlank() || url.startsWith("http"))) { Text("Check & add") } },
         dismissButton = { TextButton(onDismiss) { Text("Cancel") } })
+}
+
+
+// ============================================================ v2.1 Home carousel (one headline at a time)
+@HiltViewModel
+class EduCarouselViewModel @Inject constructor(private val api: LfaApi) : ActionViewModel() {
+    val items = Loader(viewModelScope) { safeCall { api.eduNews(limit = 10).items } }
+}
+
+/**
+ * Approved Education updates on Home: one headline fills the width, slides to the next every 6 seconds, can be swiped,
+ * stops while touched and never moves on its own when the phone asks for reduced motion (animations off). Neutral style,
+ * clearly different from the highlighted Academy News card above it.
+ */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+fun EduHomeCarousel(onSeeAll: () -> Unit, modifier: Modifier = Modifier, vm: EduCarouselViewModel = hiltViewModel(key = "home-edu")) {
+    val s by vm.items.state.collectAsStateWithLifecycle()
+    val list = s.data.orEmpty()
+    if (list.isEmpty()) return
+    val ctx = LocalContext.current
+    val pager = androidx.compose.foundation.pager.rememberPagerState { list.size }
+    val still = remember { android.provider.Settings.Global.getFloat(ctx.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
+    val dragged by pager.interactionSource.collectIsDraggedAsState()
+    LaunchedEffect(list.size, still, dragged) {
+        if (still || list.size < 2 || dragged) return@LaunchedEffect
+        while (true) {
+            kotlinx.coroutines.delay(6_000)
+            pager.animateScrollToPage((pager.currentPage + 1) % list.size)
+        }
+    }
+    OutlinedCard(modifier.fillMaxWidth()) {
+        Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("🗞 Education updates", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                TextButton(onSeeAll, contentPadding = PaddingValues(horizontal = 6.dp)) { Text("See all ›") }
+            }
+            androidx.compose.foundation.pager.HorizontalPager(pager, pageSpacing = 12.dp) { k ->
+                val i = list[k]
+                Row(Modifier.fillMaxWidth().clickable { openLink(ctx, i.url) }, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    i.imageUrl?.let { AsyncImage(it, null, Modifier.size(88.dp, 66.dp).clip(RoundedCornerShape(10.dp)), contentScale = ContentScale.Crop) }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(listOfNotNull(i.categoryLabel, i.sourceName).joinToString(" · "), style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(i.title, fontWeight = FontWeight.SemiBold, maxLines = 3, overflow = TextOverflow.Ellipsis,
+                            style = MaterialTheme.typography.titleSmall.copy(textDirection = contentDir), modifier = Modifier.fillMaxWidth())
+                        Text("Opens the news website ↗", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+            if (list.size > 1) Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.Center) {
+                repeat(list.size) { k ->
+                    val on = k == pager.currentPage
+                    Box(Modifier.padding(horizontal = 2.dp).size(if (on) 14.dp else 6.dp, 6.dp).clip(RoundedCornerShape(3.dp))
+                        .background(if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant))
+                }
+            }
+        }
+    }
 }

@@ -264,6 +264,7 @@ fun RegisterScreen(onBack: () -> Unit, vm: AuthViewModel = hiltViewModel()) {
 @Composable
 internal fun RegisterForm(s: AuthUiState, onSubmit: (Map<String, String>) -> Unit, onBack: () -> Unit) {
     val classChoices = s.lists?.classLevel?.map { it.name }?.takeIf { it.isNotEmpty() } ?: CLASS_CHOICES
+    val freelanceChoices = s.lists?.freelanceCategory?.map { it.name }?.takeIf { it.isNotEmpty() } ?: FREELANCE_CHOICES
     val subjectGroups = s.lists?.subject?.takeIf { it.isNotEmpty() }
         ?.groupBy { it.group ?: "Subjects" }?.map { (g, l) -> g to l.map { it.name } } ?: SUBJECT_CHOICES
     val skillChoices = s.lists?.teacherSkill?.map { it.name }?.takeIf { it.isNotEmpty() } ?: SKILL_CHOICES
@@ -288,6 +289,7 @@ internal fun RegisterForm(s: AuthUiState, onSubmit: (Map<String, String>) -> Uni
     var area by rememberSaveable { mutableStateOf("") }
     // student
     var classLevel by rememberSaveable { mutableStateOf("") }
+    var skillInterests by rememberSaveable { mutableStateOf(listOf<String>()) } // v2.1 freelancing courses
     var parentName by rememberSaveable { mutableStateOf("") }
     var parentPhone by rememberSaveable { mutableStateOf("") }
     // teacher
@@ -312,7 +314,8 @@ internal fun RegisterForm(s: AuthUiState, onSubmit: (Map<String, String>) -> Uni
                 "skills" to skills.joinToString(", "), "other_skills" to otherSkills)
         } else {
             m += mapOf("class_level" to classLevel, "parent_name" to parentName, "guardian_phone" to parentPhone,
-                "father_name" to fatherName, "school" to school, "guardian_whatsapp" to guardianWa)
+                "father_name" to fatherName, "school" to school, "guardian_whatsapp" to guardianWa,
+                "skill_interests" to skillInterests.joinToString(", "))
         }
         onSubmit(m)
     }
@@ -351,6 +354,11 @@ internal fun RegisterForm(s: AuthUiState, onSubmit: (Map<String, String>) -> Uni
                     Field(guardianWa, { guardianWa = it }, "Parent / Guardian WhatsApp (optional)", Icons.AutoMirrored.Filled.Chat, KeyboardType.Phone,
                         error = fe["guardian_whatsapp"], supporting = "Teachers share reports on this number")
                     QuickChip("Same as parent / guardian mobile", parentPhone.isNotBlank() && guardianWa == parentPhone) { guardianWa = parentPhone }
+                    // v2.1: freelancing & professional courses (the admin's list); with one chosen, class and subjects are optional
+                    SectionLabel("Freelancing & skills courses (optional)", Icons.Default.Work)
+                    Text("Want to learn a skill? Pick any. If you only want these courses, you can skip class and subjects.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    ChoiceChips(freelanceChoices, skillInterests) { skillInterests = it }
                 } else {
                     SectionLabel("Teaching profile", Icons.Default.WorkspacePremium)
                     Field(qualification, { qualification = it }, "Qualification (e.g. MSc Physics)", Icons.Default.School, error = fe["qualification"])
@@ -465,3 +473,7 @@ private fun PendingCard(message: String, onBack: () -> Unit) {
         PrimaryButton("Back to sign in", false, Icons.AutoMirrored.Filled.Login, onBack)
     }
 }
+
+/** v2.1 fallback when the admin's "Freelancing categories" list has not loaded. */
+private val FREELANCE_CHOICES = listOf("Graphic Design", "Web Development", "App Development", "Video Editing", "AI Tools",
+    "Digital Marketing", "Content Writing", "SEO", "E-commerce", "Freelancing Basics")

@@ -1,7 +1,8 @@
-import { html, mount, $, get, fmtDate, pct, ago } from '../core.js?v=22';
-import { state, header, batch, isTeacher, isAdmin, needBatch, empty } from '../app.js?v=22';
-import { liveCard, wireJoin } from './live.js?v=22';
-import { latestNewsCard } from './news.js?v=22';
+import { html, mount, $, get, fmtDate, pct, ago } from '../core.js?v=23';
+import { state, header, batch, isTeacher, isAdmin, needBatch, empty } from '../app.js?v=23';
+import { liveCard, wireJoin } from './live.js?v=23';
+import { latestNewsCard } from './news.js?v=23';
+import { eduCarousel } from './edunews.js?v=23';
 
 /** Live class that is on now, else the next one (v1.4). */
 const nextLive = (list) => (list || []).find((l) => l.status === 'live') || (list || [])[0] || null;
@@ -22,10 +23,14 @@ export async function home({ el }) {
   const first = (u?.name || '').split(' ')[0];
   header({ title: `Assalam-o-Alaikum, ${first} 👋`, sub: isTeacher() ? 'Here is your academy today' : 'Ready to learn something new today?', batchPicker: true });
   const newsCard = latestNewsCard(); // v1.9: the latest News post on top of the home page
+  const edu = eduCarousel();          // v2.1
   if (!b) mount(el, html`${!isTeacher() ? idCard(u, null) : ''}${needBatch()}${!isTeacher() ? html`${await myRequests()}${coursesCard(u)}` : ''}`);
   else await (isTeacher() ? teacherHome(el, b) : studentHome(el, b, u));
-  const card = await newsCard;
-  if (card && el.isConnected) el.insertAdjacentHTML('afterbegin', String(card));
+  const [card, carousel] = await Promise.all([newsCard, edu]);
+  if (!el.isConnected) return;
+  // v2.1: Academy News (highlighted) first, then the Education updates carousel
+  if (carousel) el.prepend(carousel);
+  if (card) el.insertAdjacentHTML('afterbegin', String(card));
 }
 
 async function studentHome(el, b, u) {
