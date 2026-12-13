@@ -155,6 +155,9 @@ fun AdminTab(app: AppViewModel, nav: NavHostController, vm: AdminViewModel = hil
                     GradientStat("Teacher requests", s.teacherRequestsPending.toString(), Icons.Default.Inbox, LfaGradients.Grape,
                         m.clickable { nav.navigate(site.learnfastacademy.app.ui.navigation.TeacherRequestsRoute) }, 5)
                     if (s.liveNow > 0) GradientStat("Live now", s.liveNow.toString(), Icons.Default.Videocam, LfaGradients.Mint, m, 6)
+                    // v2.0 Education updates waiting for review
+                    GradientStat("News to review", s.eduPending.toString(), Icons.Default.Newspaper, LfaGradients.Royal,
+                        m.clickable { nav.navigate(site.learnfastacademy.app.ui.navigation.EduReviewRoute) }, 7)
                 }
             }
         }) {

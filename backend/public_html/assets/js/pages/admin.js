@@ -1,12 +1,12 @@
-import { html, mount, $, get, post, put, patch, del, modal, toast, confirmBox, ago, fmtDate, session, showFormError, clearFormErrors } from '../core.js?v=21';
-import { header, isAdmin, isMainAdmin, empty, route, roleLabel, nav, loadSession, state, can } from '../app.js?v=21';
-import { urlTabs, onClick } from './_ui.js?v=21';
-import { enrolmentsTab } from './courses.js?v=21';
-import { loadAcademy } from './payment.js?v=21';
-import { requestsTab } from './requests.js?v=21';
-import { paymentsTab } from './fees.js?v=21';
-import { integrationsTab } from './integrations.js?v=21';
-import { teachersTab } from './teachers.js?v=21';
+import { html, mount, $, get, post, put, patch, del, modal, toast, confirmBox, ago, fmtDate, session, showFormError, clearFormErrors } from '../core.js?v=22';
+import { header, isAdmin, isMainAdmin, empty, route, roleLabel, nav, loadSession, state, can } from '../app.js?v=22';
+import { urlTabs, onClick } from './_ui.js?v=22';
+import { enrolmentsTab } from './courses.js?v=22';
+import { loadAcademy } from './payment.js?v=22';
+import { requestsTab } from './requests.js?v=22';
+import { paymentsTab } from './fees.js?v=22';
+import { integrationsTab } from './integrations.js?v=22';
+import { teachersTab } from './teachers.js?v=22';
 
 const RULES = [
   ['student_signup_enabled', 'Student sign-up', 'New students can create an account on the website and app.'],
@@ -86,7 +86,7 @@ export async function admin({ el, query }) {
   const s = await get('/admin/summary');
   const stat = (ic, v, l, g) => html`<div class="stat ${g}"><div class="ic">${ic}</div><div class="v">${v}</div><div class="l">${l}</div></div>`;
   mount(el, html`<div class="stats" style="margin-bottom:16px">${stat('🎓', s.students, 'Students', 'ocean')}${stat('🧑‍🏫', s.teachers, 'Teachers', 'grape')}
-      ${stat('⏳', s.pending, 'Waiting', 'sunset')}${stat('👥', s.batches, 'Batches', 'mint')}${stat('💬', s.messages_today, 'Messages today', 'royal')}${stat('📈', s.leads_new ?? 0, 'New ad leads', 'rose')}${stat('🎥', s.live_now ?? 0, 'Live now', 'ocean')}${stat('✋', s.enrollments_pending ?? 0, 'Join requests', 'grape')}${stat('🧑‍🏫', s.teacher_requests_pending ?? 0, 'Teacher requests', 'sunset')}${can('fees.manage') ? stat('💳', s.payments_pending ?? 0, 'Fee payments', 'mint') : ''}</div>
+      ${stat('⏳', s.pending, 'Waiting', 'sunset')}${stat('👥', s.batches, 'Batches', 'mint')}${stat('💬', s.messages_today, 'Messages today', 'royal')}${stat('📈', s.leads_new ?? 0, 'New ad leads', 'rose')}${stat('🎥', s.live_now ?? 0, 'Live now', 'ocean')}${stat('✋', s.enrollments_pending ?? 0, 'Join requests', 'grape')}${stat('🧑‍🏫', s.teacher_requests_pending ?? 0, 'Teacher requests', 'sunset')}${can('fees.manage') ? stat('💳', s.payments_pending ?? 0, 'Fee payments', 'mint') : ''}${can('news.manage') ? html`<a href="/app/news/review" data-link style="color:inherit;text-decoration:none">${stat('🗞', s.edu_pending ?? 0, 'News to review', 'royal')}</a>` : ''}</div>
     ${urlTabs([['approvals', `Approvals${s.pending ? ' (' + s.pending + ')' : ''}`], ['users', 'All users'], ['teachers_list', '🧑‍🏫 Teachers'], ['access', 'Access rules'], ['leads', `Ad leads${s.leads_new ? ' (' + s.leads_new + ')' : ''}`], ['enrolments', `Requests${s.enrollments_pending ? ' (' + s.enrollments_pending + ')' : ''}`], ['payments', `Fee payments${s.payments_pending ? ' (' + s.payments_pending + ')' : ''}`], ['teachers', `Teacher requests${s.teacher_requests_pending ? ' (' + s.teacher_requests_pending + ')' : ''}`], ['lists', 'Lists'], ['audit', 'Activity log'], ['keys', '🔐 Integrations']].filter(([k]) => allowed[k] !== false), tab)}<div id="tab"></div>`);
   const box = $('#tab', el);
   if (tab === 'approvals') return approvalList(box);

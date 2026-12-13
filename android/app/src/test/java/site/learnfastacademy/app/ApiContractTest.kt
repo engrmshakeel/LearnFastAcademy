@@ -93,6 +93,18 @@ class ApiContractTest {
         decode("v19_admin_settings", AccessSettings.serializer()).also { assertTrue(!it.notificationsRequired) }
     }
 
+    /** v2.0: Education updates — public list, review queue, sources (English + Urdu), admin summary count. */
+    @Test fun v20() {
+        val pub = decode("v20_edu_news", EduPage.serializer())
+        assertTrue(pub.categories.size == 8 && pub.items.isNotEmpty() && pub.items.all { it.status == "approved" && it.url.startsWith("http") })
+        assertTrue(pub.items.any { it.lang == "ur" })
+        val q = decode("v20_edu_queue", EduQueue.serializer())
+        assertTrue(q.counts.pending > 0 && q.items.all { it.status == "pending" && it.categoryLabel.isNotBlank() })
+        val src = decode("v20_edu_sources", EduSources.serializer())
+        assertTrue(src.sources.size >= 13 && src.sources.any { it.lang == "ur" } && src.sources.any { it.isGoogle })
+        assertTrue(decode("v20_admin_summary", AdminSummary.serializer()).eduPending >= 0)
+    }
+
     @Test fun authAndProfile() {
         val t = decode("login", AuthTokens.serializer())
         assertEquals(Role.teacher, t.user.role)

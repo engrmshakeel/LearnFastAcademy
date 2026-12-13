@@ -424,3 +424,12 @@ button.li { width: 100%; background: none; border: 0; font: inherit; color: inhe
 .news-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-top: 12px; }
 .news-gallery img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 10px; cursor: zoom-in; }
 .news-mini { display: flex; gap: 12px; align-items: center; margin-bottom: 12px; color: inherit; text-decoration: none; }
+
+/* ---- v2.0 Education updates -------------------------------------------------------------------- */
+.edu-card { display: flex; gap: 12px; align-items: flex-start; max-width: 860px; }
+.edu-img { width: 96px; height: 72px; object-fit: cover; border-radius: 10px; flex: none; background: var(--surface-2, #eef); }
+.edu-title { display: block; color: inherit; text-decoration: none; margin-top: 2px; line-height: 1.35; }
+.edu-title:hover { text-decoration: underline; }
+.edu-check { padding-top: 4px; }
+[lang="ur"] { font-family: "Noto Nastaliq Urdu", "Jameel Noori Nastaleeq", "Noto Naskh Arabic", system-ui, sans-serif; line-height: 1.9; }
+@media (max-width: 560px) { .edu-img { width: 72px; height: 56px; } }

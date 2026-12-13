@@ -1,8 +1,9 @@
 // v1.9 News: the academy's latest posts with pictures and videos, for every signed-in user. Admins with the
 // "news.manage" permission write, publish, pin and delete posts.
-import { html, mount, $, get, post, patch, del, modal, toast, confirmBox, fmtDate, ago, fileUrl, uploadFile } from '../core.js?v=21';
-import { header, isAdmin, empty, route, nav, can } from '../app.js?v=21';
-import { onClick } from './_ui.js?v=21';
+import { html, mount, $, get, post, patch, del, modal, toast, confirmBox, fmtDate, ago, fileUrl, uploadFile } from '../core.js?v=22';
+import { header, isAdmin, empty, route, nav, can } from '../app.js?v=22';
+import { onClick, urlTabs } from './_ui.js?v=22';
+import { eduList } from './edunews.js?v=22';
 
 const A = '/app';
 const canWrite = () => isAdmin() && can('news.manage');
@@ -22,11 +23,18 @@ async function fillMedia(root) {
 }
 
 /** /app/news */
-export async function news({ el }) {
-  header({ title: 'News', sub: 'Latest from Learn Fast Academy', actions: canWrite() ? html`<button class="btn sm" id="newPost">＋ New post</button>` : '' });
+export async function news({ el, query }) {
+  // v2.0: two tabs — the academy's own posts, and Education updates collected from news websites
+  const edu = query.tab === 'edu';
+  header({ title: 'News', sub: edu ? 'Jobs, admissions, tests, scholarships, results and more' : 'Latest from Learn Fast Academy',
+    actions: canWrite() && !edu ? html`<button class="btn sm" id="newPost">＋ New post</button>` : '' });
   $('#newPost')?.addEventListener('click', () => editor());
+  mount(el, html`${urlTabs([['academy', '📰 Academy news'], ['edu', '🗞 Education updates']], edu ? 'edu' : 'academy')}<div id="newsBody"><div class="skel"></div></div>`);
+  const box = $('#newsBody', el);
+  if (edu) return eduList(box, query);
   const list = await get('/news', { all: canWrite() ? 1 : '', limit: 50 });
-  if (!list.length) { mount(el, empty('📰', 'No news yet', canWrite() ? 'Write the first post: admissions, results, events, holidays…' : 'Academy news will appear here.')); return; }
+  if (!list.length) { mount(box, empty('📰', 'No news yet', canWrite() ? 'Write the first post: admissions, results, events, holidays…' : 'Academy news will appear here.')); return; }
+  el = box;
   mount(el, html`<div class="stack news-feed">${list.map((n) => {
     const cover = n.media.find((m) => m.kind === 'image');
     return html`<a class="card news-card" href="${A}/news/${n.id}" data-link>

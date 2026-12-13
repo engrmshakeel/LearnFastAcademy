@@ -198,6 +198,7 @@ data class AdminSummary(
     val coAdmins: Int = 0,
     val leadsNew: Int = 0,
     val liveNow: Int = 0,
+    val eduPending: Int = 0, // v2.0 Education updates waiting for review
     val enrollmentsPending: Int = 0,
     val courses: Int = 0,
     val teacherRequestsPending: Int = 0,
@@ -987,3 +988,45 @@ data class TeacherAccount(
 
 @Serializable
 data class DeleteResult(val deleted: Boolean = false, val itemsMoved: Int = 0)
+
+// ---------------------------------------------------------------- v2.0 Education updates (collected news, admin review)
+@Serializable
+data class EduCategory(val key: String, val label: String)
+
+@Serializable
+data class EduItem(
+    val id: Long, val title: String, val summary: String? = null, val url: String, val imageUrl: String? = null,
+    val sourceName: String? = null, val lang: String = "en", val category: String = "general", val categoryLabel: String = "",
+    val status: String = "approved", val isPinned: Boolean = false, val publishedAt: String? = null, val createdAt: String? = null,
+)
+
+@Serializable
+data class EduPage(val categories: List<EduCategory> = emptyList(), val items: List<EduItem> = emptyList(), val page: Int = 1, val hasMore: Boolean = false)
+
+@Serializable
+data class EduCounts(val pending: Int = 0, val approved: Int = 0, val rejected: Int = 0)
+
+@Serializable
+data class EduQueue(val categories: List<EduCategory> = emptyList(), val counts: EduCounts = EduCounts(), val items: List<EduItem> = emptyList())
+
+@Serializable
+data class EduDecision(val approved: Int = 0, val rejected: Int = 0)
+
+@Serializable
+data class EduFetch(val sources: Int = 0, val new: Int = 0, val errors: List<String> = emptyList())
+
+@Serializable
+data class EduSource(
+    val id: Long, val name: String, val url: String = "", val lang: String = "en", val category: String? = null,
+    val educationOnly: Boolean = false, val isActive: Boolean = true, val isGoogle: Boolean = false,
+    val lastFetchedAt: String? = null, val lastStatus: String? = null, val lastNew: Int = 0, val pending: Int = 0,
+)
+
+@Serializable
+data class EduSources(val categories: List<EduCategory> = emptyList(), val blockedWords: String = "", val sources: List<EduSource> = emptyList())
+
+@Serializable
+data class EduSourceAdded(val source: EduSource, val new: Int = 0)
+
+@Serializable
+data class EduSettings(val blockedWords: String = "")

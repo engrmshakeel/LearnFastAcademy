@@ -81,7 +81,9 @@ import kotlinx.serialization.Serializable
 @Serializable object IntegrationsRoute
 @Serializable object AcademyContactRoute
 // v1.9
-@Serializable object NewsRoute
+@Serializable data class NewsRoute(val tab: String = "academy") // v2.0: "edu" opens Education updates
+@Serializable object EduReviewRoute
+@Serializable object EduSourcesRoute
 @Serializable data class NewsPostRoute(val id: Long)
 @Serializable data class NewsEditorRoute(val id: Long = 0)
 @Serializable object TeachersRoute

@@ -1,10 +1,10 @@
 // v1.6 stage 3: Fees & Payments for students (invoices, payment form with screenshot, history), printable invoice and
 // receipt pages, and the admin's payment verification list. Only an admin approval marks an invoice paid.
-import { html, mount, $, get, post, modal, toast, fmtDate, ago, fileUrl } from '../core.js?v=21';
-import { header, state, isAdmin, empty, route, nav, can } from '../app.js?v=21';
-import { input, onClick } from './_ui.js?v=21';
-import { payAccounts, wireCopy, paymentFields, wirePayment, PAY_METHODS, academy } from './payment.js?v=21';
-import { waBtn, wireWhatsApp } from './whatsapp.js?v=21';
+import { html, mount, $, get, post, modal, toast, fmtDate, ago, fileUrl } from '../core.js?v=22';
+import { header, state, isAdmin, empty, route, nav, can } from '../app.js?v=22';
+import { input, onClick } from './_ui.js?v=22';
+import { payAccounts, wireCopy, paymentFields, wirePayment, PAY_METHODS, academy } from './payment.js?v=22';
+import { waBtn, wireWhatsApp } from './whatsapp.js?v=22';
 
 const A = '/app';
 export const rs = (n) => 'Rs ' + Number(n || 0).toLocaleString('en-PK', { maximumFractionDigits: 2 });

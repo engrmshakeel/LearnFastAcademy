@@ -1,0 +1,130 @@
+{
+ "categories": [
+  {
+   "key": "jobs",
+   "label": "Jobs"
+  },
+  {
+   "key": "admissions",
+   "label": "Admissions"
+  },
+  {
+   "key": "tests",
+   "label": "Tests"
+  },
+  {
+   "key": "scholarships",
+   "label": "Scholarships"
+  },
+  {
+   "key": "results",
+   "label": "Results"
+  },
+  {
+   "key": "policy",
+   "label": "Education Policy"
+  },
+  {
+   "key": "tech",
+   "label": "Tech"
+  },
+  {
+   "key": "general",
+   "label": "Education"
+  }
+ ],
+ "items": [
+  {
+   "id": 229,
+   "title": "A tale of two legacies",
+   "summary": "THE last time I saw Syed Babar Ali, he was ambling across the lawns of the Lahore University of Management Sciences (Lums) as I was racing against the clock to get to class. Back then, he reminded me of The Great Gatsby’s Jay Gatsby — an untouchable distant observer at his own s…",
+   "url": "https://www.dawn.com/news/2050888/a-tale-of-two-legacies",
+   "image_url": "https://i.dawn.com/large/2026/12/13040012b36cc84.webp",
+   "source_name": "Dawn",
+   "lang": "en",
+   "category": "policy",
+   "category_label": "Education Policy",
+   "status": "approved",
+   "is_pinned": false,
+   "published_at": "2026-12-13 07:59:06",
+   "created_at": "2026-12-13 08:53:58"
+  },
+  {
+   "id": 138,
+   "title": "CM Maryam brings Apple laptops, more scholarships for students",
+   "summary": null,
+   "url": "https://news.google.com/rss/articles/CBMid0FVX3lxTE9ybmxrT05rY1ViSzlUMlhVYXlJZlZ4UWtSd3NhUkZQY2lIX2FTUE44WGxlRXRkR1NSYlZMQkNIQ1VkMXA0NUhRcE9QemdTa0dwMWI2dzJPQndXSGZsbnpDWW9SanlsVC0zcE1jWm1Vc185dkQwLTBr?oc=5",
+   "image_url": null,
+   "source_name": "Pakistan Connect",
+   "lang": "en",
+   "category": "scholarships",
+   "category_label": "Scholarships",
+   "status": "approved",
+   "is_pinned": false,
+   "published_at": "2026-12-13 06:52:27",
+   "created_at": "2026-12-13 08:53:46"
+  },
+  {
+   "id": 207,
+   "title": "From demographic dividend to digital deficit",
+   "summary": null,
+   "url": "https://news.google.com/rss/articles/CBMiUEFVX3lxTE5wYzdrdTM3MEtYcHdOY0F4ZThBQWNlTTRib0hCNGZzQlFyczl2UUIwVThJSEpVRjhSVU11aWVCRU5VTkN2eFdpeWZSVExmdkZ20gFWQVVfeXFMUEx2QlFMcVdOTmtGdlRWVTB2VFlBVTB3TVdKOVVyNkpGc0FxeWlXcEZ3VThrbTZzMmhXU09uenJLd0V2Mm5yUkVnWElISGZuakZoRnktREE?oc=5",
+   "image_url": null,
+   "source_name": "Business Recorder",
+   "lang": "en",
+   "category": "tech",
+   "category_label": "Tech",
+   "status": "approved",
+   "is_pinned": false,
+   "published_at": "2026-12-13 06:11:55",
+   "created_at": "2026-12-13 08:53:57"
+  },
+  {
+   "id": 168,
+   "title": "HEC demands implementation of fee refund policy",
+   "summary": null,
+   "url": "https://news.google.com/rss/articles/CBMiUEFVX3lxTFBRQlFZQ3ZzV3UxLWlRQ3F0ZGJpYkozVkRzOU1zUEVJUm5FLTlxT0U4ODcxYmN4Q3RjbGFQQTlTbFFTcUROaktDTnE5eXgyd0lC0gFWQVVfeXFMT1pZN1FSQUdnYzROQzRQNkVDeXhJM2dyUG81ZUJMODBzc3dISmZIXzcyemZ6VFRWX0NTbFNaU291dGE2YmdJVi1uNjdBWVF3Q245b1BjNGc?oc=5",
+   "image_url": null,
+   "source_name": "Business Recorder",
+   "lang": "en",
+   "category": "policy",
+   "category_label": "Education Policy",
+   "status": "approved",
+   "is_pinned": false,
+   "published_at": "2026-12-13 04:57:58",
+   "created_at": "2026-12-13 08:53:54"
+  },
+  {
+   "id": 5,
+   "title": "Nigeria teacher shortage: why more teachers are needed",
+   "summary": null,
+   "url": "https://news.google.com/rss/articles/CBMiiwFBVV95cUxPcTJITlJIN2ZNcVh2RDVPdW5TbXBZRVR4THlwMzJ5WnBCaTZYUEJaNzliTk1Nem53aUhWOGZ2V21BZHlmd3lJSGJVbkM5bm5jN3FUVmVrS0JZeGpVdlRBTjlQLU5qTWkyWklXYkpWcFBxVVNYcUtIYWJUb3ktNHQ1alRvXzQwX3daN2xr?oc=5",
+   "image_url": null,
+   "source_name": "Punch Newspapers",
+   "lang": "en",
+   "category": "jobs",
+   "category_label": "Jobs",
+   "status": "approved",
+   "is_pinned": false,
+   "published_at": "2026-12-13 04:20:36",
+   "created_at": "2026-12-13 08:53:36"
+  },
+  {
+   "id": 235,
+   "title": "پاکستانی طلبہ کی ورلڈ روبوٹ اولمپیاڈ 2026 میں پہلی پوزیشن",
+   "summary": "پاکستانی طلبہ نے ورلڈ روبوٹ اولمپیاڈ (ڈبلیو آر او) کے فائنل میں فیوچر انوویٹرز ایلیمنٹری کیٹیگری میں پہلی پوزیشن حاصل کر لی۔ لاہور کے ایچی سن کالج کی جانب سے ہفتے کو جاری بیان میں بتایا گیا کہ پاکستان کی ٹیم ’او ایچ فائر‘ (OH.FIRE) نے پورٹو ریکو کے شہر سان خوان میں منعقد ہونے و…",
+   "url": "https://www.independenturdu.com/node/189162",
+   "image_url": "https://www.independenturdu.com/sites/default/files/article/main-image/2026/12/12/400637-1929761095.jpg",
+   "source_name": "Independent Urdu",
+   "lang": "ur",
+   "category": "results",
+   "category_label": "Results",
+   "status": "approved",
+   "is_pinned": false,
+   "published_at": "2026-12-12 22:47:09",
+   "created_at": "2026-12-13 08:53:59"
+  }
+ ],
+ "page": 1,
+ "has_more": false
+}

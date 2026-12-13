@@ -66,7 +66,7 @@ fun MoreTab(app: AppViewModel, user: User, nav: NavHostController, updates: Upda
         Column(Modifier.readableWidth()) {
             SectionHeader("Academy")
             SectionCard(index = 1) {
-                MoreItem(Icons.Default.Newspaper, "News", "Latest posts, pictures and videos from the academy", LfaGradients.Grape) { nav.navigate(site.learnfastacademy.app.ui.navigation.NewsRoute) } // v1.9
+                MoreItem(Icons.Default.Newspaper, "News", "Latest posts, pictures and videos from the academy", LfaGradients.Grape) { nav.navigate(site.learnfastacademy.app.ui.navigation.NewsRoute()) } // v1.9
                 MoreItem(Icons.Default.Notifications, "Notifications", "Approvals, live classes and updates", LfaGradients.Royal) { nav.navigate(site.learnfastacademy.app.ui.navigation.NotificationsRoute) }
                 MoreItem(Icons.Default.Campaign, "Tuition notices", "Timings, holidays, homework, fee reminders", LfaGradients.Sunset) { nav.navigate(NoticesRoute) }
                 if (user.isTeacher || user.settings?.discussionEnabled != false) {

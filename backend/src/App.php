@@ -99,6 +99,17 @@ final class App
         $r->get('/admin/teacher-accounts', [C\TeacherController::class, 'index'], 'admin');
         $r->post('/admin/teacher-accounts', [C\TeacherController::class, 'create'], 'admin');
         $r->delete('/admin/teacher-accounts/{id}', [C\TeacherController::class, 'delete'], 'admin');
+        // v2.0 Education updates (collected news; admin review is mandatory)
+        $r->get('/edu-news', [C\EduNewsController::class, 'index']);
+        $r->get('/admin/edu-news', [C\EduNewsController::class, 'queue'], 'admin');
+        $r->post('/admin/edu-news/decide', [C\EduNewsController::class, 'decide'], 'admin');
+        $r->patch('/admin/edu-news/{id}', [C\EduNewsController::class, 'update'], 'admin');
+        $r->get('/admin/edu-sources', [C\EduNewsController::class, 'sources'], 'admin');
+        $r->post('/admin/edu-sources', [C\EduNewsController::class, 'createSource'], 'admin');
+        $r->patch('/admin/edu-sources/{id}', [C\EduNewsController::class, 'updateSource'], 'admin');
+        $r->delete('/admin/edu-sources/{id}', [C\EduNewsController::class, 'deleteSource'], 'admin');
+        $r->post('/admin/edu-fetch', [C\EduNewsController::class, 'fetchNow'], 'admin');
+        $r->put('/admin/edu-settings', [C\EduNewsController::class, 'saveSettings'], 'admin');
         // v1.8 third-party API keys (main admin only, checked inside)
         $r->get('/admin/integrations', [C\IntegrationController::class, 'index'], 'admin');
         $r->put('/admin/integrations/{name}', [C\IntegrationController::class, 'save'], 'admin');

@@ -1,6 +1,6 @@
-import { html, mount, $, post, patch, toast, session, signOut, applyTheme, showFormError, clearFormErrors, logo, VERSION } from '../core.js?v=21';
-import { header, state, isTeacher, roleLabel } from '../app.js?v=21';
-import { input } from './_ui.js?v=21';
+import { html, mount, $, post, patch, toast, session, signOut, applyTheme, showFormError, clearFormErrors, logo, VERSION } from '../core.js?v=22';
+import { header, state, isTeacher, roleLabel } from '../app.js?v=22';
+import { input } from './_ui.js?v=22';
 
 const CREDITS = { by: 'Muhammad Shakeel', phone: '0300-4097608', phoneDial: '+923004097608', whatsapp: '0300-4097608', whatsappIntl: '923004097608', email: 'engrshakeel78@gmail.com' };
 
@@ -78,6 +78,10 @@ export async function settings({ el }) {
 }
 
 const LOG = [
+  ['Version 2.0', 'versionCode 10 · app and website', [
+    'News → Education updates: the latest Jobs, Admissions, Tests, Scholarships, Results, Education Policy and Tech news from English and Urdu news websites, with category, language and search filters. Tap a headline to read it on its website.',
+    'Every headline is checked by the academy first: admins approve or reject collected items in the review queue, and can change the category, pin items, add or switch off sources and block words.',
+    'New approved updates show as one in-app notification, not on the phone.']],
   ['Version 1.9', 'versionCode 9 · app and website', [
     'News: the academy posts the latest news with pictures and videos (uploaded or YouTube). Everyone can read it, and the latest post is shown on the home page.',
     'Phone notifications for new notices, homework, tests, courses and News. The admin can make notifications required in the Android app.',

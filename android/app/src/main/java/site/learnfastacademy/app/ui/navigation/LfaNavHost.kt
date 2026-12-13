@@ -27,6 +27,7 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
 import site.learnfastacademy.app.domain.model.Citation
 import site.learnfastacademy.app.ui.live.LiveClassScreen
 import site.learnfastacademy.app.ui.live.LiveClassesScreen
@@ -134,7 +135,9 @@ private fun SessionGraph(app: AppViewModel, session: SessionState) {
                 composable<MyFeesRoute> { site.learnfastacademy.app.ui.payment.StudentFeesScreen(onBack = { nav.popBackStack() }) }
                 composable<AdminPaymentsRoute> { site.learnfastacademy.app.ui.payment.AdminPaymentsScreen(onBack = { nav.popBackStack() }) }
                 composable<IntegrationsRoute> { site.learnfastacademy.app.ui.admin.IntegrationsScreen(onBack = { nav.popBackStack() }) }
-                composable<NewsRoute> { site.learnfastacademy.app.ui.news.NewsScreen(user, nav, onBack = { nav.popBackStack() }) }
+                composable<NewsRoute> { site.learnfastacademy.app.ui.news.NewsScreen(user, nav, it.toRoute<NewsRoute>().tab, onBack = { nav.popBackStack() }) }
+                composable<EduReviewRoute> { site.learnfastacademy.app.ui.news.EduReviewScreen(nav) }
+                composable<EduSourcesRoute> { site.learnfastacademy.app.ui.news.EduSourcesScreen(nav) }
                 composable<NewsPostRoute> { site.learnfastacademy.app.ui.news.NewsPostScreen(user, nav) }
                 composable<NewsEditorRoute> { site.learnfastacademy.app.ui.news.NewsEditorScreen(nav) }
                 composable<TeachersRoute> { site.learnfastacademy.app.ui.admin.TeachersScreen(user, nav) }
