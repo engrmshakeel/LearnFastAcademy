@@ -136,6 +136,14 @@ interface LfaApi {
     @POST("discussions") suspend fun postDiscussion(@Body body: JsonObject): DiscussionMessage
     @DELETE("discussions/{id}") suspend fun deleteDiscussion(@Path("id") id: Long)
     @POST("discussions/{id}/pin") suspend fun pinDiscussion(@Path("id") id: Long): DiscussionMessage
+    // v2.5 Google Play readiness
+    @POST("discussions/{id}/report") suspend fun reportDiscussion(@Path("id") id: Long, @Body body: JsonObject): OkMessage
+    @POST("discussions/block") suspend fun blockUser(@Body body: JsonObject): JsonObject
+    @DELETE("discussions/block/{id}") suspend fun unblockUser(@Path("id") id: Long)
+    @GET("discussions/reports") suspend fun discussionReports(@Query("status") status: String): DiscussionReports
+    @POST("discussions/reports/{id}") suspend fun handleReport(@Path("id") id: Long, @Body body: JsonObject): JsonObject
+    @POST("me/delete") suspend fun deleteMe(@Body body: JsonObject): JsonObject
+    @POST("play/purchases") suspend fun playPurchase(@Body body: JsonObject): PlayPurchaseResult // v2.5 Google Play Billing
 
     // ---- students (teacher) ---------------------------------------------
     @GET("students") suspend fun students(@Query("q") q: String? = null): List<User>

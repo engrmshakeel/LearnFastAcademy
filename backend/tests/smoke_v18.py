@@ -52,7 +52,7 @@ sid, S = s["user"]["id"], tok(s)
 # ---- Integrations: main admin only, secrets never returned
 d = call("GET", "/admin/integrations", A)
 names = [x["name"] for x in d.get("integrations", [])]
-check(names == ["jaas", "whatsapp_cloud", "zoom", "google", "smtp"], "five integrations listed")
+check({"jaas", "whatsapp_cloud", "zoom", "google", "smtp"} <= set(names), "five original integrations listed (2.5 adds google_play)")
 call("GET", "/admin/integrations", C, expect=403)
 call("GET", "/admin/integrations", S, expect=403)
 call("PUT", "/admin/integrations/jaas", C, expect=403, json={"app_id": "x"})

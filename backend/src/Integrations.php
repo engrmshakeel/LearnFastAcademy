@@ -40,6 +40,11 @@ final class Integrations
             'client_secret' => ['OAuth client secret', true, false, 'GOCSPX-…'],
             'api_key'       => ['API key', true, false, 'AIza…'],
         ]],
+        // v2.5: lets the server confirm Google Play purchases of paid courses with Google before unlocking them
+        'google_play' => ['Google Play (course purchases)', 'For paid courses bought in the Google Play app. Play Console → Setup → API access: link a Google Cloud project, create a service account with "View financial data" and "Manage orders", and paste its JSON key here.', [
+            'package_name'         => ['App package name', false, false, 'site.learnfastacademy.app'],
+            'service_account_json' => ['Service account key (JSON)', true, true, '{"type": "service_account", …}'],
+        ]],
         'smtp' => ['Email (SMTP)', 'For password-reset and notice emails (planned). Hostinger mail: smtp.hostinger.com, port 465.', [
             'host'       => ['SMTP server', false, false, 'smtp.hostinger.com'],
             'port'       => ['Port', false, false, '465'],
@@ -148,6 +153,14 @@ final class Integrations
                 return $app !== '' && !str_starts_with($v, "$app/") ? 'This key ID belongs to a different App ID.' : null;
             case 'jaas.private_key':
                 return openssl_pkey_get_private($v) ? null : 'This is not a valid private key. Paste the whole file, including the BEGIN and END lines.';
+            case 'google_play.package_name':
+                return preg_match('/^[a-z][a-z0-9_]*(\.[a-z0-9_]+)+$/', $v) ? null : 'Enter the package name, e.g. site.learnfastacademy.app.';
+            case 'google_play.service_account_json':
+                $j = json_decode($v, true);
+                if (!is_array($j) || ($j['type'] ?? '') !== 'service_account' || empty($j['client_email']) || empty($j['private_key'])) {
+                    return 'Paste the whole JSON key file of the service account (it starts with {"type": "service_account" …).';
+                }
+                return openssl_pkey_get_private((string) $j['private_key']) ? null : 'The private key inside this JSON file is not valid.';
             case 'smtp.port':
                 return ctype_digit($v) && (int) $v >= 1 && (int) $v <= 65535 ? null : 'Enter a port number such as 465 or 587.';
             case 'smtp.from_email':

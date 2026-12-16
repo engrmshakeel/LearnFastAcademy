@@ -1,5 +1,5 @@
 // Landing page: sign in / sign up in one hero card. Signing in opens the web app at /app/home.
-import { html, mount, $, $$, api, session, signIn, logo, showFormError, clearFormErrors, applyTheme, VERSION } from './core.js?v=29';
+import { html, mount, $, $$, api, session, signIn, logo, showFormError, clearFormErrors, applyTheme, VERSION } from './core.js?v=30';
 
 // v1.7: the version shown on the page comes from the app itself, and the Android link points to the latest signed APK.
 $$('[data-version]').forEach((e) => { e.textContent = VERSION; });
@@ -144,7 +144,7 @@ function signupForm(teacher) {
       <button class="btn grow" type="button" data-next>Next ›</button>
       <button class="btn grow" type="submit" hidden>${teacher ? 'Send teacher request' : 'Create account'}</button>
     </div>
-    <p class="small muted" style="text-align:center;margin:0"><b class="req">*</b> required</p>
+    <p class="small muted" style="text-align:center;margin:0"><b class="req">*</b> required · By creating an account you agree to our <a href="/privacy/" target="_blank" rel="noopener">privacy policy</a>.</p>
   </form>`;
 }
 

@@ -1,7 +1,7 @@
 # CLAUDE.md — Learn Fast Academy: instruction manual for Claude
 
 Read this file first. It describes how the project is built, how it is deployed, and the rules the owner set.
-Current release: **version 2.4 (versionCode 14)**, live on **https://learnfastacademy.site** and in the Android app.
+Current release: **version 2.5 (versionCode 15)**, live on **https://learnfastacademy.site** and in the Android app.
 Older but still useful detail: `README.md`, `docs/ARCHITECTURE.md`, `docs/API.md`, `docs/TESTING.md`, `CHANGELOG.md`.
 
 ---
@@ -76,10 +76,10 @@ backend/
     assets/css/lfa.css   all styles
     share/               public printable invoice / receipt / report pages (signed links from WhatsApp)
     find-tutor/, become-tutor/   ad landing pages; download/ (APK + latest.json, not in git)
-  cron/                  migrate_v13 … migrate_v24 (run once each), cleanup.php, fetch_edu_news.php (PERMANENT cron job every 30 minutes)
+  cron/                  migrate_v13 … migrate_v25 (run once each), cleanup.php, fetch_edu_news.php (PERMANENT cron job every 30 minutes)
   database/schema.sql    current full schema
   config/config.sample.php   template only
-  tests/                 smoke_test.py, smoke_v16*.py, smoke_v18.py … smoke_v24.py, local_router.php, capture_fixtures.py
+  tests/                 smoke_test.py, smoke_v16*.py, smoke_v18.py … smoke_v25.py, local_router.php, capture_fixtures.py
 android/
   app/build.gradle.kts   versionCode / versionName, signing from ~/.gradle/gradle.properties (LFA_KEYSTORE…)
   app/src/main/java/site/learnfastacademy/app/
@@ -115,8 +115,8 @@ docs/                    API.md, ARCHITECTURE.md, TESTING.md, question-bank-temp
 - **Web pages:**
   - Each module imports `../core.js?v=N` and `../app.js?v=N`. **Every import and every `<script>`/`<link>` must use the same `?v=N`.**
     The browser treats a different query string as a different module, and Hostinger's CDN caches plain URLs for 7 days.
-    When anything in `public_html/assets` changes, bump N everywhere (currently **v=29**):
-    `grep -rl "?v=29" backend/public_html | xargs sed -i 's/?v=29/?v=30/g'`, and set `V` in `backend/seo/build_pages.py`.
+    When anything in `public_html/assets` changes, bump N everywhere (currently **v=30**):
+    `grep -rl "?v=30" backend/public_html | xargs sed -i 's/?v=30/?v=31/g'`, and set `V` in `backend/seo/build_pages.py`.
   - Escape output by building HTML only with the `html``…`` tag from core.js.
   - Use `?.` on buttons that may be hidden by permissions.
 - **Android:**
@@ -171,6 +171,17 @@ docs/                    API.md, ARCHITECTURE.md, TESTING.md, question-bank-temp
 - **Built-in browser (v2.2, Android):** news links open in `ui/browser/BrowserScreen.kt` via `rememberLinkOpener()`
   (`LocalInAppBrowser` is provided by `LfaNavHost`). Use it for any new outside web link a user reads; `opensInApp()` decides
   which links stay in the app (http/https only, not WhatsApp/YouTube/Play/social). Never add a JavaScript bridge or send tokens.
+- **Google Play (v2.5):** two editions — `site` (website APK, self-updates) and `play` (Play AAB; Play forbids self-updating
+  apps and `REQUEST_INSTALL_PACKAGES`). Never add self-update code paths that run when `BuildConfig.SELF_UPDATE` is false.
+  Target the API level Play requires (36 since 2026). Play rules that the code must keep: in-app **Delete my account**
+  (`/me/delete`) plus the public `/delete-account/` page; `/privacy/` kept true to what the app collects; discussion room
+  report / block / review. Student self-delete anonymises (fees kept without name); never delete fee records there.
+  Store listing texts, graphics and form answers: `docs/play-store/`.
+  - **Google Play Billing** (owner-approved; Play edition only): paid courses = one-time Play products (`play_product_id` on the
+    course). Never unlock a course from the app's word: `POST /play/purchases` → `PlayBilling::product()` (Google) → `activate()` →
+    `consume()`; tokens are stored hashed in `play_purchases` and accepted once. The Play app must not show JazzCash / bank course
+    payment or links to pay elsewhere. Google keeps a service fee (15%). Test with `smoke_v25_play.py` and `LFA_PLAY_API`
+    pointing at its local stand-in; never set `LFA_PLAY_API` on the live server.
 - **WhatsApp to parents:**
   - `POST /admin/whatsapp/prepare` returns `wa_url`, built from the parent's number: `guardian_whatsapp`, else `guardian_phone`.
   - The share pages `/share/?k=&id=&e=&t=` use HMAC-signed links valid for 60 days.
@@ -222,24 +233,27 @@ mysql lfa < backend/database/schema.sql      # (or an older schema + every cron/
 LFA_CONFIG=/path/config.php php -S 127.0.0.1:8088 backend/tests/local_router.php   # API at http://127.0.0.1:8088/api
 # For the website + web app use a small router that serves public_html, /api → api/index.php, /app/* → app/index.html.
 # Set a local admin password: UPDATE users SET password_hash=<password_hash('…')> WHERE role='admin'
-for t in smoke_test smoke_v16 smoke_v16_2 smoke_v16_3 smoke_v18 smoke_v19 smoke_v20 smoke_v21 smoke_v22 smoke_v23 smoke_v24; do
+for t in smoke_test smoke_v16 smoke_v16_2 smoke_v16_3 smoke_v18 smoke_v19 smoke_v20 smoke_v21 smoke_v22 smoke_v23 smoke_v24 smoke_v25 smoke_v25_play; do
   mysql lfa -e "DELETE FROM rate_limits"   # suites register many users; clear the rate limit between them
   LFA_API=http://127.0.0.1:8088/api LFA_ADMIN_PASSWORD=<local admin password> python3 backend/tests/$t.py
 done
+# smoke_v25_play needs the API server started with LFA_PLAY_API=http://127.0.0.1:8093 (its stand-in for Google)
 ```
 
 Notes:
 - Run the suites on a **fresh** database, in this order. The local admin signs in with phone `03184097608`.
-- The version checks in `smoke_v18` … `smoke_v24` pass only when `download/latest.json` (or the fallback in `MetaController`) has the new version.
+- The version checks in `smoke_v18` … `smoke_v25` pass only when `download/latest.json` (or the fallback in `MetaController`) has the new version.
 - Also check `php -l` on changed files and keep the PHP server log free of warnings.
 
 Android:
 
 ```bash
 cd android
-./gradlew :app:testDebugUnitTest          # contract tests (resources/api/*.json captured from the backend)
-./gradlew :app:assembleDebug              # debug APK, no key needed
-./gradlew :app:assembleRelease :app:bundleRelease   # needs the signing lines in ~/.gradle/gradle.properties
+./gradlew :app:testSiteDebugUnitTest      # contract tests (resources/api/*.json captured from the backend)
+./gradlew :app:assembleSiteDebug          # debug APK, no key needed
+./gradlew :app:assembleSiteRelease        # website APK (download/ + latest.json), self-updating
+./gradlew :app:bundlePlayRelease          # Google Play AAB (no self-updater) — upload in Play Console
+# both release tasks need the signing lines in ~/.gradle/gradle.properties
 ```
 
 Signing lines (on the owner's computer only; the values are in the private keys backup):
@@ -280,6 +294,7 @@ The release certificate's SHA-256 starts `75:26:3E:2D` and ends `41:67:54`. Chec
 | 1.8 | WhatsApp to parents + share pages, live-class WebView fix, Integrations (API keys), editable academy WhatsApp | `WhatsAppController`, `share/`, `MeetScreen.kt`, `Integrations.php` |
 | 2.0 | Education updates from English + Urdu news feeds, mandatory admin review, sources and blocked words, in-app notification only | `EduNews.php`, `EduNewsController`, `cron/fetch_edu_news.php`, `pages/edunews.js`, `ui/news/EduScreens.kt` |
 | 2.1 | student usernames + temporary passwords, forced password change, full student edit/delete, freelancing sign-up, per-person About & Credits, Home Academy News highlight + Education carousel | `UserController`, `Router.php`, `migrate_v21.php`, `pages/people.js`, `ui/academy/StudentDialogs.kt`, `ui/auth/ForcePasswordScreen.kt`, `EduHomeCarousel` |
+| 2.5 | Google Play readiness: Play edition, Android 16, delete my account + deletion page, privacy policy, discussion report/block | `AccountController`, `DiscussionController`, `migrate_v25.php`, `src/play/AndroidManifest.xml`, `ui/discussion/*`, `docs/play-store/` |
 | 2.4 | admin content library (edit, archive, delete), 3-step sign-up with date picker, Freelancing Courses name, grouped menus, AdSense | `ContentController`, `migrate_v24.php`, `pages/contentlib.js`, `ui/admin/ContentLibraryScreen.kt`, `landing.js`, `RegisterForm`, `menuGroups()`, `MoreTab` |
 | 2.3 | delete all approved / rejected Education updates, keep-period setting, collection every 30 minutes | `EduNewsController::clear`, `EduNews::housekeep/remove`, `migrate_v23.php`, `pages/edunews.js`, `ui/news/EduScreens.kt` |
 | 2.2 | built-in browser for news links in the app | `ui/browser/BrowserScreen.kt`, `BrowserRoute`, `BrowserLinksTest` |
@@ -294,6 +309,7 @@ The release certificate's SHA-256 starts `75:26:3E:2D` and ends `41:67:54`. Chec
 - password reset by email (the SMTP keys can be stored in Integrations).
 
 **Not yet tested on a real phone** (no emulator was available):
+- the Play edition, Android 16 behaviour, delete-my-account and report/block in the app (2.5);
 - the built-in browser (2.2);
 - the in-app update and background download;
 - the notification permission gate;

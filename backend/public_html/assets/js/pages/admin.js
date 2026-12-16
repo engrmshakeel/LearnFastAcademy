@@ -1,14 +1,14 @@
-import { html, mount, $, get, post, put, patch, del, modal, toast, confirmBox, ago, fmtDate, session, showFormError, clearFormErrors } from '../core.js?v=29';
-import { header, isAdmin, isMainAdmin, empty, route, roleLabel, nav, loadSession, state, can } from '../app.js?v=29';
-import { urlTabs, onClick } from './_ui.js?v=29';
-import { enrolmentsTab } from './courses.js?v=29';
-import { loadAcademy } from './payment.js?v=29';
-import { requestsTab } from './requests.js?v=29';
-import { paymentsTab } from './fees.js?v=29';
-import { integrationsTab } from './integrations.js?v=29';
-import { loginDetails } from './people.js?v=29';
-import { teachersTab } from './teachers.js?v=29';
-import { contentTab } from './contentlib.js?v=29'; // v2.4
+import { html, mount, $, get, post, put, patch, del, modal, toast, confirmBox, ago, fmtDate, session, showFormError, clearFormErrors } from '../core.js?v=30';
+import { header, isAdmin, isMainAdmin, empty, route, roleLabel, nav, loadSession, state, can } from '../app.js?v=30';
+import { urlTabs, onClick, input } from './_ui.js?v=30';
+import { enrolmentsTab } from './courses.js?v=30';
+import { loadAcademy } from './payment.js?v=30';
+import { requestsTab } from './requests.js?v=30';
+import { paymentsTab } from './fees.js?v=30';
+import { integrationsTab } from './integrations.js?v=30';
+import { loginDetails } from './people.js?v=30';
+import { teachersTab } from './teachers.js?v=30';
+import { contentTab } from './contentlib.js?v=30'; // v2.4
 
 const RULES = [
   ['student_signup_enabled', 'Student sign-up', 'New students can create an account on the website and app.'],
@@ -82,14 +82,14 @@ export async function approvals({ el }) {
 export async function admin({ el, query }) {
   if (!isAdmin()) { header({ title: 'Admin panel' }); mount(el, empty('🔒', 'Admins only', 'This page is for the academy admin.')); return; }
   // v1.6: a co-admin sees only the tabs their permissions allow
-  const allowed = { access: can('settings.manage'), lists: can('settings.manage'), leads: can('leads.manage'), audit: can('audit.view'), payments: can('fees.manage'), keys: isMainAdmin(), teachers_list: can('users.manage') || isMainAdmin(), content: can('academics.manage') };
-  const tab = ['approvals', 'users', 'access', 'leads', 'enrolments', 'payments', 'teachers', 'lists', 'audit', 'keys', 'teachers_list', 'content'].includes(query.tab) && allowed[query.tab] !== false ? query.tab : 'approvals';
+  const allowed = { access: can('settings.manage'), lists: can('settings.manage'), leads: can('leads.manage'), audit: can('audit.view'), payments: can('fees.manage'), keys: isMainAdmin(), teachers_list: can('users.manage') || isMainAdmin(), content: can('academics.manage'), deletion: can('users.manage') };
+  const tab = ['approvals', 'users', 'access', 'leads', 'enrolments', 'payments', 'teachers', 'lists', 'audit', 'keys', 'teachers_list', 'content', 'deletion'].includes(query.tab) && allowed[query.tab] !== false ? query.tab : 'approvals';
   header({ title: 'Admin panel', sub: isMainAdmin() ? 'Approvals, accounts, access rules and ad leads' : 'Co-admin · approvals, accounts, access rules and ad leads' });
   const s = await get('/admin/summary');
   const stat = (ic, v, l, g) => html`<div class="stat ${g}"><div class="ic">${ic}</div><div class="v">${v}</div><div class="l">${l}</div></div>`;
   mount(el, html`<div class="stats" style="margin-bottom:16px">${stat('🎓', s.students, 'Students', 'ocean')}${stat('🧑‍🏫', s.teachers, 'Teachers', 'grape')}
       ${stat('⏳', s.pending, 'Waiting', 'sunset')}${stat('👥', s.batches, 'Batches', 'mint')}${stat('💬', s.messages_today, 'Messages today', 'royal')}${stat('📈', s.leads_new ?? 0, 'New ad leads', 'rose')}${stat('🎥', s.live_now ?? 0, 'Live now', 'ocean')}${stat('✋', s.enrollments_pending ?? 0, 'Join requests', 'grape')}${stat('🧑‍🏫', s.teacher_requests_pending ?? 0, 'Teacher requests', 'sunset')}${can('fees.manage') ? stat('💳', s.payments_pending ?? 0, 'Fee payments', 'mint') : ''}${can('news.manage') ? html`<a href="/app/news/review" data-link style="color:inherit;text-decoration:none">${stat('🗞', s.edu_pending ?? 0, 'News to review', 'royal')}</a>` : ''}</div>
-    ${urlTabs([['approvals', `Approvals${s.pending ? ' (' + s.pending + ')' : ''}`], ['users', 'All users'], ['teachers_list', '🧑‍🏫 Teachers'], ['content', '📚 Content library'], ['access', 'Access rules'], ['leads', `Ad leads${s.leads_new ? ' (' + s.leads_new + ')' : ''}`], ['enrolments', `Requests${s.enrollments_pending ? ' (' + s.enrollments_pending + ')' : ''}`], ['payments', `Fee payments${s.payments_pending ? ' (' + s.payments_pending + ')' : ''}`], ['teachers', `Teacher requests${s.teacher_requests_pending ? ' (' + s.teacher_requests_pending + ')' : ''}`], ['lists', 'Lists'], ['audit', 'Activity log'], ['keys', '🔐 Integrations']].filter(([k]) => allowed[k] !== false), tab)}<div id="tab"></div>`);
+    ${urlTabs([['approvals', `Approvals${s.pending ? ' (' + s.pending + ')' : ''}`], ['users', 'All users'], ['teachers_list', '🧑‍🏫 Teachers'], ['content', '📚 Content library'], ['deletion', '🗑 Deletion requests'], ['access', 'Access rules'], ['leads', `Ad leads${s.leads_new ? ' (' + s.leads_new + ')' : ''}`], ['enrolments', `Requests${s.enrollments_pending ? ' (' + s.enrollments_pending + ')' : ''}`], ['payments', `Fee payments${s.payments_pending ? ' (' + s.payments_pending + ')' : ''}`], ['teachers', `Teacher requests${s.teacher_requests_pending ? ' (' + s.teacher_requests_pending + ')' : ''}`], ['lists', 'Lists'], ['audit', 'Activity log'], ['keys', '🔐 Integrations']].filter(([k]) => allowed[k] !== false), tab)}<div id="tab"></div>`);
   const box = $('#tab', el);
   if (tab === 'approvals') return approvalList(box);
   if (tab === 'access') return accessRules(box, s.settings);
@@ -102,6 +102,7 @@ export async function admin({ el, query }) {
   if (tab === 'keys') return integrationsTab(box);
   if (tab === 'teachers_list') return teachersTab(box, query);
   if (tab === 'content') return contentTab(box, query);
+  if (tab === 'deletion') return deletionTab(box, query); // v2.5
   return users(box, query);
 }
 
@@ -381,4 +382,33 @@ async function studentTeachers(box, u) {
       toast('Teachers saved');
     } catch (err) { toast(err.message, true); }
   }));
+}
+
+// ------------------------------------------------------------------ v2.5 account deletion requests (public /delete-account page)
+async function deletionTab(box, query) {
+  const status = ['open', 'done', 'rejected'].includes(query.status) ? query.status : 'open';
+  const r = await get('/admin/deletion-requests', { status });
+  mount(box, html`<div class="chips" style="margin-bottom:10px">${[['open', `Waiting (${r.open})`], ['done', 'Done'], ['rejected', 'Rejected']]
+      .map(([k, l]) => html`<a class="chip ${k === status ? 'on' : ''}" href="/app/admin?tab=deletion&status=${k}" data-link>${l}</a>`)}</div>
+    <p class="small muted" style="margin:0 0 10px">People who cannot sign in ask for deletion on learnfastacademy.site/delete-account. Signed-in users delete their own account in Settings. Please handle requests within 7 days.</p>
+    ${r.items.length ? html`<div class="card flush">${r.items.map((x) => html`<div class="li" style="align-items:flex-start">
+        <div class="bub rose">🗑</div>
+        <div class="grow"><div class="t">${x.name} · ${x.phone}</div>
+          <div class="s">${x.user_id ? (x.account_deleted ? 'Account already deleted' : html`Matches account: <a href="/app/admin/users/${x.user_id}" data-link>${x.account_name}</a> (${x.account_role})`) : 'No account with this phone number'}</div>
+          ${x.note ? html`<div class="s">“${x.note}”</div>` : ''}<div class="s">${fmtDate(x.created_at, true)}</div></div>
+        ${status === 'open' ? html`<div class="row wrap" style="justify-content:flex-end">
+          ${x.user_id && !x.account_deleted ? html`<button class="btn danger sm" data-delreq="${x.id}">Delete account</button>` : ''}
+          <button class="btn ghost sm" data-donereq="${x.id}">Mark done</button><button class="btn ghost sm" data-rejreq="${x.id}">Reject</button></div>` : ''}</div>`)}</div>`
+      : empty('✅', status === 'open' ? 'No requests waiting' : 'Nothing here')}`);
+  const find = (id) => r.items.find((x) => String(x.id) === id);
+  onClick(box, '[data-donereq]', async (d) => { await patch(`/admin/deletion-requests/${d.donereq}`, { action: 'done' }); toast('Marked done'); route(); });
+  onClick(box, '[data-rejreq]', async (d) => { await patch(`/admin/deletion-requests/${d.rejreq}`, { action: 'reject' }); toast('Rejected'); route(); });
+  onClick(box, '[data-delreq]', (d) => {
+    const x = find(d.delreq);
+    modal({ title: `Delete ${x.account_name}?`, submit: 'Delete account', danger: true,
+      body: html`<p style="margin:0">${x.account_role === 'teacher' ? 'The teacher account is deleted; their classes, lessons and tests move to the admin.'
+          : 'Personal data is deleted. Fee and payment records are kept without the name, phone or screenshots.'} This cannot be undone.</p>
+        ${input('confirm_name', `Type "${x.account_name}" to confirm`, '', { required: true })}`,
+      onSubmit: async (fd) => { await patch(`/admin/deletion-requests/${x.id}`, { action: 'delete', confirm_name: fd.get('confirm_name') }); toast('Account deleted'); route(); } });
+  });
 }

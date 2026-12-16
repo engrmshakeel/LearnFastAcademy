@@ -136,8 +136,14 @@ fun MoreTab(app: AppViewModel, user: User, nav: NavHostController, updates: Upda
                 ) { app.syncNow() }
                 MoreItem(Icons.Default.Settings, "Settings", "Theme, downloads, privacy, password", LfaGradients.Ocean) { nav.navigate(SettingsRoute) }
                 val newer by updates.available.collectAsStateWithLifecycle()
-                MoreItem(Icons.Default.SystemUpdate, "Check for updates",
+                if (site.learnfastacademy.app.BuildConfig.SELF_UPDATE) MoreItem(Icons.Default.SystemUpdate, "Check for updates",
                     newer?.let { "🔴 New version ${it.latestVersionName} is available — tap to update" } ?: "You have version ${AppInfo.VERSION_NAME}", LfaGradients.Royal) { updates.open() }
+                else { // v2.5 Google Play edition: updates come from the Play Store
+                    val ctx = androidx.compose.ui.platform.LocalContext.current
+                    MoreItem(Icons.Default.SystemUpdate, "Updates", "Version ${AppInfo.VERSION_NAME} · updates come from Google Play", LfaGradients.Royal) {
+                        open(ctx, Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=" + ctx.packageName)))
+                    }
+                }
                 MoreItem(Icons.Default.NewReleases, "What's new", "Change log from version 1.0", LfaGradients.Sunset) { nav.navigate(ChangelogRoute) }
                 // v2.1: the main admin can hide About & Credits for this person
                 if (user.showCredits) MoreItem(Icons.Default.Info, "About & credits", "${AppInfo.NAME} (Version ${AppInfo.VERSION_NAME})", LfaGradients.Grape) { nav.navigate(CreditsRoute) }
@@ -193,7 +199,13 @@ private fun MoreItem(icon: ImageVector, title: String, subtitle: String? = null,
 
 // ============================================================ settings
 @HiltViewModel
-class SettingsViewModel @Inject constructor(private val auth: AuthRepository) : ActionViewModel() {
+class SettingsViewModel @Inject constructor(private val auth: AuthRepository, private val api: site.learnfastacademy.app.data.remote.LfaApi) : ActionViewModel() {
+    /** v2.5: delete my own account (Google Play rule). The server checks the password and the typed DELETE. */
+    fun deleteAccount(password: String, confirm: String, done: () -> Unit) = act(null, {
+        site.learnfastacademy.app.core.network.safeCall { api.deleteMe(kotlinx.serialization.json.buildJsonObject {
+            put("password", kotlinx.serialization.json.JsonPrimitive(password)); put("confirm", kotlinx.serialization.json.JsonPrimitive(confirm.trim()))
+        }) }
+    }) { done() }
     fun savePrivacy(handle: String?, showFullName: Boolean) = act("Leaderboard privacy saved", { auth.updatePrivacy(handle, showFullName) })
     fun changePassword(current: String, new: String, done: () -> Unit) = act("Password changed", { auth.changePassword(current, new) }) { done() }
 }
@@ -205,6 +217,25 @@ fun SettingsScreen(app: AppViewModel, user: User, onBack: () -> Unit, vm: Settin
     val snack = remember { SnackbarHostState() }
     MessageEffect(msg, snack, vm::clearMessage)
     var showPassword by remember { mutableStateOf(false) }
+    var deleting by remember { mutableStateOf(false) }
+    if (deleting) {
+        var pw by remember { mutableStateOf("") }
+        var word by remember { mutableStateOf("") }
+        AlertDialog(onDismissRequest = { deleting = false }, title = { Text("Delete your account?") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(if (user.isTeacher) "Your teacher account is deleted and you are signed out everywhere. Your classes, lessons and tests stay with the academy."
+                        else "Your profile, photo, homework, test results, attendance, messages and files are deleted, and you are signed out everywhere. Fee and payment records stay with the academy without your name or phone number.")
+                    Text("This cannot be undone.", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.SemiBold)
+                    OutlinedTextField(pw, { pw = it }, label = { Text("Your password") }, singleLine = true, visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password), modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(word, { word = it }, label = { Text("Type DELETE to confirm") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                }
+            },
+            confirmButton = { Button({ vm.deleteAccount(pw, word) { deleting = false; app.logout() } }, enabled = pw.isNotEmpty() && word.trim() == "DELETE",
+                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)) { Text("Delete for good") } },
+            dismissButton = { TextButton({ deleting = false }) { Text("Cancel") } })
+    }
     Scaffold(topBar = { AppTopBar("Settings", onBack = onBack) }, snackbarHost = { SnackbarHost(snack) }) { pad ->
         Column(Modifier.padding(pad).verticalScroll(rememberScrollState())) {
             SectionHeader("Appearance")
@@ -231,6 +262,13 @@ fun SettingsScreen(app: AppViewModel, user: User, onBack: () -> Unit, vm: Settin
             }
             SectionHeader("Account")
             ListItem(headlineContent = { Text("Change password") }, leadingContent = { Icon(Icons.Default.Password, null) }, modifier = Modifier.clickable { showPassword = true })
+            // v2.5 Google Play: privacy policy and account deletion
+            val openLink = site.learnfastacademy.app.ui.browser.rememberLinkOpener()
+            ListItem(headlineContent = { Text("Privacy policy") }, supportingContent = { Text("What we collect and how to delete it") },
+                leadingContent = { Icon(Icons.Default.PrivacyTip, null) }, modifier = Modifier.clickable { openLink("https://${AppInfo.DOMAIN}/privacy/", "Privacy policy") })
+            if (user.role != site.learnfastacademy.app.domain.model.Role.admin) ListItem(headlineContent = { Text("Delete my account", color = MaterialTheme.colorScheme.error) },
+                supportingContent = { Text(if (user.isTeacher) "Your classes and lessons stay with the academy" else "Removes your personal data; fee records stay without your name") },
+                leadingContent = { Icon(Icons.Default.DeleteForever, null, tint = MaterialTheme.colorScheme.error) }, modifier = Modifier.clickable { deleting = true })
             SectionHeader("About")
             ListItem(headlineContent = { Text("${AppInfo.NAME} (Version ${AppInfo.VERSION_NAME})") }, supportingContent = { Text("Build ${AppInfo.VERSION_CODE} · ${AppInfo.DOMAIN}") },
                 leadingContent = { Icon(Icons.Default.Info, null) })

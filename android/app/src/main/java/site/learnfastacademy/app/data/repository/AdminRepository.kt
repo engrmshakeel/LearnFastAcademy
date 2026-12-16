@@ -66,6 +66,12 @@ class DiscussionRepository @Inject constructor(private val api: LfaApi) {
     }
     suspend fun delete(id: Long): Outcome<Unit> = safeCall { api.deleteDiscussion(id) }
     suspend fun pin(id: Long): Outcome<DiscussionMessage> = safeCall { api.pinDiscussion(id) }
+    // v2.5
+    suspend fun report(id: Long, reason: String): Outcome<OkMessage> = safeCall { api.reportDiscussion(id, buildJsonObject { put("reason", reason) }) }
+    suspend fun block(userId: Long): Outcome<Unit> = safeCall { api.blockUser(buildJsonObject { put("user_id", userId) }); Unit }
+    suspend fun unblock(userId: Long): Outcome<Unit> = safeCall { api.unblockUser(userId) }
+    suspend fun reports(status: String): Outcome<DiscussionReports> = safeCall { api.discussionReports(status) }
+    suspend fun handle(id: Long, action: String): Outcome<Unit> = safeCall { api.handleReport(id, buildJsonObject { put("action", action) }); Unit }
 }
 
 /** v1.4: live online classes (Jitsi video rooms) and a student's teachers. */
@@ -126,6 +132,9 @@ class CourseRepository @Inject constructor(private val api: LfaApi) {
     /** v1.5: a paid course needs a payment screenshot; a teacher may ask for free access instead. */
     suspend fun enroll(id: Long, p: PaymentInput): Outcome<Course> = safeCall { api.enroll(id, p.json()) }
     suspend fun cancelRequest(id: Long): Outcome<Course> = safeCall { api.cancelEnrollRequest(id) }
+    /** v2.5: tell the server about a Google Play purchase; the server checks it with Google before unlocking the course. */
+    suspend fun playPurchase(productId: String, token: String): Outcome<PlayPurchaseResult> =
+        safeCall { api.playPurchase(buildJsonObject { put("product_id", productId); put("purchase_token", token) }) }
     suspend fun enrollments(status: String?, courseId: Long? = null, q: String? = null, kind: String? = null, requester: String? = null): Outcome<List<Enrollment>> =
         safeCall { api.enrollments(status, courseId, q?.trim()?.ifBlank { null }, kind, requester) }
     /** teachers: subject id → teacher id (null = no teacher), only for class join requests. */

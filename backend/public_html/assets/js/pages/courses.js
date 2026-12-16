@@ -1,16 +1,16 @@
 // v1.4 paid courses: catalog, course page with enrolment (manual payment approval), admin course editor.
 // v1.6: "Paid Courses" name, course types and freelancing / professional categories from the admin's lists,
 // Freelancing & Professional Skills page, JazzCash / Bank Al Habib accounts with copy buttons.
-import { html, mount, $, get, post, patch, del, modal, toast, confirmBox, fmtDate, ago, fileUrl } from '../core.js?v=29';
-import { header, state, isTeacher, isAdmin, empty, route, nav, loadSession, can } from '../app.js?v=29';
-import { input, onClick, toggle, urlTabs } from './_ui.js?v=29';
-import { approveClass } from './classes.js?v=29';
-import { payAccounts, wireCopy, paymentFields, wirePayment, paymentBody, checkChips } from './payment.js?v=29';
+import { html, mount, $, get, post, patch, del, modal, toast, confirmBox, fmtDate, ago, fileUrl } from '../core.js?v=30';
+import { header, state, isTeacher, isAdmin, empty, route, nav, loadSession, can } from '../app.js?v=30';
+import { input, onClick, toggle, urlTabs } from './_ui.js?v=30';
+import { approveClass } from './classes.js?v=30';
+import { payAccounts, wireCopy, paymentFields, wirePayment, paymentBody, checkChips } from './payment.js?v=30';
 
 const A = '/app';
 export const rs = (n) => !n ? 'Free' : 'Rs ' + Number(n).toLocaleString('en-PK', { maximumFractionDigits: 0 });
 const accessText = (c) => c.access_days ? `${c.access_days} days access` : 'Lifetime access';
-const METHODS = [['jazzcash', 'JazzCash'], ['easypaisa', 'Easypaisa'], ['bank', 'Bank Al Habib'], ['cash', 'Cash (paid in person)'], ['other', 'Other'],
+const METHODS = [['google_play', 'Google Play'], ['jazzcash', 'JazzCash'], ['easypaisa', 'Easypaisa'], ['bank', 'Bank Al Habib'], ['cash', 'Cash (paid in person)'], ['other', 'Other'],
   ['free_request', 'Asks for free access'], ['teacher', 'Added by a teacher'], ['admin', 'Enrolled by admin'], ['free', 'Free course']];
 // v1.5: a teacher who does not teach a course sees it like a student: asks for access (paid, or free) and only views it.
 const viewer = (c) => !isAdmin() && !c.can_edit;
@@ -206,6 +206,7 @@ async function editor(c = null, professional = false) {
       <div class="form-grid">${input('course_type_id', 'Course type', c?.course_type_id ? String(c.course_type_id) : professional && freelancing ? String(freelancing.id) : '', { options: opt('course_type') })}
         ${input('category_id', 'Freelancing / professional category', c?.category_id ? String(c.category_id) : '', { options: opt('freelance_category'), hint: 'Shows the course in Freelancing & Professional Skills' })}</div>
       ${input('duration_text', 'Course duration (optional)', c?.duration_text || '', { ph: 'e.g. 8 weeks, 3 months' })}
+      ${input('play_product_id', 'Google Play product ID (optional)', c?.play_product_id || '', { ph: 'e.g. course_web_design', hint: 'For the Google Play app: create a one-time product with this ID and the price in Play Console → Monetize → In-app products. Empty = cannot be bought in the Play app.' })}
       ${input('access', 'Access', c?.access_days ? 'days' : 'life', { options: [['life', 'Lifetime access'], ['days', 'Limited number of days']] })}
       ${input('access_days', 'Days of access', c?.access_days ? String(c.access_days) : '90', { type: 'number', min: 1, hint: 'e.g. 30, 90 or 365. Students can renew.' })}
       ${input('description', 'What students get', c?.description || '', { textarea: true, rows: 5 })}
@@ -226,7 +227,7 @@ async function editor(c = null, professional = false) {
       const body = { name: fd.get('name'), price: Number(fd.get('price') || 0), grade: fd.get('grade') || null, description: fd.get('description') || null,
         access_days: fd.get('access') === 'days' ? Number(fd.get('access_days')) : null, is_published: fd.get('is_published') === 'on',
         course_type_id: fd.get('course_type_id') ? Number(fd.get('course_type_id')) : null, category_id: fd.get('category_id') ? Number(fd.get('category_id')) : null,
-        duration_text: fd.get('duration_text') || null };
+        duration_text: fd.get('duration_text') || null, play_product_id: String(fd.get('play_product_id') || '').trim() };
       if (c) body.is_archived = fd.get('is_archived') === 'on';
       const r = c ? await patch(`/courses/${c.id}`, body) : await post('/courses', body);
       await loadSession(true);

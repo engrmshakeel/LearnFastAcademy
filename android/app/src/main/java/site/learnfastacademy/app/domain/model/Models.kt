@@ -269,6 +269,7 @@ data class Course(
     val id: Long, val name: String, val grade: String? = null, val description: String? = null,
     val price: Double = 0.0, val accessDays: Int? = null, val isPublished: Boolean = false, val isArchived: Boolean = false,
     val teacherName: String? = null, val videoCount: Int = 0, val materialCount: Int = 0, val testCount: Int = 0, val chapterCount: Int = 0,
+    val playProductId: String? = null, val playAccountTag: String? = null, // v2.5 Google Play Billing
     val studentCount: Int? = null, val pendingCount: Int? = null,
     val myStatus: String? = null,          // none | pending | active | rejected | expired | cancelled (students)
     val myExpiresAt: String? = null, val hasAccess: Boolean = false,
@@ -409,7 +410,7 @@ data class DiscussionMessage(
 )
 
 @Serializable
-data class DiscussionPage(val canPost: Boolean = false, val messages: List<DiscussionMessage> = emptyList())
+data class DiscussionPage(val canPost: Boolean = false, val messages: List<DiscussionMessage> = emptyList(), val blocked: List<NamedId> = emptyList() /* v2.5 */)
 
 @Serializable
 data class AuthTokens(
@@ -1077,3 +1078,21 @@ data class ContentPage(
     val items: List<ContentItem> = emptyList(), val page: Int = 1, val hasMore: Boolean = false, val total: Int = 0,
     val totalBytes: Long = 0, val archived: Int = 0, val batches: List<NamedId> = emptyList(), val teachers: List<NamedId> = emptyList(),
 )
+
+// ============================================================ v2.5 discussion reports (Google Play user-content rules)
+@Serializable
+data class DiscussionReport(
+    val id: Long, val messageId: Long, val body: String = "", val messageRemoved: Boolean = false, val batchId: Long = 0, val batchName: String = "",
+    val authorId: Long = 0, val authorName: String = "", val reporterName: String = "", val reason: String? = null, val status: String = "open",
+    val reportCount: Int = 1, val createdAt: String? = null, val messageAt: String? = null,
+)
+
+@Serializable
+data class DiscussionReports(val open: Int = 0, val items: List<DiscussionReport> = emptyList())
+
+@Serializable
+data class OkMessage(val reported: Boolean = false, val message: String = "")
+
+// ============================================================ v2.5 Google Play Billing (Play edition)
+@Serializable
+data class PlayPurchaseResult(val granted: Boolean = false, val pending: Boolean = false, val message: String? = null, val course: Course? = null)

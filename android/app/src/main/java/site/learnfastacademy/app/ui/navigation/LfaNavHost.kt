@@ -178,7 +178,8 @@ private fun SessionGraph(app: AppViewModel, session: SessionState) {
 
                 composable<AdminUserRoute> { AdminUserScreen(me = user, onBack = { nav.popBackStack() }) }
                 composable<ApprovalsRoute> { ApprovalsScreen(onBack = { nav.popBackStack() }) }
-                composable<DiscussionRoute> { DiscussionScreen(app, user, onBack = { nav.popBackStack() }) }
+                composable<DiscussionRoute> { DiscussionScreen(app, user, onBack = { nav.popBackStack() }, onReports = { nav.navigate(DiscussionReportsRoute) }) }
+                composable<DiscussionReportsRoute> { site.learnfastacademy.app.ui.discussion.DiscussionReportsScreen(onBack = { nav.popBackStack() }) } // v2.5
                 composable<LiveClassesRoute> { LiveClassesScreen(app, user, nav) }
                 composable<LiveClassRoute> { LiveClassScreen(nav) }
                 composable<LeadsRoute> { LeadsScreen(onBack = { nav.popBackStack() }) }

@@ -7,13 +7,14 @@ FAQ and page-specific data), a visible FAQ, contact details and links to the oth
 import json, os, html, datetime
 
 ROOT = os.path.join(os.path.dirname(__file__), "..", "public_html")
-V = "29"                                   # same ?v=N as every other asset (CLAUDE.md section 4)
+V = "30"                                   # same ?v=N as every other asset (CLAUDE.md section 4)
 SITE = "https://learnfastacademy.site"
-UPDATED = "2026-12-13"
+UPDATED = "2026-12-16"
 FACTS = {
     "name": "Learn Fast Academy",
     "street": "Shahrah-e-Faisal",
     "address": "Shahrah-e-Faisal, Karachi, Pakistan",
+    "email": "admin@learnfastacademy.site",   # v2.5: public contact for privacy and account questions (owner's choice)
     "city": "Karachi", "region": "Sindh", "country": "PK",
 }
 CLASSES = ["KG and Nursery / Prep", "Class 1–5 (primary)", "Class 6–8 (middle)", "Class 9–10 (Matric / SSC)",
@@ -63,7 +64,8 @@ def faq_html(faq): return '<div class="faq">' + "".join(
 
 NAV = [("/online-tuition/", "Online tuition"), ("/home-tuition-karachi/", "Home tuition in Karachi"),
        ("/quran-classes/", "Online Quran classes"), ("/freelancing-courses/", "Freelancing courses"),
-       ("/about/", "About us"), ("/find-tutor", "Find a tutor"), ("/become-tutor", "Become a tutor")]
+       ("/about/", "About us"), ("/find-tutor", "Find a tutor"), ("/become-tutor", "Become a tutor"),
+       ("/privacy/", "Privacy policy"), ("/delete-account/", "Delete your account")]
 
 def footer():
     links = "".join(f'<li><a href="{u}">{esc(t)}</a></li>' for u, t in NAV)
@@ -76,7 +78,7 @@ def footer():
   </div>
 </footer>"""
 
-def page(path, title, desc, h1, lead, body, faq, extra_ld=(), crumb=None):
+def page(path, title, desc, h1, lead, body, faq, extra_ld=(), crumb=None, script=None, cta=True):
     url = SITE + path
     graph = [ORG, {"@type": "WebPage", "@id": url + "#webpage", "url": url, "name": title, "description": desc,
                    "inLanguage": "en-PK", "isPartOf": {"@id": SITE + "/#website"}, "about": {"@id": ORG_ID}, "dateModified": UPDATED},
@@ -133,11 +135,11 @@ def page(path, title, desc, h1, lead, body, faq, extra_ld=(), crumb=None):
 <main class="info-wrap">
 {body}
 <section class="info-sec" aria-labelledby="faq-h"><h2 id="faq-h">Frequently asked questions</h2>{faq_html(faq)}</section>
-{CTA}
+{CTA if cta else ''}
 <p class="muted small">Last updated: {datetime.date.fromisoformat(UPDATED).strftime('%d %B %Y')}</p>
 </main>
 {footer()}
-<script type="module" src="/assets/js/info.js?v={V}"></script>
+<script type="module" src="/assets/js/info.js?v={V}"></script>{f'{chr(10)}<script type="module" src="/assets/js/{script}?v={V}"></script>' if script else ''}
 </body>
 </html>
 """
@@ -252,13 +254,68 @@ PAGES = {
        ("Where is Learn Fast Academy based?", "Shahrah-e-Faisal, Karachi, Pakistan. Online classes and courses are available everywhere."),
        ("How can I contact Learn Fast Academy?", "Use the Find a tutor form on learnfastacademy.site for tuition, or the Become a tutor form to teach with us. The academy is on Shahrah-e-Faisal, Karachi."),
        ("Is there a mobile app?", "Yes. The Learn Fast Academy Android app uses the same account as the website.")]),
+
+ # ---------------------------------------------------------------- v2.5 Google Play: privacy policy and account deletion
+ "/privacy/": dict(
+  title="Privacy Policy — Learn Fast Academy",
+  desc="How Learn Fast Academy collects, uses, shares and protects information in its website and Android app, and how to see, change or delete your data.",
+  crumb="Privacy policy", cta=False,
+  h1="Privacy <em>policy</em>",
+  lead="This policy explains what information the Learn Fast Academy website and Android app collect, why, who can see it, and how you can see, change or delete it. Effective 16 December 2026.",
+  body=sec("Who we are", f"<p>Learn Fast Academy (Shahrah-e-Faisal, Karachi, Pakistan) runs learnfastacademy.site and the Learn Fast Academy Android app for home and online tuition and courses. Questions about privacy or your account: <a href=\"mailto:{FACTS['email']}\">{FACTS['email']}</a>.</p>") +
+       sec("Information we collect", """<ul>
+<li><b>Account details you give us:</b> name, father's name (students), mobile and WhatsApp number, email (optional), username, password (stored only in a scrambled form), date of birth and gender (optional), area, class, school, subjects, timing, and freelancing courses of interest. Teachers also give their qualification, experience, skills and a short introduction.</li>
+<li><b>Parent or guardian details (students):</b> name, mobile and WhatsApp number, used for fees, attendance and progress updates.</li>
+<li><b>Learning records:</b> classes, homework photos and files you upload, test answers and results, attendance, video watching progress, questions and discussion-room messages.</li>
+<li><b>Fees and payments:</b> fee invoices, payment method, transaction ID, amount, date and the payment screenshot you upload. We do not collect card numbers; payments are made through JazzCash, Easypaisa or bank transfer. In the Google Play app, paid courses are bought with Google Play: Google handles the payment under its own terms and tells us only the order number and which course was bought.</li>
+<li><b>Profile photo</b> if you add one.</li>
+<li><b>Technical information:</b> app version, and the network address (IP) of requests in server logs, used for security and to stop abuse. We do not collect your location.</li>
+</ul>""") +
+       sec("How we use it", "<ul><li>To run your classes and courses: lessons, homework, tests, attendance, results and certificates of progress.</li><li>To manage fees and verify payments.</li><li>To send in-app and phone notifications about your classes, and progress or fee updates to parents.</li><li>To keep accounts secure and stop misuse.</li></ul><p>We do not sell personal information and we do not show advertising inside the app or the signed-in classroom.</p>") +
+       sec("Camera, microphone and notifications", "<p>The app asks for the <b>camera</b> only when you photograph homework or join a live class, the <b>microphone</b> only for live classes, and <b>notifications</b> to tell you about classes and updates. You can refuse or change these in your phone's settings.</p>") +
+       sec("Who can see your information", """<ul>
+<li><b>Your teachers and the academy admin</b> see the records needed to teach and manage your classes. Payment screenshots are visible only to you and the academy admins.</li>
+<li><b>Classmates</b> see your name (or a nickname you choose) on scoreboards and your messages in the class discussion room.</li>
+<li><b>Service providers</b> that run parts of the service for us: Hostinger (website, database and file hosting) and 8x8 Jitsi as a Service (live video classes — audio and video pass through it only during a live class).</li>
+<li><b>Google Play:</b> when you buy a course in the Google Play app, Google processes the payment; we receive the order number to unlock the course.</li>
+<li><b>WhatsApp:</b> when the academy sends a report or invoice to a parent, it opens WhatsApp on the admin's phone with the message; WhatsApp's own policy then applies.</li>
+<li><b>Google:</b> the public pages of our website (not the app or the signed-in classroom) use Google AdSense and Google Search tools, which may use cookies under Google's policies.</li>
+<li>We share information with authorities only when the law requires it.</li></ul>""") +
+       sec("Children", "<p>Many of our students are school children. Student accounts are created by the academy or by the student with a parent or guardian's mobile number, and parents receive progress and fee updates. Parents can ask to see, correct or delete their child's information at any time using the contact below or the account deletion page.</p>") +
+       sec("Keeping and deleting information", """<p>We keep your information while your account is open. You can delete your account at any time:</p>
+<ul><li>In the app: <b>More → Settings → Delete my account</b>.</li><li>On the website: sign in, open <b>Settings → Delete my account</b>.</li>
+<li>If you cannot sign in: use the form on our <a href=\"/delete-account/\">account deletion page</a>.</li></ul>
+<p>Deleting an account removes your profile, photo, homework, test results, attendance, messages and uploaded files. For the academy's financial records, fee invoices and payment amounts are kept without your name, phone number, notes or payment screenshots. A teacher's lessons and tests stay with the academy.</p>""") +
+       sec("Security", "<p>All connections use HTTPS. Passwords are stored scrambled, private files need a signed-in account, and keys for outside services are stored encrypted. No system is perfectly secure, so please keep your password private.</p>") +
+       sec("Changes and contact", f"<p>If we change this policy we will update this page and the date above. Contact: Learn Fast Academy, Shahrah-e-Faisal, Karachi, Pakistan · <a href=\"mailto:{FACTS['email']}\">{FACTS['email']}</a>.</p>"),
+  faq=[("Do you sell my data?", "No. Learn Fast Academy does not sell personal information and does not show ads inside the app."),
+       ("How do I delete my account?", "In the app open More → Settings → Delete my account, or on the website sign in and open Settings → Delete my account. If you cannot sign in, use the form at learnfastacademy.site/delete-account."),
+       ("Who can see my payment screenshots?", "Only you and the academy admins.")]),
+ "/delete-account/": dict(
+  title="Delete your Learn Fast Academy account",
+  desc="How to delete your Learn Fast Academy account and data from the app or website, what is deleted and kept, and a request form if you cannot sign in.",
+  crumb="Delete your account", cta=False, script="deleteacct.js",
+  h1="Delete your <em>account</em>",
+  lead="You can delete your Learn Fast Academy account and personal data at any time, yourself, in the app or on the website. If you cannot sign in, send us the form below.",
+  body=sec("Delete it yourself (fastest)", cards([
+         ("In the Android app", "Open <b>More → Settings → Delete my account</b>, enter your password and type DELETE. It happens at once."),
+         ("On the website", "Sign in at learnfastacademy.site, open <b>Settings → Delete my account</b>, enter your password and type DELETE.")])) +
+       sec("What is deleted, and what is kept", "<p><b>Deleted:</b> your profile and contact details, profile photo, homework and uploaded files, test results, attendance, discussion messages, notifications and sign-in.</p><p><b>Kept without your name:</b> fee invoices and payment amounts, which the academy needs for its accounts (your name, phone number, notes and payment screenshots are removed). For teachers, the lessons and tests you made stay with the academy.</p>") +
+       sec("Can't sign in? Ask us to delete it", f"""<form class="card stack" id="delreq" novalidate>
+<label class="field"><span>Your name <b class="req">*</b></span><input class="input" name="name" required maxlength="120" autocomplete="name"></label>
+<label class="field"><span>Mobile number on the account <b class="req">*</b></span><input class="input" name="phone" type="tel" inputmode="tel" required placeholder="0300 1234567"></label>
+<label class="field"><span>Anything we should know? (optional)</span><textarea class="input" name="note" rows="3" maxlength="500"></textarea></label>
+<div class="form-err"></div><div><button class="btn danger">Send deletion request</button></div>
+<p class="small muted" style="margin:0">We check the request and delete the account within 7 days. You can also email <a href=\"mailto:{FACTS['email']}\">{FACTS['email']}</a>.</p></form>"""),
+  faq=[("How long does deletion take?", "Deleting it yourself in the app or on the website is immediate. A request sent with this form is completed within 7 days."),
+       ("Can I get my account back after deleting it?", "No. Deletion cannot be undone; you can create a new account later.")]),
 }
 
 def build():
     for path, p in PAGES.items():
         d = os.path.join(ROOT, path.strip("/")); os.makedirs(d, exist_ok=True)
         open(os.path.join(d, "index.html"), "w", encoding="utf-8").write(
-            page(path, p["title"], p["desc"], p["h1"], p["lead"], p["body"], p["faq"], p.get("ld", ()), p.get("crumb")))
+            page(path, p["title"], p["desc"], p["h1"], p["lead"], p["body"], p["faq"], p.get("ld", ()), p.get("crumb"), p.get("script"), p.get("cta", True)))
     urls = ["/", *PAGES.keys(), "/find-tutor", "/become-tutor"]
     sm = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + "".join(
         f"  <url><loc>{SITE}{u}</loc><lastmod>{UPDATED}</lastmod><changefreq>{'weekly' if u == '/' else 'monthly'}</changefreq><priority>{'1.0' if u == '/' else '0.8'}</priority></url>\n"

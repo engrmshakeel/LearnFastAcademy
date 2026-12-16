@@ -27,6 +27,7 @@ CREATE TABLE IF NOT EXISTS users (
   must_change_password TINYINT(1) NOT NULL DEFAULT 0, -- v2.1 temporary password from the admin: choose own at first sign-in
   show_credits    TINYINT(1)   NOT NULL DEFAULT 1, -- v2.1 the main admin can hide About & Credits for this person
   avatar_file_id  BIGINT UNSIGNED NULL,
+  deleted_at  DATETIME NULL, -- v2.5: the person deleted their own account (row kept, anonymised)
   is_active       TINYINT(1)   NOT NULL DEFAULT 1,
   created_at      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -101,6 +102,7 @@ CREATE TABLE IF NOT EXISTS batches (
   course_type_id BIGINT UNSIGNED NULL,           -- v1.6 lookups (kind course_type)
   category_id  BIGINT UNSIGNED NULL,             -- v1.6 lookups (kind freelance_category) → Freelancing & Professional Skills tab
   duration_text VARCHAR(60) NULL,                -- v1.6 e.g. "8 weeks"
+  play_product_id VARCHAR(100) NULL, -- v2.5: Google Play product of a paid course (Play edition)
   created_by   BIGINT UNSIGNED NOT NULL,
   created_at   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (created_by) REFERENCES users(id)
@@ -788,4 +790,56 @@ CREATE TABLE IF NOT EXISTS edu_removed (
   url_hash   CHAR(40) NOT NULL PRIMARY KEY,
   removed_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   INDEX (removed_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- v2.5 Google Play readiness: deletion requests, discussion reports and blocks
+CREATE TABLE IF NOT EXISTS account_deletion_requests (
+  id          BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  name        VARCHAR(120) NOT NULL,
+  phone       VARCHAR(20) NOT NULL,
+  note        VARCHAR(500) NULL,
+  user_id     BIGINT UNSIGNED NULL,
+  status      ENUM('open','done','rejected') NOT NULL DEFAULT 'open',
+  handled_by  BIGINT UNSIGNED NULL,
+  handled_at  DATETIME NULL,
+  created_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX (status, created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS discussion_reports (
+  id          BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  message_id  BIGINT UNSIGNED NOT NULL,
+  reporter_id BIGINT UNSIGNED NOT NULL,
+  reason      VARCHAR(300) NULL,
+  status      ENUM('open','removed','dismissed') NOT NULL DEFAULT 'open',
+  handled_by  BIGINT UNSIGNED NULL,
+  handled_at  DATETIME NULL,
+  created_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_report (message_id, reporter_id),
+  INDEX (status, created_at),
+  FOREIGN KEY (message_id) REFERENCES discussion_messages(id) ON DELETE CASCADE,
+  FOREIGN KEY (reporter_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS discussion_blocks (
+  user_id     BIGINT UNSIGNED NOT NULL,
+  blocked_id  BIGINT UNSIGNED NOT NULL,
+  created_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (user_id, blocked_id),
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+  FOREIGN KEY (blocked_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS play_purchases (
+  id             BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  token_hash     CHAR(64) NOT NULL UNIQUE,
+  user_id        BIGINT UNSIGNED NULL,
+  batch_id       BIGINT UNSIGNED NULL,
+  product_id     VARCHAR(100) NOT NULL,
+  order_id       VARCHAR(120) NULL,
+  enrollment_id  BIGINT UNSIGNED NULL,
+  status         ENUM('granted','pending','rejected') NOT NULL DEFAULT 'granted',
+  created_at     DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX (user_id), INDEX (order_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

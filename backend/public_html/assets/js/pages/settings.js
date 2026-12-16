@@ -1,6 +1,6 @@
-import { html, mount, $, post, patch, toast, session, signOut, applyTheme, showFormError, clearFormErrors, logo, VERSION } from '../core.js?v=29';
-import { header, state, isTeacher, roleLabel } from '../app.js?v=29';
-import { input } from './_ui.js?v=29';
+import { html, mount, $, post, patch, toast, session, signOut, applyTheme, showFormError, clearFormErrors, logo, VERSION, modal } from '../core.js?v=30';
+import { header, state, isTeacher, roleLabel } from '../app.js?v=30';
+import { input } from './_ui.js?v=30';
 
 const CREDITS = { by: 'Muhammad Shakeel', phone: '0300-4097608', phoneDial: '+923004097608', whatsapp: '0300-4097608', whatsappIntl: '923004097608', email: 'engrshakeel78@gmail.com' };
 
@@ -45,7 +45,21 @@ export async function settings({ el }) {
     <div class="sec">App</div>
     <div class="card flush"><a class="li" href="/app/whats-new" data-link><span class="bub sm grape">✨</span><span class="grow t">What's new</span>›</a>
       <a class="li" href="/app/about" data-link><span class="bub sm royal">ℹ️</span><span class="grow t">About & credits</span>›</a>
-      <a class="li" href="#" data-logout><span class="bub sm rose">🚪</span><span class="grow t">Log out</span></a></div>`);
+      <a class="li" href="/privacy/" target="_blank" rel="noopener"><span class="bub sm ocean">🔒</span><span class="grow t">Privacy policy</span>↗</a>
+      <a class="li" href="#" data-logout><span class="bub sm rose">🚪</span><span class="grow t">Log out</span></a></div>
+    ${u.role !== 'admin' ? html`<div class="sec">Delete account</div>
+      <div class="card stack"><p style="margin:0">${isTeacher()
+        ? 'Delete your teacher account and sign out everywhere. Your classes, lessons and tests stay with the academy.'
+        : 'Delete your account and your personal data: profile, photo, homework, test results, attendance, messages and files. Fee and payment records stay with the academy for its accounts, without your name or phone number.'}</p>
+        <div><button class="btn danger" id="delAcc">Delete my account…</button></div></div>` : ''}`);
+  $('#delAcc', el)?.addEventListener('click', () => modal({ title: 'Delete your account?', submit: 'Delete for good', danger: true,
+    body: html`<p style="margin:0">This cannot be undone. You will be signed out on every device and cannot sign in again with this account.</p>
+      ${input('password', 'Your password', '', { type: 'password', required: true })}
+      ${input('confirm', 'Type DELETE to confirm', '', { required: true })}`,
+    onSubmit: async (fd) => {
+      await post('/me/delete', { password: fd.get('password'), confirm: String(fd.get('confirm')).trim() });
+      await signOut().catch(() => {}); location.href = '/?msg=' + encodeURIComponent('Your account was deleted. Thank you for learning with us.');
+    } }));
 
   el.querySelectorAll('[data-theme-set]').forEach((b) => b.addEventListener('click', () => {
     localStorage.setItem('lfa.theme', b.dataset.themeSet); applyTheme();
@@ -79,6 +93,12 @@ export async function settings({ el }) {
 }
 
 const LOG = [
+  ['Version 2.5', 'versionCode 15 · app and website', [
+    'Settings → Delete my account: students and teachers delete their own account. Fee and payment records stay with the academy without the name, phone or screenshots.',
+    'Discussion room: report a message (🚩) or block a classmate (🚫). Teachers and the admin review reports in Discussion room → Reports.',
+    'Privacy policy (learnfastacademy.site/privacy) and an account deletion page with a request form (learnfastacademy.site/delete-account). Admins handle requests in Admin → Deletion requests.',
+    'The Android app targets Android 16 and has a Google Play edition, where Freelancing Courses are bought with Google Play. Admins set each course\'s Google Play product ID in the course editor.',
+  ]],
   ['Version 2.4', 'versionCode 14 · app and website', [
     'Admin → Content library: every book, note, PDF and video from every class. Edit the details, archive (hidden from students, kept) or delete after typing the title.',
     'Sign-up is now three short steps; the date of birth uses Day / Month / Year lists (website) and a calendar (app).',

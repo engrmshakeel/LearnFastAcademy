@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace LFA\Controllers;
 
-use LFA\{Audit, Auth, Db, HttpError, Lookups, Notify, Payments, Perms, RateLimiter, Request, Settings, V};
+use LFA\{Audit, Auth, Db, HttpError, Lookups, Notify, Payments, Perms, PlayBilling, RateLimiter, Request, Settings, V};
 
 /**
  * v1.4 paid courses.
@@ -20,6 +20,7 @@ final class CourseController
         'name' => 'required|min:2|max:120', 'grade' => 'max:40', 'description' => 'max:5000', 'price' => 'num',
         'access_days' => 'int', 'is_published' => 'bool', 'is_archived' => 'bool',
         'course_type_id' => 'int', 'category_id' => 'int', 'duration_text' => 'max:60', // v1.6
+        'play_product_id' => 'max:100', // v2.5 Google Play product (Play edition)
     ];
 
     // ------------------------------------------------------------------ catalog
@@ -159,6 +160,55 @@ final class CourseController
         Notify::admins('enrollment_request', 'New enrolment request: ' . $c['name'],
             $r->user['name'] . ($teacher ? ' (teacher)' : '') . ' sent a payment for review.', '/app/admin');
         return self::show($r);
+    }
+
+    /**
+     * v2.5 POST /play/purchases {product_id, purchase_token} — the Play edition of the app reports a Google Play purchase.
+     * The server asks Google whether it is real and paid, unlocks the course (same as an approved enrolment), then consumes it
+     * so the course can be bought again after time-limited access ends. Each purchase token is accepted once, and a purchase
+     * tagged with another account is refused. The app's own word is never trusted.
+     */
+    public static function playPurchase(Request $r): array
+    {
+        $d = V::check($r->body(), ['product_id' => 'required|max:100', 'purchase_token' => 'required|max:2000']);
+        RateLimiter::hit('play:' . $r->user['id'], 30, 3600);
+        $pid = strtolower(trim((string) $d['product_id']));
+        $token = (string) $d['purchase_token'];
+        $hash = hash('sha256', $token);
+        $seen = Db::one('SELECT * FROM play_purchases WHERE token_hash = ?', [$hash]);
+        if ($seen && $seen['status'] === 'granted') {
+            if ((int) $seen['user_id'] !== (int) $r->user['id']) throw new HttpError(409, 'play_used', 'This purchase belongs to another account.');
+            try { PlayBilling::consume($pid, $token); } catch (\Throwable) { /* already consumed */ }
+            $r->params['id'] = (string) $seen['batch_id'];
+            return ['granted' => true, 'course' => self::show($r)];
+        }
+        if (!empty($r->user['is_admin'])) throw new HttpError(409, 'already_enrolled', 'Admins already have access to every course.');
+        $c = Db::one('SELECT id, name, price FROM batches WHERE is_course = 1 AND play_product_id = ?', [$pid]) ?? throw HttpError::notFound('Course');
+        $g = PlayBilling::product($pid, $token);
+        $tag = $g['obfuscatedExternalAccountId'] ?? null;
+        if ($tag !== null && $tag !== PlayBilling::accountTag((int) $r->user['id'])) throw new HttpError(409, 'play_used', 'This purchase belongs to another account.');
+        $state = (int) ($g['purchaseState'] ?? -1);
+        if ($state === 2) { // e.g. paid with cash at a shop — the app reports it again when Google completes it
+            Db::exec('INSERT INTO play_purchases (token_hash, user_id, batch_id, product_id, order_id, status) VALUES (?, ?, ?, ?, ?, ?)
+                      ON DUPLICATE KEY UPDATE status = VALUES(status)', [$hash, $r->user['id'], $c['id'], $pid, $g['orderId'] ?? null, 'pending']);
+            return ['granted' => false, 'pending' => true, 'message' => 'Your payment is waiting to be completed. The course opens as soon as Google Play confirms it.'];
+        }
+        if ($state !== 0) throw new HttpError(422, 'play_not_paid', 'Google Play says this purchase was cancelled or refunded.');
+        if ((int) ($g['consumptionState'] ?? 0) === 1) throw new HttpError(409, 'play_used', 'This purchase was already used.');
+        $eid = Db::tx(static function () use ($c, $r, $g, $hash, $pid) {
+            $eid = Db::insert('course_enrollments', ['batch_id' => $c['id'], 'student_id' => $r->user['id'], 'amount' => $c['price'],
+                'method' => 'google_play', 'txn_ref' => mb_substr((string) ($g['orderId'] ?? 'play'), 0, 80), 'note' => 'Paid with Google Play']);
+            self::activate($eid, null, null, 'Paid with Google Play');
+            Db::exec('INSERT INTO play_purchases (token_hash, user_id, batch_id, product_id, order_id, enrollment_id, status) VALUES (?, ?, ?, ?, ?, ?, ?)
+                      ON DUPLICATE KEY UPDATE status = VALUES(status), enrollment_id = VALUES(enrollment_id)',
+                [$hash, $r->user['id'], $c['id'], $pid, $g['orderId'] ?? null, $eid, 'granted']);
+            return $eid;
+        });
+        try { PlayBilling::consume($pid, $token); } catch (\Throwable) { /* access is granted; the app reports it again later and we consume then */ }
+        Audit::log($r->user, 'course.play_purchase', 'course', (int) $c['id'], ['order_id' => $g['orderId'] ?? null, 'enrollment_id' => $eid]);
+        Notify::admins('course_play_purchase', '🛒 Course bought on Google Play', $r->user['name'] . ' bought ' . $c['name'] . '.', '/app/courses/' . $c['id']);
+        $r->params['id'] = (string) $c['id'];
+        return ['granted' => true, 'course' => self::show($r)];
     }
 
     /** DELETE /courses/{id}/enroll — student withdraws a request that is still waiting. */
@@ -336,6 +386,13 @@ final class CourseController
             throw HttpError::validation(['access_days' => 'Enter 1 to 3650 days, or leave empty for lifetime access.']);
         }
         if (($d['is_archived'] ?? 0) === 1) $d['is_published'] = 0;
+        if (array_key_exists('play_product_id', $d)) { // v2.5: same rules as Play Console product IDs; empty = not sold in the Play app
+            $p = strtolower(trim((string) $d['play_product_id']));
+            if ($p !== '' && !preg_match('/^[a-z0-9][a-z0-9._]{0,98}$/', $p)) {
+                throw HttpError::validation(['play_product_id' => 'Use the product ID from Play Console: lowercase letters, numbers, dots and underscores (e.g. course_web_design).']);
+            }
+            $d['play_product_id'] = $p !== '' ? $p : null;
+        }
         // v1.6: course type and freelancing / professional category come from the admin's lists
         Lookups::assertKind($d['course_type_id'] ?? null, 'course_type', 'course_type_id');
         Lookups::assertKind($d['category_id'] ?? null, 'freelance_category', 'category_id');
@@ -400,6 +457,8 @@ final class CourseController
             'category_id' => isset($c['category_id']) ? (int) $c['category_id'] : null, 'category_name' => $c['category_name'] ?? null,
             'duration_text' => $c['duration_text'] ?? null,
             'is_professional' => isset($c['category_id']),
+            'play_product_id' => $c['play_product_id'] ?? null, // v2.5
+            'play_account_tag' => !empty($c['play_product_id']) && !$admin ? PlayBilling::accountTag((int) $user['id']) : null,
         ];
     }
 

@@ -62,6 +62,7 @@ final class App
         $r->delete('/courses/{id}', [C\CourseController::class, 'delete'], 'admin:courses.manage');
         $r->post('/courses/{id}/enroll', [C\CourseController::class, 'enroll']);          // v1.5: students and teachers
         $r->delete('/courses/{id}/enroll', [C\CourseController::class, 'cancelRequest']);
+        $r->post('/play/purchases', [C\CourseController::class, 'playPurchase']); // v2.5 Google Play Billing (Play edition)
         $r->post('/courses/{id}/students', [C\CourseController::class, 'addStudent'], 'admin:enrollments.approve');
         // v1.4 open sign-up: class catalog and join requests (approved on the same screen as courses)
         $r->get('/classes', [C\ClassController::class, 'index']);
@@ -143,6 +144,16 @@ final class App
         $r->post('/discussions', [C\DiscussionController::class, 'create']);
         $r->delete('/discussions/{id}', [C\DiscussionController::class, 'delete']);
         $r->post('/discussions/{id}/pin', [C\DiscussionController::class, 'pin'], 'teacher');
+        // v2.5 Google Play readiness: reports, blocks, account deletion
+        $r->get('/discussions/reports', [C\DiscussionController::class, 'reports'], 'teacher');
+        $r->post('/discussions/reports/{id}', [C\DiscussionController::class, 'handleReport'], 'teacher');
+        $r->post('/discussions/block', [C\DiscussionController::class, 'block']);
+        $r->delete('/discussions/block/{id}', [C\DiscussionController::class, 'unblock']);
+        $r->post('/discussions/{id}/report', [C\DiscussionController::class, 'report']);
+        $r->post('/me/delete', [C\AccountController::class, 'deleteSelf']);
+        $r->post('/account-deletion-requests', [C\AccountController::class, 'request'], null);
+        $r->get('/admin/deletion-requests', [C\AccountController::class, 'requests'], 'admin');
+        $r->patch('/admin/deletion-requests/{id}', [C\AccountController::class, 'handle'], 'admin');
 
         // ---- students (teacher) -------------------------------------------
         $r->get('/students', [C\UserController::class, 'index'], 'teacher');

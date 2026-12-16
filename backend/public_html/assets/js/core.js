@@ -1,7 +1,7 @@
 // Learn Fast Academy web — shared core: safe HTML, API client, session, UI helpers.
 export const API = '/api';
 export const APP = '/app';
-export const VERSION = '2.4';
+export const VERSION = '2.5';
 
 // ------------------------------------------------------------------ safe HTML
 // Everything interpolated into html`` is escaped unless wrapped in raw(). Arrays are joined.

@@ -1,9 +1,9 @@
 // v2.4 Admin → Content library: every book, note, PDF and video uploaded by any teacher, across all classes.
 // Search and filter; open; edit the details; archive (hidden from students, kept for teachers and admins) or restore;
 // delete after typing the title. Needs the "academics.manage" permission.
-import { html, mount, $, get, patch, del, modal, toast, fmtDate, size, dur } from '../core.js?v=29';
-import { empty, route, nav, can } from '../app.js?v=29';
-import { input, onClick } from './_ui.js?v=29';
+import { html, mount, $, get, patch, del, modal, toast, fmtDate, size, dur } from '../core.js?v=30';
+import { empty, route, nav, can } from '../app.js?v=30';
+import { input, onClick } from './_ui.js?v=30';
 
 const KIND = { book: '📘 Book', note: '📝 Notes', pdf: '📄 PDF', video: '🎬 Video' };
 

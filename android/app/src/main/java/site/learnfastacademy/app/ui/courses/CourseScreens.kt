@@ -106,6 +106,41 @@ class CourseViewModel @Inject constructor(handle: SavedStateHandle, private val 
             else -> "Thanks! The admin checks your payment screenshot and unlocks the course."
         }); done() }
     fun cancelRequest() = act("Request cancelled", { repo.cancelRequest(id) }) { course.set(it) }
+
+    // ---- v2.5 Google Play Billing (Play edition only; the website edition never shows these)
+    val playPrice = MutableStateFlow<String?>(null)
+    var buying by mutableStateOf(false); private set
+    fun loadPlayPrice(ctx: android.content.Context, productId: String) = viewModelScope.launch {
+        playPrice.value = site.learnfastacademy.app.billing.StoreBilling.price(ctx, productId)
+    }
+    fun buyOnPlay(activity: android.app.Activity, c: Course) {
+        val pid = c.playProductId ?: return
+        if (buying) return
+        buying = true
+        viewModelScope.launch {
+            when (val r = site.learnfastacademy.app.billing.StoreBilling.buy(activity, pid, c.playAccountTag)) {
+                is site.learnfastacademy.app.billing.BuyResult.Purchased -> report(r.productId, r.token)
+                site.learnfastacademy.app.billing.BuyResult.Pending -> say("Your payment is waiting to be completed. The course opens as soon as Google Play confirms it.")
+                site.learnfastacademy.app.billing.BuyResult.Cancelled -> Unit
+                site.learnfastacademy.app.billing.BuyResult.Unavailable -> say("Google Play purchases are not available in this version of the app.")
+                is site.learnfastacademy.app.billing.BuyResult.Failed -> say(r.message)
+            }
+            buying = false
+        }
+    }
+    /** Purchases Google holds that our server has not confirmed yet (e.g. the phone went offline after paying). */
+    fun reportUnfinished(ctx: android.content.Context) = viewModelScope.launch {
+        site.learnfastacademy.app.billing.StoreBilling.unfinished(ctx).forEach { report(it.productId, it.token, quiet = true) }
+    }
+    private suspend fun report(productId: String, token: String, quiet: Boolean = false) {
+        when (val r = repo.playPurchase(productId, token)) {
+            is site.learnfastacademy.app.core.network.Outcome.Success -> {
+                r.value.course?.takeIf { it.id == id }?.let { course.set(it) } ?: course.refresh()
+                if (!quiet || r.value.granted) say(if (r.value.granted) "Payment confirmed — enjoy the course!" else r.value.message ?: "Payment received.")
+            }
+            is site.learnfastacademy.app.core.network.Outcome.Failure -> if (!quiet) say(r.error.message + " If you were charged, reopen this course later — the app checks again automatically.")
+        }
+    }
     fun setPublished(on: Boolean) = act(if (on) "Published — students can see it now" else "Hidden from students", { repo.setPublished(id, on) }) { course.refresh() }
     fun save(name: String, price: Double, grade: String?, days: Int?, desc: String?, published: Boolean, archived: Boolean, extras: CourseExtras?) =
         act("Saved", { repo.save(id, name, price, grade, days, desc, published, archived, extras) }) { course.refresh() }
@@ -248,6 +283,14 @@ fun CourseScreen(app: AppViewModel, user: User, nav: NavHostController, vm: Cour
     var editing by remember { mutableStateOf(false) }
     var confirmCancel by remember { mutableStateOf(false) }
 
+    // v2.5 Play edition: Google's price for this course, and any paid purchase the server has not confirmed yet
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val play = site.learnfastacademy.app.billing.StoreBilling.AVAILABLE
+    val playPrice by vm.playPrice.collectAsStateWithLifecycle()
+    LaunchedEffect(s.data?.playProductId) { if (play) s.data?.playProductId?.let { vm.loadPlayPrice(ctx, it) } }
+    LaunchedEffect(Unit) { if (play && !user.admin) vm.reportUnfinished(ctx) }
+    fun buy(c: Course) { (ctx.findActivity())?.let { vm.buyOnPlay(it, c) } }
+
     fun openCourse(c: Course) {
         app.loadBatches(); app.selectBatch(c.id); app.openTab(1) // Library (students) / Content (teachers)
         nav.popBackStack(MainRoute, inclusive = false)
@@ -281,13 +324,20 @@ fun CourseScreen(app: AppViewModel, user: User, nav: NavHostController, vm: Cour
                                     Button({ openCourse(c) }) { Icon(Icons.Default.Edit, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Add lessons") }
                                 }
                                 c.hasAccess -> {
-                                    if (c.myExpiresAt != null) OutlinedButton({ enrolling = true }) { Text("Renew") }
+                                    if (c.myExpiresAt != null && !play) OutlinedButton({ enrolling = true }) { Text("Renew") }
+                                    if (c.myExpiresAt != null && play && c.playProductId != null) OutlinedButton({ buy(c) }, enabled = !vm.buying) { Text("Renew on Google Play") }
                                     Button({ openCourse(c) }) { Icon(Icons.Default.PlayArrow, null); Spacer(Modifier.width(6.dp)); Text("Open course") }
                                 }
                                 c.myStatus == "pending" -> {
                                     TextButton({ confirmCancel = true }) { Text("Cancel request") }
-                                    FilledTonalButton({ enrolling = true }) { Text("Update payment") }
+                                    if (!play) FilledTonalButton({ enrolling = true }) { Text("Update payment") }
                                 }
+                                // v2.5 Play edition: paid courses are bought with Google Play only (Play's payment rules)
+                                play && !c.isFree -> if (c.playProductId != null) Button({ buy(c) }, enabled = !vm.buying) {
+                                    if (vm.buying) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = Color.White) else Icon(Icons.Default.ShoppingCart, null, Modifier.size(18.dp))
+                                    Spacer(Modifier.width(6.dp)); Text("Buy with Google Play" + (playPrice?.let { " · $it" } ?: ""))
+                                } else Text("This course can't be bought in this app yet. Please contact the academy.", style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 else -> Button({ if (c.isFree) vm.enroll(PaymentInput()) else enrolling = true }) {
                                     Text(when { c.isFree -> "Enrol for free"; user.isTeacher -> "Get access · ${rupees(c.price)}"; else -> "Enrol · ${rupees(c.price)}" })
                                 }
@@ -296,7 +346,7 @@ fun CourseScreen(app: AppViewModel, user: User, nav: NavHostController, vm: Cour
                     }
                 }
                 if (!user.admin && !c.canEdit) StudentBanner(c)
-                if (user.isTeacher && !user.admin && !c.canEdit && !c.hasAccess) Text("You can see this course's outline. To open its lessons, pay the fee or ask the admin for free access.",
+                if (user.isTeacher && !user.admin && !c.canEdit && !c.hasAccess) Text(if (play) "You can see this course's outline. To open its lessons, buy it with Google Play." else "You can see this course's outline. To open its lessons, pay the fee or ask the admin for free access.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
                 SectionHeader("What you will learn")
                 val outline = c.outline.orEmpty()
@@ -567,4 +617,12 @@ fun EnrollmentCard(e: Enrollment, index: Int, showCourse: Boolean, onApprove: (E
     }
     if (revoking) ConfirmDialog("Remove ${e.studentName}'s access?", "The course locks for this student at once. You can give access again later.", "Remove access",
         onConfirm = { revoking = false; onRevoke(e) }, onDismiss = { revoking = false })
+}
+
+
+/** v2.5: the Activity behind a Compose context (Google Play's checkout needs it). */
+private tailrec fun android.content.Context.findActivity(): android.app.Activity? = when (this) {
+    is android.app.Activity -> this
+    is android.content.ContextWrapper -> baseContext.findActivity()
+    else -> null
 }

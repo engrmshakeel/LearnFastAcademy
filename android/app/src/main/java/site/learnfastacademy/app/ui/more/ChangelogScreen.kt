@@ -36,6 +36,13 @@ data class Release(val version: String, val code: Int, val title: String, val ch
 /** In-app change log, newest first. Keep in step with CHANGELOG.md in the repository. */
 object Changelog {
     val releases = listOf(
+        Release("2.5", 15, "Ready for Google Play", listOf(
+            ChangeKind.NEW to "Settings → Delete my account: delete your account and personal data yourself. Fee records stay with the academy without your name.",
+            ChangeKind.NEW to "Discussion room: report a message or block a classmate (press and hold a message). Teachers and the admin review reports.",
+            ChangeKind.NEW to "Privacy policy in Settings and at learnfastacademy.site/privacy.",
+            ChangeKind.NEW to "Google Play app: buy Freelancing Courses with Google Play. The course opens as soon as the academy's server confirms the payment with Google.",
+            ChangeKind.IMPROVED to "Updated for Android 16.",
+        )),
         Release("2.4", 14, "Content library, easier sign-up and a tidier menu", listOf(
             ChangeKind.NEW to "Admins: Admin → Content opens the content library — every book, note, PDF and video from every class. Edit, archive (hidden from students, kept) or delete (type the title).",
             ChangeKind.IMPROVED to "Sign-up is now three short steps, with a calendar for the date of birth.",

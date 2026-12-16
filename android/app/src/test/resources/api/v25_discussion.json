@@ -1,0 +1,26 @@
+{
+ "can_post": true,
+ "blocked": [
+  {
+   "id": 33,
+   "name": "Fixture Three"
+  }
+ ],
+ "messages": [
+  {
+   "id": 6,
+   "batch_id": 18,
+   "author_id": 32,
+   "author_name": "Web Student Two",
+   "author_role": "student",
+   "body": "Hello from Web Student Two",
+   "is_deleted": false,
+   "is_pinned": false,
+   "is_mine": true,
+   "reply_to": null,
+   "reply_preview": null,
+   "reply_author": null,
+   "created_at": "2026-12-16 20:58:02"
+  }
+ ]
+}

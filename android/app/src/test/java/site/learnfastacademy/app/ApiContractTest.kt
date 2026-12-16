@@ -136,6 +136,19 @@ class ApiContractTest {
         assertTrue(decode("v24_content_item", ContentItem.serializer()).isArchived)
     }
 
+    /** v2.5: discussion report / block (Google Play user-content rules). */
+    @Test fun v25() {
+        val d = decode("v25_discussion", DiscussionPage.serializer())
+        assertTrue(d.blocked.any { it.name == "Fixture Three" } && d.messages.none { it.authorName == "Fixture Three" })
+        val r = decode("v25_reports", DiscussionReports.serializer())
+        assertTrue(r.open >= 1 && r.items.isNotEmpty() && r.items.all { it.status == "open" && it.reporterName.isNotBlank() && it.reason != null })
+        assertTrue(decode("v25_report_ok", OkMessage.serializer()).reported)
+        // Google Play Billing (Play edition)
+        val c = decode("v25_play_course", Course.serializer())
+        assertTrue(c.playProductId == "course_fixture" && c.playAccountTag!!.length == 64 && !c.hasAccess)
+        assertTrue(decode("v25_play_result", PlayPurchaseResult.serializer()).course?.playProductId == "course_fixture")
+    }
+
     @Test fun authAndProfile() {
         val t = decode("login", AuthTokens.serializer())
         assertEquals(Role.teacher, t.user.role)

@@ -1,8 +1,8 @@
 // v1.8 Admin → Integrations: the main admin pastes API keys of third-party services. Saved keys are encrypted on the
 // server and never shown again (masked only); an empty box keeps what is saved.
-import { html, mount, $, get, put, post, del, toast, fmtDate, confirmBox, showFormError, clearFormErrors } from '../core.js?v=29';
-import { empty, route } from '../app.js?v=29';
-import { onClick } from './_ui.js?v=29';
+import { html, mount, $, get, put, post, del, toast, fmtDate, confirmBox, showFormError, clearFormErrors } from '../core.js?v=30';
+import { empty, route } from '../app.js?v=30';
+import { onClick } from './_ui.js?v=30';
 
 const SOURCE = { admin: 'Saved here', server: 'Set on the server' };
 

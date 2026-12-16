@@ -1,8 +1,8 @@
-import { html, mount, $, get, fmtDate, pct, ago } from '../core.js?v=29';
-import { state, header, batch, isTeacher, isAdmin, needBatch, empty } from '../app.js?v=29';
-import { liveCard, wireJoin } from './live.js?v=29';
-import { latestNewsCard } from './news.js?v=29';
-import { eduCarousel } from './edunews.js?v=29';
+import { html, mount, $, get, fmtDate, pct, ago } from '../core.js?v=30';
+import { state, header, batch, isTeacher, isAdmin, needBatch, empty } from '../app.js?v=30';
+import { liveCard, wireJoin } from './live.js?v=30';
+import { latestNewsCard } from './news.js?v=30';
+import { eduCarousel } from './edunews.js?v=30';
 
 /** Live class that is on now, else the next one (v1.4). */
 const nextLive = (list) => (list || []).find((l) => l.status === 'live') || (list || [])[0] || null;

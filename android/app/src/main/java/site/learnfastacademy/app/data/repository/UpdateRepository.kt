@@ -40,7 +40,7 @@ class UpdateRepository @Inject constructor(
 
     // ---- v1.9: one shared picture of "is there an update?" for the red notice, the More tab badge and the workers
     private val prefs = ctx.getSharedPreferences("lfa_updates", Context.MODE_PRIVATE)
-    private val _available = MutableStateFlow(savedInfo())
+    private val _available = MutableStateFlow(if (site.learnfastacademy.app.BuildConfig.SELF_UPDATE) savedInfo() else null)
     /** The newer version the server offers (null = up to date). Drives the red "Update available" notice. */
     val available = _available.asStateFlow()
     private val _readyApk = MutableStateFlow(readyFile())
@@ -48,7 +48,9 @@ class UpdateRepository @Inject constructor(
     val readyApk = _readyApk.asStateFlow()
 
     /** The latest version, or null when this app is already up to date. */
-    suspend fun check(): Outcome<AppVersionInfo?> = when (val r = safeCall { api.version() }) {
+    /** v2.5: the Google Play edition never updates itself (Play policy) — Play delivers new versions. */
+    suspend fun check(): Outcome<AppVersionInfo?> = if (!site.learnfastacademy.app.BuildConfig.SELF_UPDATE) Outcome.Success<AppVersionInfo?>(null).also { remember(null) }
+    else when (val r = safeCall { api.version() }) {
         is Outcome.Success -> Outcome.Success(r.value.takeIf { it.latestVersionCode > AppInfo.VERSION_CODE && !it.downloadUrl.isNullOrBlank() }
             .also { remember(it) })
         is Outcome.Failure -> r

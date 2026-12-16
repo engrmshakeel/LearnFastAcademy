@@ -1,5 +1,6 @@
 package site.learnfastacademy.app.ui.auth
 
+import androidx.compose.foundation.clickable
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -446,7 +447,11 @@ internal fun RegisterForm(s: AuthUiState, onSubmit: (Map<String, String>) -> Uni
                 else PrimaryButton(if (teacher) "Send teacher request" else "Create account", s.busy, Icons.Default.HowToReg) { if (check(3)) submit() }
             }
         }
-        Text("* required", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        val ctx = androidx.compose.ui.platform.LocalContext.current
+        Text("* required · By creating an account you agree to our privacy policy (tap to read).", style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.primary, modifier = Modifier.clickable {
+                runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://learnfastacademy.site/privacy/"))) }
+            })
     }
     if (picking) DobPickerDialog(dob, onDismiss = { picking = false }) { dob = it; picking = false }
 }

@@ -1,5 +1,6 @@
 package site.learnfastacademy.app.ui.discussion
 
+import androidx.compose.foundation.clickable
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -58,6 +59,7 @@ data class RoomState(
     val error: AppError? = null,
     val hasOlder: Boolean = false,
     val sending: Boolean = false,
+    val blocked: List<site.learnfastacademy.app.domain.model.NamedId> = emptyList(), // v2.5
 )
 
 @HiltViewModel
@@ -77,7 +79,7 @@ class DiscussionViewModel @Inject constructor(private val repo: DiscussionReposi
         when (val r = repo.page(b)) {
             is Outcome.Success -> _state.update {
                 if (it.batchId != b) it else it.copy(loading = false, error = null, messages = r.value.messages,
-                    canPost = r.value.canPost, hasOlder = r.value.messages.size >= PAGE)
+                    canPost = r.value.canPost, hasOlder = r.value.messages.size >= PAGE, blocked = r.value.blocked)
             }
             is Outcome.Failure -> _state.update { it.copy(loading = false, error = r.error) }
         }
@@ -119,13 +121,17 @@ class DiscussionViewModel @Inject constructor(private val repo: DiscussionReposi
 
     fun delete(m: DiscussionMessage) = act("Message removed", { repo.delete(m.id) }) { reload() }
     fun pin(m: DiscussionMessage) = act(if (m.isPinned) "Unpinned" else "Pinned for everyone", { repo.pin(m.id) }) { reload() }
+    // v2.5 report and block (Google Play user-content rules)
+    fun report(m: DiscussionMessage, reason: String) = act(null, { repo.report(m.id, reason) }) { say(it.message.ifBlank { "Reported" }) }
+    fun block(m: DiscussionMessage) = act("${m.authorName} blocked — you will no longer see their messages", { repo.block(m.authorId) }) { reload() }
+    fun unblock(id: Long) = act("Unblocked", { repo.unblock(id) }) { reload() }
 
     companion object { const val PAGE = 60 }
 }
 
 /** Students discussion room (v1.3): one chat room per batch. New messages arrive every few seconds. */
 @Composable
-fun DiscussionScreen(app: AppViewModel, user: User, onBack: () -> Unit, vm: DiscussionViewModel = hiltViewModel()) {
+fun DiscussionScreen(app: AppViewModel, user: User, onBack: () -> Unit, onReports: (() -> Unit)? = null, vm: DiscussionViewModel = hiltViewModel()) {
     val batch by app.selectedBatch.collectAsStateWithLifecycle()
     val batches by app.batches.collectAsStateWithLifecycle()
     val s by vm.state.collectAsStateWithLifecycle()
@@ -147,6 +153,26 @@ fun DiscussionScreen(app: AppViewModel, user: User, onBack: () -> Unit, vm: Disc
     }
 
     var replyTo by remember { mutableStateOf<DiscussionMessage?>(null) }
+    var reporting by remember { mutableStateOf<DiscussionMessage?>(null) } // v2.5
+    var blocking by remember { mutableStateOf<DiscussionMessage?>(null) }
+    var manageBlocks by remember { mutableStateOf(false) }
+    reporting?.let { m -> ReportDialog(m, onDismiss = { reporting = null }) { reason -> vm.report(m, reason); reporting = null } }
+    blocking?.let { m ->
+        AlertDialog(onDismissRequest = { blocking = null }, title = { Text("Block ${m.authorName}?") },
+            text = { Text("You will no longer see messages from ${m.authorName} in any class room. They are not told. You can unblock them any time.") },
+            confirmButton = { Button({ vm.block(m); blocking = null }, colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)) { Text("Block") } },
+            dismissButton = { TextButton({ blocking = null }) { Text("Cancel") } })
+    }
+    if (manageBlocks) AlertDialog(onDismissRequest = { manageBlocks = false }, title = { Text("Blocked classmates") },
+        text = {
+            Column {
+                if (s.blocked.isEmpty()) Text("Nobody is blocked.")
+                s.blocked.forEach { b ->
+                    Row(verticalAlignment = Alignment.CenterVertically) { Text(b.name, Modifier.weight(1f)); TextButton({ vm.unblock(b.id) }) { Text("Unblock") } }
+                }
+            }
+        },
+        confirmButton = { TextButton({ manageBlocks = false }) { Text("Close") } })
     var text by rememberSaveable { mutableStateOf("") }
     val list = rememberLazyListState()
     val lastId = s.messages.lastOrNull()?.id
@@ -155,6 +181,7 @@ fun DiscussionScreen(app: AppViewModel, user: User, onBack: () -> Unit, vm: Disc
     Scaffold(
         topBar = {
             AppTopBar("Discussion room", batch?.name ?: "Choose a batch", onBack = onBack) {
+                if (user.isTeacher && onReports != null) IconButton(onReports) { Icon(Icons.Default.Flag, "Reported messages") } // v2.5
                 if (batches.size > 1) BatchSelector(app, onGradient = true)
             }
         },
@@ -175,6 +202,10 @@ fun DiscussionScreen(app: AppViewModel, user: User, onBack: () -> Unit, vm: Disc
                 s.messages.isEmpty() -> EmptyState(Icons.Default.Forum, "Say hello 👋",
                     "Ask questions, share tips and help your classmates. Be kind — teachers can see every message.")
                 else -> Column(Modifier.fillMaxSize()) {
+                    if (s.blocked.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("You blocked ${s.blocked.size} classmate(s); their messages are hidden for you.", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                        TextButton({ manageBlocks = true }) { Text("Manage") }
+                    }
                     s.messages.lastOrNull { it.isPinned && !it.isDeleted }?.let { PinnedBanner(it) }
                     LazyColumn(state = list, modifier = Modifier.weight(1f).readableWidth(), contentPadding = PaddingValues(12.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -183,6 +214,7 @@ fun DiscussionScreen(app: AppViewModel, user: User, onBack: () -> Unit, vm: Disc
                         }
                         items(s.messages, key = { it.id }) { m ->
                             Bubble(m, canModerate = user.isTeacher, onReply = { replyTo = m }, onDelete = { vm.delete(m) }, onPin = { vm.pin(m) },
+                                onReport = { reporting = m }, onBlock = if (!user.isTeacher && m.authorRole == "student") ({ blocking = m }) else null,
                                 modifier = Modifier.animateItem())
                         }
                     }
@@ -205,7 +237,8 @@ private fun PinnedBanner(m: DiscussionMessage) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun Bubble(m: DiscussionMessage, canModerate: Boolean, onReply: () -> Unit, onDelete: () -> Unit, onPin: () -> Unit, modifier: Modifier = Modifier) {
+private fun Bubble(m: DiscussionMessage, canModerate: Boolean, onReply: () -> Unit, onDelete: () -> Unit, onPin: () -> Unit,
+                   onReport: () -> Unit = {}, onBlock: (() -> Unit)? = null, modifier: Modifier = Modifier) {
     var menu by remember { mutableStateOf(false) }
     val ctx = LocalContext.current
     val mine = m.isMine
@@ -253,6 +286,9 @@ private fun Bubble(m: DiscussionMessage, canModerate: Boolean, onReply: () -> Un
                     leadingIcon = { Icon(Icons.Default.PushPin, null) })
                 if (canModerate || m.isMine) DropdownMenuItem({ Text("Delete") }, { menu = false; onDelete() },
                     leadingIcon = { Icon(Icons.Default.Delete, null) })
+                if (!m.isMine) DropdownMenuItem({ Text("Report") }, { menu = false; onReport() }, leadingIcon = { Icon(Icons.Default.Flag, null) }) // v2.5
+                if (!m.isMine && onBlock != null) DropdownMenuItem({ Text("Block ${m.authorName}") }, { menu = false; onBlock() },
+                    leadingIcon = { Icon(Icons.Default.Block, null) })
             }
         }
     }
@@ -290,6 +326,77 @@ private fun Composer(
                 FilledIconButton(onSend, enabled = text.isNotBlank() && !sending, modifier = Modifier.size(52.dp)) {
                     if (sending) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
                     else Icon(Icons.AutoMirrored.Filled.Send, "Send")
+                }
+            }
+        }
+    }
+}
+
+
+// ============================================================ v2.5 report a message + teachers' review screen
+private val REPORT_REASONS = listOf("Rude or insulting", "Bullying or threats", "Inappropriate content", "Spam or advertising", "Sharing private information", "Something else")
+
+@Composable
+private fun ReportDialog(m: DiscussionMessage, onDismiss: () -> Unit, onReport: (String) -> Unit) {
+    var reason by remember { mutableStateOf(REPORT_REASONS.first()) }
+    AlertDialog(onDismissRequest = onDismiss, title = { Text("Report this message?") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Your teacher or the academy admin will check it. ${m.authorName} is not told who reported it.", style = MaterialTheme.typography.bodySmall)
+                Text("“${m.body.take(200)}”", style = MaterialTheme.typography.bodyMedium)
+                REPORT_REASONS.forEach { r ->
+                    Row(Modifier.fillMaxWidth().clickable { reason = r }, verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(reason == r, { reason = r }); Text(r)
+                    }
+                }
+            }
+        },
+        confirmButton = { Button({ onReport(reason) }, colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)) { Text("Report") } },
+        dismissButton = { TextButton(onDismiss) { Text("Cancel") } })
+}
+
+@HiltViewModel
+class DiscussionReportsViewModel @Inject constructor(private val repo: DiscussionRepository) : ActionViewModel() {
+    val status = MutableStateFlow("open")
+    val data = Loader(viewModelScope) { repo.reports(status.value) }
+    fun setStatus(s: String) { status.value = s; data.refresh() }
+    fun handle(r: site.learnfastacademy.app.domain.model.DiscussionReport, action: String) =
+        act(if (action == "remove") "Message removed for everyone" else "Report closed, message kept", { repo.handle(r.id, action) }) { data.refresh() }
+}
+
+/** Reported messages in the classes this teacher (or admin) manages: remove the message or keep it. */
+@Composable
+fun DiscussionReportsScreen(onBack: () -> Unit, vm: DiscussionReportsViewModel = hiltViewModel()) {
+    val s by vm.data.state.collectAsStateWithLifecycle()
+    val status by vm.status.collectAsStateWithLifecycle()
+    val msg by vm.message.collectAsStateWithLifecycle()
+    val snack = remember { SnackbarHostState() }
+    MessageEffect(msg, snack, vm::clearMessage)
+    Scaffold(topBar = { AppTopBar("Reported messages", "From your classes' discussion rooms", onBack = onBack) }, snackbarHost = { SnackbarHost(snack) }) { pad ->
+        Column(Modifier.padding(pad)) {
+            Row(Modifier.padding(horizontal = 16.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf("open" to "Waiting (${s.data?.open ?: 0})", "removed" to "Removed", "dismissed" to "Kept").forEach { (k, l) ->
+                    FilterChip(status == k, { vm.setStatus(k) }, label = { Text(l) })
+                }
+            }
+            StateContent(s, vm.data::refresh, isEmpty = { it.items.isEmpty() }, emptyIcon = Icons.Default.Flag,
+                emptyTitle = if (status == "open") "Nothing to review" else "Nothing here",
+                emptyMessage = if (status == "open") "Reported messages from your classes appear here." else null) { d ->
+                LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.readableWidth()) {
+                    items(d.items, key = { it.id }) { r ->
+                        OutlinedCard(Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text("${r.batchName} · ${r.authorName}" + if (r.reportCount > 1) " · reported ${r.reportCount} times" else "",
+                                    style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(if (r.messageRemoved) "Message removed" else r.body, style = MaterialTheme.typography.bodyLarge)
+                                Text("🚩 ${r.reason ?: "No reason given"} — reported by ${r.reporterName}", style = MaterialTheme.typography.bodySmall)
+                                if (status == "open") Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Button({ vm.handle(r, "remove") }, colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)) { Text("Remove message") }
+                                    OutlinedButton({ vm.handle(r, "dismiss") }) { Text("Keep it") }
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
