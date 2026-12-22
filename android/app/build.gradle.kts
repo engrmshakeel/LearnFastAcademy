@@ -11,6 +11,7 @@ val apiBaseUrl: String = (project.findProperty("LFA_API_BASE_URL") as String?)
     ?: "https://learnfastacademy.site/api/"
 
 android {
+    testOptions { unitTests { isIncludeAndroidResources = true; all { t -> listOf("lfaShots" to "lfa.shots", "lfaUser" to "lfa.user", "lfaPass" to "lfa.pass").forEach { (k, v) -> (project.findProperty(k) as String?)?.let { t.systemProperty(v, it) } }; t.testLogging.showStandardStreams = true } } }
     namespace = "site.learnfastacademy.app"
     compileSdk = 36 // v2.5: Google Play requires Android 16 for new apps
 
@@ -140,4 +141,9 @@ dependencies {
     implementation(libs.exifinterface)
 
     testImplementation(libs.junit)
+    testImplementation("org.robolectric:robolectric:4.14.1")
+    testImplementation(platform(libs.compose.bom))
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    testImplementation("androidx.test:core-ktx:1.6.1")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
 }

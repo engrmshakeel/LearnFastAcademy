@@ -173,3 +173,16 @@ by live teachers.
 - Answer reports in Discussion → Reports (teachers and admins) — Play expects reported content to be reviewed.
 - The academy mailbox admin@learnfastacademy.site is a free trial until 2027-12-11. Renew it (or change the contact email in
   Play Console and on `/privacy/`) before then.
+
+---
+
+## 7. Phone screenshots (made from the real app)
+
+`screenshots/00_sign_in.png` … `07_more.png` (1080 × 1920, 9:16) show the real app screens with made-up demo data
+(Class 10 Science, demo student "Ayesha Khan"). They were rendered on a computer from the app's own code:
+
+1. Fresh local database + local API (see CLAUDE.md §6), then `LFA_ADMIN_PASSWORD=<local admin password> python3 backend/tests/seed_store_demo.py` (local only, never the live site).
+2. `cd android && ./gradlew :app:testPlayDebugUnitTest --tests site.learnfastacademy.app.StoreShotsTest
+   -PLFA_API_BASE_URL=http://127.0.0.1:8088/api/ -PlfaShots=/path/out -PlfaUser=ayesha.demo -PlfaPass=DemoPass2026`
+
+The test is skipped in normal test runs. Never put a real account's password in a file; pass it on the command line.
