@@ -177,6 +177,11 @@ docs/                    API.md, ARCHITECTURE.md, TESTING.md, question-bank-temp
   (`/me/delete`) plus the public `/delete-account/` page; `/privacy/` kept true to what the app collects; discussion room
   report / block / review. Student self-delete anonymises (fees kept without name); never delete fee records there.
   Store listing texts, graphics and form answers: `docs/play-store/`.
+  - **Play Console status (22 Dec 2026):** app entry for `site.learnfastacademy.app` (an older unused entry `com.learnfastacademy`
+    exists; ignore it). App signing key = the academy key (uploaded with PEPK; certificate SHA-256 75:26:3E:2D…41:67:54), so
+    Play and website APKs update each other. Upload key = the same key. Closed test "Alpha" (Pakistan) with 2.5 (15) sent
+    for review; then 12+ testers for 14 days, then apply for production. Reviewer sign-in: a student account the owner
+    keeps in a class with content (never the admin). Screenshots: `docs/play-store/screenshots` (made by `StoreShotsTest`).
   - **Google Play Billing** (owner-approved; Play edition only): paid courses = one-time Play products (`play_product_id` on the
     course). Never unlock a course from the app's word: `POST /play/purchases` → `PlayBilling::product()` (Google) → `activate()` →
     `consume()`; tokens are stored hashed in `play_purchases` and accepted once. The Play app must not show JazzCash / bank course
