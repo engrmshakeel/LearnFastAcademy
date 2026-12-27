@@ -17,6 +17,7 @@ final class App
 
         // ---- auth ---------------------------------------------------------
         $r->post('/auth/register', [C\AuthController::class, 'register'], null);
+        $r->get('/auth/username', [C\AuthController::class, 'suggestUsername'], null); // v2.6 username shown while signing up
         $r->post('/auth/login', [C\AuthController::class, 'login'], null);
         $r->post('/auth/refresh', [C\AuthController::class, 'refresh'], null);
         $r->post('/auth/logout', [C\AuthController::class, 'logout'], null);

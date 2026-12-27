@@ -1,5 +1,5 @@
-import { html, mount, $, $$, get, post, del, toast, fmtTime, fmtDate, modal, ago } from '../core.js?v=30';
-import { header, batch, isTeacher, needBatch, empty, route } from '../app.js?v=30';
+import { html, mount, $, $$, get, post, del, toast, fmtTime, fmtDate, modal, ago } from '../core.js?v=31';
+import { header, batch, isTeacher, needBatch, empty, route } from '../app.js?v=31';
 
 /** Students discussion room: one chat per batch. New messages every 8 s while the page is open. */
 export async function discussion({ el, isCurrent }) {

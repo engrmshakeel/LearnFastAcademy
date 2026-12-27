@@ -1,11 +1,11 @@
 // v1.4 paid courses: catalog, course page with enrolment (manual payment approval), admin course editor.
 // v1.6: "Paid Courses" name, course types and freelancing / professional categories from the admin's lists,
 // Freelancing & Professional Skills page, JazzCash / Bank Al Habib accounts with copy buttons.
-import { html, mount, $, get, post, patch, del, modal, toast, confirmBox, fmtDate, ago, fileUrl } from '../core.js?v=30';
-import { header, state, isTeacher, isAdmin, empty, route, nav, loadSession, can } from '../app.js?v=30';
-import { input, onClick, toggle, urlTabs } from './_ui.js?v=30';
-import { approveClass } from './classes.js?v=30';
-import { payAccounts, wireCopy, paymentFields, wirePayment, paymentBody, checkChips } from './payment.js?v=30';
+import { html, mount, $, get, post, patch, del, modal, toast, confirmBox, fmtDate, ago, fileUrl } from '../core.js?v=31';
+import { header, state, isTeacher, isAdmin, empty, route, nav, loadSession, can } from '../app.js?v=31';
+import { input, onClick, toggle, urlTabs } from './_ui.js?v=31';
+import { approveClass } from './classes.js?v=31';
+import { payAccounts, wireCopy, paymentFields, wirePayment, paymentBody, checkChips } from './payment.js?v=31';
 
 const A = '/app';
 export const rs = (n) => !n ? 'Free' : 'Rs ' + Number(n).toLocaleString('en-PK', { maximumFractionDigits: 0 });

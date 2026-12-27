@@ -1,5 +1,5 @@
 // Learn Fast Academy web app: shell, router (real URLs under /app/…), session and batch state.
-import { html, raw, mount, $, $$, get, post, session, signOut, setSignedOutHandler, toast, logo, APP, applyTheme } from './core.js?v=30';
+import { html, raw, mount, $, $$, get, post, session, signOut, setSignedOutHandler, toast, logo, APP, applyTheme } from './core.js?v=31';
 
 // ------------------------------------------------------------------ routes
 // [pattern, module, export]. :name matches one path segment.
@@ -79,6 +79,12 @@ function match(path) {
 export const state = { user: session.user(), batches: [], batchId: Number(localStorage.getItem('lfa.batch')) || null, unread: 0 };
 export const isTeacher = () => state.user && state.user.role !== 'student';
 export const isAdmin = () => !!(state.user && (state.user.is_admin || state.user.role === 'admin'));
+/** v2.6: a teacher who signed up and waits for the academy's approval (can look around and take free courses). */
+export const isPendingTeacher = () => !!(state.user && state.user.role === 'teacher' && state.user.approval_status === 'pending');
+export const pendingBanner = () => html`<div class="card row pending-card" style="margin-bottom:12px"><div class="bub sunset">⏳</div><div class="grow">
+  <div class="t">Your account is waiting for approval</div>
+  <div class="small muted">The academy admin will check your details soon. Meanwhile you can look around and take free courses.
+    Classes, students, content, tests, attendance and live classes open after approval.</div></div></div>`;
 /** v1.6 per-user permission (the server checks it too). Older sessions without the list count as allowed. */
 export const can = (perm) => !state.user?.permissions || state.user.permissions[perm] !== false;
 /** v1.6 creating a class: co-admins need academics.manage, other teachers teacher.create_classes. */
@@ -97,6 +103,7 @@ setSignedOutHandler((msg) => { location.href = '/?msg=' + encodeURIComponent(msg
 // ------------------------------------------------------------------ navigation model
 const tabs = () => {
   if (!state.user) return [];
+  if (isPendingTeacher()) return [['home', '🏠', 'Home'], ['courses', '💼', 'Courses'], ['news', '📰', 'News'], ['more', '☰', 'More']]; // v2.6
   if (isAdmin()) return [['home', '🏠', 'Home'], ['content', '📚', 'Content'], ['tasks', '📝', 'Tasks'], ['admin', '🛡️', 'Admin'], ['more', '☰', 'More']];
   if (isTeacher()) return [['home', '🏠', 'Home'], ['content', '📚', 'Content'], ['tasks', '📝', 'Tasks'], ['students', '👥', 'Students'], ['more', '☰', 'More']];
   return [['home', '🏠', 'Home'], ['library', '📚', 'Library'], ['tasks', '📝', 'Tasks'], ['progress', '📈', 'Progress'], ['more', '☰', 'More']];
@@ -108,7 +115,10 @@ const tabs = () => {
 const menuGroups = () => {
   const t = isTeacher(), s = state.user?.settings || {};
   const on = (x) => x;
-  const groups = t ? [
+  const groups = isPendingTeacher() ? [ // v2.6: teacher tools stay locked until the academy approves
+    ['Courses', [['courses', '💼', 'Freelancing Courses']]],
+    ['News & messages', [['news', '📰', 'News'], ['notices', '📣', 'Notices'], ['notifications', '🔔', 'Notifications']]],
+  ] : t ? [
     ['Teaching', [
       ['classes', '🏫', 'Classes'],
       ['batches', '🗂️', 'Batches'],
@@ -209,7 +219,8 @@ export function header({ title, sub = '', back = null, actions = '', batchPicker
 // ------------------------------------------------------------------ page helpers shared by modules
 export const loading = (n = 4) => html`${Array.from({ length: n }, () => html`<div class="skel"></div>`)}`;
 export const empty = (ic, title, msg = '', action = '') => html`<div class="empty card"><span class="ic">${ic}</span><h3>${title}</h3>${msg ? html`<p>${msg}</p>` : ''}${action}</div>`;
-export const errorBox = (e, retry = true) => html`<div class="empty card"><span class="ic">⚠️</span><h3>Couldn't load this</h3><p>${e.message}</p>
+export const errorBox = (e, retry = true) => e?.code === 'approval_pending'
+  ? html`<div class="empty card"><span class="ic">🔒</span><h3>Opens after approval</h3><p>${e.message}</p></div>` : html`<div class="empty card"><span class="ic">⚠️</span><h3>Couldn't load this</h3><p>${e.message}</p>
   ${retry ? html`<button class="btn" data-retry>Try again</button>` : ''}</div>`;
 export const needBatch = () => isAdmin() ? empty('👥', 'No batch yet', 'Create your first class to start adding students and content.', html`<a class="btn" href="${APP}/batches" data-link>Create a class</a>`)
   : isTeacher() ? empty('👥', 'No class yet', 'The academy admin has not given you a class or subject yet. Ask them to assign you as a subject teacher.')
@@ -241,7 +252,7 @@ export async function route() {
   if (!m) { header({ title: 'Page not found' }); mount(el, empty('🧭', 'Page not found', 'This link does not exist.', html`<a class="btn" href="${APP}/home" data-link>Go home</a>`)); return; }
   mount(el, loading());
   try {
-    const mod = await import(`./pages/${m.mod}.js?v=30`);
+    const mod = await import(`./pages/${m.mod}.js?v=31`);
     if (id !== current) return;
     el.className = 'content enter';
     await mod[m.fn]({ el, params: m.params, query: Object.fromEntries(new URLSearchParams(location.search)), isCurrent: () => id === current });

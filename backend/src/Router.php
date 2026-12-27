@@ -38,6 +38,10 @@ final class Router
                     && !preg_match('#LearnFastAcademy/(1\.\d+|2\.0)\b#', (string) $req->header('user-agent'))) {
                     throw new HttpError(403, 'password_change_required', 'Please choose your own password first.');
                 }
+                // v2.6: a teacher waiting for approval may look around and take free courses; teacher and admin tools stay locked
+                if (Auth::isPendingTeacher($req->user) && (str_starts_with($auth, 'teacher') || str_starts_with($auth, 'admin'))) {
+                    throw new HttpError(403, 'approval_pending', 'Your account is waiting for approval by the academy. This opens once you are approved.');
+                }
             }
             Auth::$teachWrite = $auth !== null && str_starts_with($auth, 'teacher') && $method !== 'GET';
             $result = $handler($req);

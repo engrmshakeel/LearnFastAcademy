@@ -48,8 +48,25 @@ final class CourseController
                 [$r->user['id'], $r->user['id']],
             )), static fn ($c) => !in_array($c['id'], $seen, true));
             $out = array_merge($out, array_values($mine));
+            // v2.6: Freelancing Courses only for students who want them (Profile switch / sign-up tick). Accounts that were
+            // never asked keep seeing them; academic courses and courses the student already has stay visible.
+            if ($r->user['role'] === 'student' && !self::wantsFreelancing((int) $r->user['id'])) {
+                $out = array_values(array_filter($out, static fn ($c) => !$c['is_professional'] || $c['has_access']
+                    || in_array($c['my_status'], ['active', 'pending', 'expired'], true)));
+            }
         }
         return $out;
+    }
+
+    /** v2.6 false only when the student said "no" to Freelancing Courses (profile freelance_interest = 0). */
+    public static function wantsFreelancing(int $userId): bool
+    {
+        try {
+            $v = Db::value('SELECT freelance_interest FROM user_profiles WHERE user_id = ?', [$userId]);
+        } catch (\PDOException) {
+            return true; // not migrated yet
+        }
+        return $v === null || $v === false || (int) $v === 1;
     }
 
     /** GET /courses/{id} — course page: details, lesson outline (titles only), payment details, my enrolment. */
@@ -145,6 +162,9 @@ final class CourseController
             throw new HttpError(409, 'already_enrolled', 'You are already enrolled in this course.');
         }
         $price = (float) ($c['price'] ?? 0);
+        if ($price > 0 && Auth::isPendingTeacher($r->user)) { // v2.6: free courses only until the academy approves the teacher
+            throw new HttpError(403, 'approval_pending', 'Paid courses open once the academy approves your account.');
+        }
         if ($price <= 0) { // free course: unlock straight away
             $eid = Db::insert('course_enrollments', ['batch_id' => $id, 'student_id' => $sid, 'amount' => 0, 'method' => 'free']);
             self::activate($eid, null, null);

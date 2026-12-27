@@ -54,6 +54,8 @@ CREATE TABLE IF NOT EXISTS user_profiles (
   skills           VARCHAR(500) NULL,             -- teacher professional skills, comma-separated
   other_skills     VARCHAR(300) NULL,
   skill_interests  VARCHAR(500) NULL,             -- v2.1 freelancing / professional courses a student wants to learn
+  freelance_interest TINYINT(1) NULL,             -- v2.6 1 = show Freelancing Courses, 0 = hide, NULL = never asked (shown)
+  quran_interests  VARCHAR(300) NULL,             -- v2.6 Arabic / Quran courses to learn (student) or teach (teacher)
   updated_at       DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

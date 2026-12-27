@@ -142,8 +142,8 @@ final class FileController
         $user = Auth::authenticate($r);
         if (!$user && isset($r->query['st'])) {
             $uid = Auth::verifyStreamToken($r->int('id'), (string) $r->query['st']);
-            $row = $uid ? Db::one("SELECT * FROM users WHERE id = ? AND is_active = 1 AND approval_status = 'approved'", [$uid]) : null;
-            $user = $row ? Auth::effective($row) : null;
+            $row = $uid ? Db::one('SELECT * FROM users WHERE id = ? AND is_active = 1', [$uid]) : null;
+            $user = $row && Auth::mayUseApp($row) ? Auth::effective($row) : null; // v2.6: waiting teachers watch free courses too
         }
         if (!$user) throw new HttpError(401, 'unauthenticated', 'This link has expired. Please reopen the lesson.');
         $f = self::accessible($user, $r->int('id'));

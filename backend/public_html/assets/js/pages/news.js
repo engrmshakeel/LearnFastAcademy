@@ -1,9 +1,9 @@
 // v1.9 News: the academy's latest posts with pictures and videos, for every signed-in user. Admins with the
 // "news.manage" permission write, publish, pin and delete posts.
-import { html, mount, $, get, post, patch, del, modal, toast, confirmBox, fmtDate, ago, fileUrl, uploadFile } from '../core.js?v=30';
-import { header, isAdmin, empty, route, nav, can } from '../app.js?v=30';
-import { onClick, urlTabs } from './_ui.js?v=30';
-import { eduList } from './edunews.js?v=30';
+import { html, mount, $, get, post, patch, del, modal, toast, confirmBox, fmtDate, ago, fileUrl, uploadFile } from '../core.js?v=31';
+import { header, isAdmin, empty, route, nav, can } from '../app.js?v=31';
+import { onClick, urlTabs } from './_ui.js?v=31';
+import { eduList } from './edunews.js?v=31';
 
 const A = '/app';
 const canWrite = () => isAdmin() && can('news.manage');

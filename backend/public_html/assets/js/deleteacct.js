@@ -1,5 +1,5 @@
 // v2.5 public /delete-account page: request form for people who cannot sign in (Google Play account deletion rule).
-import { $, api, showFormError, clearFormErrors } from './core.js?v=30';
+import { $, api, showFormError, clearFormErrors } from './core.js?v=31';
 
 const f = $('#delreq');
 f?.addEventListener('submit', async (e) => {

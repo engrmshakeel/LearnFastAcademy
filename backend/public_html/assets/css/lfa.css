@@ -517,3 +517,15 @@ a.info-card h3 { color: var(--primary); }
 .req { color: var(--error); font-weight: 800; }
 .more-details summary { cursor: pointer; color: var(--primary); font-size: .9rem; font-weight: 600; }
 @media (max-width: 380px) { .steps-bar li span { display: none; } }
+
+/* v2.6 short sign-up: tick boxes that open lists, username line, welcome popup */
+.tick { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1.5px solid var(--outline); border-radius: 12px; cursor: pointer; font-weight: 600; }
+.tick input { width: 20px; height: 20px; accent-color: var(--primary); flex: none; }
+.tick:has(input:checked) { border-color: var(--primary); background: color-mix(in srgb, var(--primary) 8%, transparent); }
+.uname { margin: -6px 0 4px; color: var(--muted, inherit); }
+.uname b { font-family: ui-monospace, monospace; }
+.linkbtn { background: none; border: 0; padding: 0; color: var(--primary); font: inherit; cursor: pointer; text-decoration: underline; }
+.cred { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; background: var(--c-high); }
+.cred span { opacity: .75; }
+.cred b { font-family: ui-monospace, monospace; font-size: 1.05rem; word-break: break-all; }
+.pending-card { border: 1.5px solid color-mix(in srgb, var(--warning) 60%, transparent); }

@@ -40,8 +40,23 @@ final class Auth
             if ($claims && ($claims['typ'] ?? '') !== 'access') $claims = null;
         }
         if (!$claims) return null;
-        $user = Db::one("SELECT * FROM users WHERE id = ? AND is_active = 1 AND approval_status = 'approved'", [$claims['sub']]);
-        return $user ? self::effective($user) : null;
+        $user = Db::one('SELECT * FROM users WHERE id = ? AND is_active = 1', [$claims['sub']]);
+        return $user && self::mayUseApp($user) ? self::effective($user) : null;
+    }
+
+    /**
+     * v2.6: approved accounts, plus teachers still waiting for approval. A waiting teacher can look around and take free
+     * courses, but every teacher and admin tool stays locked until the admin approves (Router::dispatch, isPendingTeacher).
+     */
+    public static function mayUseApp(array $user): bool
+    {
+        return !empty($user['is_active']) && ($user['approval_status'] === 'approved' || self::isPendingTeacher($user));
+    }
+
+    /** v2.6: a teacher who signed up and is waiting for the admin's approval. */
+    public static function isPendingTeacher(array $user): bool
+    {
+        return ($user['real_role'] ?? $user['role']) === 'teacher' && ($user['approval_status'] ?? '') === 'pending';
     }
 
     /**
@@ -62,7 +77,7 @@ final class Auth
     public static function assertCanSignIn(array $user): void
     {
         if (!$user['is_active']) throw HttpError::forbidden('This account has been deactivated. Contact your academy.');
-        if ($user['approval_status'] === 'pending') {
+        if ($user['approval_status'] === 'pending' && !self::isPendingTeacher($user)) {
             throw new HttpError(403, 'approval_pending', 'Your account is waiting for approval by the academy. Please try again later.');
         }
         if ($user['approval_status'] === 'rejected') {
@@ -110,6 +125,7 @@ final class Auth
             'show_full_name' => (bool) $u['show_full_name'],
             'avatar_file_id' => $u['avatar_file_id'] !== null ? (int) $u['avatar_file_id'] : null,
             'whatsapp' => $u['whatsapp'] ?? null,
+            'guardian_phone' => $u['guardian_phone'] ?? null,                       // v2.6 filled in under Profile
             'username' => $u['username'] ?? null,                                   // v1.6
             'student_code' => self::studentCode((int) $u['id']),                   // v1.6 Student ID shown on dashboards / reports
             'approval_status' => $u['approval_status'] ?? 'approved',
@@ -140,7 +156,10 @@ final class Auth
         // v1.6
         'father_name', 'dob', 'gender', 'school', 'guardian_whatsapp', 'skills', 'other_skills',
         // v2.1 freelancing & professional courses a student wants to learn (comma-separated)
-        'skill_interests'];
+        'skill_interests',
+        // v2.6 freelance_interest: 1 = show Freelancing Courses, 0 = hide them, NULL = never asked (older accounts: shown);
+        // quran_interests: Arabic / Quran courses a student wants to learn, or a teacher can teach (comma-separated)
+        'freelance_interest', 'quran_interests'];
 
     /** v1.6 Student ID, e.g. LFA-00042 (from the account number, so it never changes and needs no extra column). */
     public static function studentCode(int $id): string
@@ -167,7 +186,27 @@ final class Auth
         $out = [];
         foreach (self::PROFILE_FIELDS as $f) $out[$f] = $p[$f] ?? null;
         if ($out['experience_years'] !== null) $out['experience_years'] = (int) $out['experience_years'];
+        if ($out['freelance_interest'] !== null) $out['freelance_interest'] = (bool) $out['freelance_interest'];
         return $out;
+    }
+
+    /** v2.6 Details a student is reminded to fill in ("Complete your profile"); the sign-up form no longer asks for them. */
+    public const COMPLETION_FIELDS = ['phone' => 'Mobile number', 'father_name' => "Father's name", 'dob' => 'Date of birth',
+        'gender' => 'Gender', 'school' => 'School', 'area' => 'Area / city', 'guardian_phone' => "Parent's phone", 'email' => 'Email',
+        'preferred_timing' => 'Preferred timing'];
+
+    /** v2.6 {percent, missing: [{field, label}]} for a student; null for staff. A reminder only — nothing is locked. */
+    public static function completion(array $user, array $profile): ?array
+    {
+        if (($user['real_role'] ?? $user['role']) !== 'student') return null;
+        $missing = [];
+        foreach (self::COMPLETION_FIELDS as $f => $label) {
+            $v = array_key_exists($f, $profile) ? $profile[$f] : ($user[$f] ?? null);
+            if ($v === null || trim((string) $v) === '') $missing[] = ['field' => $f, 'label' => $label];
+        }
+        // name, class and password are always there after sign-up, so they count as done
+        $total = count(self::COMPLETION_FIELDS) + 3;
+        return ['percent' => (int) round(100 * ($total - count($missing)) / $total), 'missing' => $missing];
     }
 
     public static function saveProfile(int $userId, array $data): void

@@ -31,7 +31,9 @@ TREG = {"name": "Teacher T", "email": "t@example.test", "phone": "03111111111", 
         "subjects": "Physics, Maths", "preferred_timing": "Evening", "qualification": "MSc Physics", "experience_years": 5}
 t = call("POST", "/auth/register", json=TREG)
 if not t.get("pending"): print("expected pending teacher", t); fails.append("pending")
-call("POST", "/auth/login", json={"identifier": "03111111111", "password": "secret123"}, expect=403)
+# v2.6: a waiting teacher may sign in, but teacher tools stay locked until approval
+_pt = tok(call("POST", "/auth/login", json={"identifier": "03111111111", "password": "secret123"}))
+call("GET", "/teacher/student-directory", _pt, expect=403)
 A = tok(call("POST", "/auth/login", json={"identifier": "03184097608", "password": os.environ.get("LFA_ADMIN_PASSWORD", "")}))
 if not A: print("admin login failed (set LFA_ADMIN_PASSWORD)"); sys.exit(1)
 me = call("GET", "/me", A)
