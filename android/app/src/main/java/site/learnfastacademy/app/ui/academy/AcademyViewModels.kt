@@ -122,13 +122,26 @@ class StudentsViewModel @Inject constructor(private val repo: AcademyRepository)
     fun create(name: String, phone: String?, email: String?, roll: String?, guardian: String?, batchIds: List<Long>) =
         act(null, { repo.createStudent(name, phone, email, roll, guardian, batchIds) }) { _created.value = it; students.refresh() }
 
+    // v2.1: full form, sign-in details shown once, delete for good
+    fun create(f: StudentForm, after: () -> Unit) = act(null, { repo.createStudent(f) }) { _created.value = it; students.refresh(); after() }
+    fun update(u: User, f: StudentForm, after: () -> Unit) = act("Saved", { repo.updateStudent(u.id, f) }) { students.refresh(); after() }
+
     fun resetPassword(u: User) = viewModelScope.launch {
-        when (val r = repo.resetPassword(u.id)) {
-            is Outcome.Success -> _created.value = u.copy(temporaryPassword = r.value)
+        when (val r = repo.resetLogin(u.id)) {
+            is Outcome.Success -> _created.value = u.copy(temporaryPassword = r.value.temporaryPassword, username = r.value.username ?: u.username, loginMessage = r.value.loginMessage)
             is Outcome.Failure -> say(r.error.message)
         }
     }
     fun dismissCreated() { _created.value = null }
+
+    private val _deleting = MutableStateFlow<site.learnfastacademy.app.domain.model.StudentDeletePreview?>(null)
+    val deleting = _deleting.asStateFlow()
+    fun askDelete(u: User) = act(null, { repo.deletePreview(u.id) }) { _deleting.value = it }
+    fun cancelDelete() { _deleting.value = null }
+    fun delete(typed: String) {
+        val p = _deleting.value ?: return
+        act("${p.name} deleted", { repo.deleteStudent(p.id, typed) }) { _deleting.value = null; students.refresh() }
+    }
 }
 
 @HiltViewModel

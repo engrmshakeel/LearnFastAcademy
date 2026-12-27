@@ -127,7 +127,14 @@ fun StudentHomeTab(app: AppViewModel, user: User, nav: NavHostController, vm: Ho
     LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
         item { TabHeader("Assalam-o-Alaikum, ${user.name.substringBefore(' ')} 👋", app, subtitle = "Ready to learn something new today?") }
         item { site.learnfastacademy.app.ui.news.LatestNewsCard(nav, Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) } // v1.9
+        item { site.learnfastacademy.app.ui.news.EduHomeCarousel(onSeeAll = { nav.navigate(site.learnfastacademy.app.ui.navigation.NewsRoute("edu")) },
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) } // v2.1
         item { AnimatedVisibility(s.loading) { LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) } }
+        // v2.6 "Complete your profile" reminder (never locks anything)
+        user.profileCompletion?.takeIf { it.percent < 100 }?.let { pc ->
+            item { site.learnfastacademy.app.ui.more.ProfileCompletionCard(pc, onClick = { nav.navigate(site.learnfastacademy.app.ui.navigation.ProfileRoute) },
+                modifier = Modifier.readableWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp)) }
+        }
         // v1.6 student ID card (read-only: only the admin changes assigned details)
         item {
             Card(Modifier.readableWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp), shape = MaterialTheme.shapes.large) {
@@ -212,8 +219,8 @@ fun StudentHomeTab(app: AppViewModel, user: User, nav: NavHostController, vm: Ho
                         IconBubble(Icons.Default.School, LfaGradients.Sunset, size = 48.dp)
                         Spacer(Modifier.width(14.dp))
                         Column(Modifier.weight(1f)) {
-                            Text("Paid Courses", style = MaterialTheme.typography.titleMedium)
-                            Text("Academic courses plus Freelancing & Skills: design, web & app development, video editing, AI tools", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("Freelancing Courses", style = MaterialTheme.typography.titleMedium)
+                            Text("Design, web & app development, video editing, AI tools, marketing — plus academic courses", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null)
                     }
@@ -359,6 +366,8 @@ fun TeacherHomeTab(app: AppViewModel, user: User, nav: NavHostController, vm: Ho
     LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
         item { TabHeader("Teacher dashboard", app, subtitle = "Welcome, ${user.name.substringBefore(' ')}") }
         item { site.learnfastacademy.app.ui.news.LatestNewsCard(nav, Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) } // v1.9
+        item { site.learnfastacademy.app.ui.news.EduHomeCarousel(onSeeAll = { nav.navigate(site.learnfastacademy.app.ui.navigation.NewsRoute("edu")) },
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) } // v2.1
         item { AnimatedVisibility(s.loading) { LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) } }
         s.live?.let { l -> item { LiveClassCard(l, true, onJoin = { vm.join(l) }, onOpen = { nav.navigate(LiveClassRoute(l.id)) }, Modifier.readableWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp)) } }
         item {
@@ -378,7 +387,7 @@ fun TeacherHomeTab(app: AppViewModel, user: User, nav: NavHostController, vm: Ho
                 item { QuickAction("Notice", Icons.Default.Campaign, LfaGradients.Mint, 4) { nav.navigate(NoticesRoute) } }
                 batch?.let { b -> item { QuickAction("Attendance", Icons.Default.HowToReg, LfaGradients.Royal, 5) { nav.navigate(SessionsRoute(b.id)) } } }
                 item { QuickAction("Live class", Icons.Default.Videocam, LfaGradients.Rose, 6) { nav.navigate(LiveClassesRoute) } }
-                item { QuickAction("Paid Courses", Icons.Default.School, LfaGradients.Grape, 6) { nav.navigate(CoursesRoute) } }
+                item { QuickAction("Freelancing Courses", Icons.Default.Work, LfaGradients.Grape, 6) { nav.navigate(CoursesRoute) } }
                 item { QuickAction("Discussion", Icons.Default.Forum, LfaGradients.Ocean, 7) { nav.navigate(DiscussionRoute) } }
                 if (user.admin) item { QuickAction("Ad leads", Icons.Default.Campaign, LfaGradients.Sunset, 8) { nav.navigate(LeadsRoute) } }
             }
@@ -432,5 +441,41 @@ private fun QuickAction(label: String, icon: ImageVector, colors: List<Color>, i
             Spacer(Modifier.height(8.dp))
             Text(label, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
+    }
+}
+
+/** v2.6 home for a teacher waiting for approval: what is open now (free courses, news) and what opens after approval. */
+@Composable
+fun PendingTeacherHome(app: AppViewModel, user: User, nav: NavHostController) {
+    LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
+        item { TabHeader("Assalam-o-Alaikum, ${user.name.substringBefore(' ')} 👋", app, subtitle = "Welcome to Learn Fast Academy") }
+        item {
+            Card(Modifier.readableWidth().padding(16.dp), shape = MaterialTheme.shapes.large,
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer)) {
+                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    IconBubble(Icons.Default.HourglassTop, LfaGradients.Sunset, size = 48.dp)
+                    Spacer(Modifier.width(14.dp))
+                    Column {
+                        Text("Your account is waiting for approval", style = MaterialTheme.typography.titleMedium)
+                        Text("The academy admin will check your details soon. Meanwhile you can look around and take free courses. " +
+                            "Classes, students, content, tests, attendance and live classes open after approval.", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+        }
+        item {
+            Card(Modifier.readableWidth().padding(horizontal = 16.dp).clickable { nav.navigate(site.learnfastacademy.app.ui.navigation.CoursesRoute) }, shape = MaterialTheme.shapes.large) {
+                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    IconBubble(Icons.Default.Work, LfaGradients.Grape, size = 48.dp)
+                    Spacer(Modifier.width(14.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("Free courses", style = MaterialTheme.typography.titleMedium)
+                        Text("Open Freelancing Courses and start a free course now. Paid courses open after approval.", style = MaterialTheme.typography.bodySmall)
+                    }
+                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null)
+                }
+            }
+        }
+        item { site.learnfastacademy.app.ui.news.LatestNewsCard(nav, Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) }
     }
 }

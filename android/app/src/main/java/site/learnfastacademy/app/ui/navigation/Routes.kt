@@ -53,6 +53,7 @@ import kotlinx.serialization.Serializable
 
 // Misc
 @Serializable object SettingsRoute
+@Serializable object ProfileRoute // v2.6 My profile
 @Serializable object CreditsRoute
 
 // v1.3: admin panel, approvals, discussion room, change log
@@ -81,7 +82,12 @@ import kotlinx.serialization.Serializable
 @Serializable object IntegrationsRoute
 @Serializable object AcademyContactRoute
 // v1.9
-@Serializable object NewsRoute
+@Serializable data class NewsRoute(val tab: String = "academy") // v2.0: "edu" opens Education updates
+@Serializable object EduReviewRoute
+@Serializable object EduSourcesRoute
 @Serializable data class NewsPostRoute(val id: Long)
 @Serializable data class NewsEditorRoute(val id: Long = 0)
+@Serializable data class BrowserRoute(val url: String, val title: String = "") // v2.2 built-in browser for news links
 @Serializable object TeachersRoute
+@Serializable object ContentLibraryRoute // v2.4
+@Serializable object DiscussionReportsRoute // v2.5

@@ -41,7 +41,15 @@ data class User(
     val username: String? = null,
     val studentCode: String? = null,        // Student ID, e.g. LFA-00042
     val permissions: Map<String, Boolean>? = null, // v1.6 stage 2 (from GET /me)
+    // v2.1
+    val mustChangePassword: Boolean = false,  // temporary password from the academy: choose your own first
+    val showCredits: Boolean = true,          // the main admin can hide About & Credits for this person
+    val loginMessage: String? = null,         // sign-in details to copy / send on WhatsApp (shown once)
+    // v2.6
+    val profileCompletion: ProfileCompletion? = null, // students: "Complete your profile" card (from GET /me)
 ) {
+    /** v2.6: a teacher who signed up and waits for the academy's approval — can look around and take free courses. */
+    val isPendingTeacher get() = role == Role.teacher && approvalStatus == "pending"
     /** v1.6 per-user permission; the server checks it too. Older servers send none = allowed. */
     fun can(perm: String) = permissions?.get(perm) != false
     val isCoAdmin get() = isAdmin && !mainAdmin
@@ -75,7 +83,18 @@ data class UserProfile(
     val guardianWhatsapp: String? = null,
     val skills: String? = null,
     val otherSkills: String? = null,
+    val skillInterests: String? = null, // v2.1 freelancing / professional courses the student wants
+    // v2.6
+    val freelanceInterest: Boolean? = null, // false = hide Freelancing Courses; null = never asked (shown)
+    val quranInterests: String? = null,     // Arabic / Quran courses to learn (student) or teach (teacher)
 )
+
+/** v2.6 how complete a student's profile is; [missing] lists the details still to add (a reminder only). */
+@Serializable
+data class ProfileCompletion(val percent: Int = 100, val missing: List<MissingField> = emptyList())
+
+@Serializable
+data class MissingField(val field: String, val label: String)
 
 // ---------------------------------------------------------------- v1.6 stage 3: invoices and fee payments
 @Serializable
@@ -176,7 +195,10 @@ data class AccessSettings(
     val notificationsRequired: Boolean = false, // v1.9: the app cannot be used until phone notifications are allowed
 )
 
-/** auth/register answers either tokens (signed in) or pending=true (waiting for approval). */
+@Serializable
+data class UsernameSuggestion(val username: String = "", val available: Boolean = true) // v2.6 GET /auth/username
+
+/** auth/register answers either tokens (signed in) or pending=true (waiting for approval; since 2.6 teachers also get tokens). */
 @Serializable
 data class RegisterResult(
     val pending: Boolean = false,
@@ -198,6 +220,7 @@ data class AdminSummary(
     val coAdmins: Int = 0,
     val leadsNew: Int = 0,
     val liveNow: Int = 0,
+    val eduPending: Int = 0, // v2.0 Education updates waiting for review
     val enrollmentsPending: Int = 0,
     val courses: Int = 0,
     val teacherRequestsPending: Int = 0,
@@ -263,6 +286,7 @@ data class Course(
     val id: Long, val name: String, val grade: String? = null, val description: String? = null,
     val price: Double = 0.0, val accessDays: Int? = null, val isPublished: Boolean = false, val isArchived: Boolean = false,
     val teacherName: String? = null, val videoCount: Int = 0, val materialCount: Int = 0, val testCount: Int = 0, val chapterCount: Int = 0,
+    val playProductId: String? = null, val playAccountTag: String? = null, // v2.5 Google Play Billing
     val studentCount: Int? = null, val pendingCount: Int? = null,
     val myStatus: String? = null,          // none | pending | active | rejected | expired | cancelled (students)
     val myExpiresAt: String? = null, val hasAccess: Boolean = false,
@@ -403,7 +427,7 @@ data class DiscussionMessage(
 )
 
 @Serializable
-data class DiscussionPage(val canPost: Boolean = false, val messages: List<DiscussionMessage> = emptyList())
+data class DiscussionPage(val canPost: Boolean = false, val messages: List<DiscussionMessage> = emptyList(), val blocked: List<NamedId> = emptyList() /* v2.5 */)
 
 @Serializable
 data class AuthTokens(
@@ -987,3 +1011,105 @@ data class TeacherAccount(
 
 @Serializable
 data class DeleteResult(val deleted: Boolean = false, val itemsMoved: Int = 0)
+
+// ---------------------------------------------------------------- v2.0 Education updates (collected news, admin review)
+@Serializable
+data class EduCategory(val key: String, val label: String)
+
+@Serializable
+data class EduItem(
+    val id: Long, val title: String, val summary: String? = null, val url: String, val imageUrl: String? = null,
+    val sourceName: String? = null, val lang: String = "en", val category: String = "general", val categoryLabel: String = "",
+    val status: String = "approved", val isPinned: Boolean = false, val publishedAt: String? = null, val createdAt: String? = null,
+)
+
+@Serializable
+data class EduPage(val categories: List<EduCategory> = emptyList(), val items: List<EduItem> = emptyList(), val page: Int = 1, val hasMore: Boolean = false)
+
+@Serializable
+data class EduCounts(val pending: Int = 0, val approved: Int = 0, val rejected: Int = 0, val approvedPinned: Int = 0)
+
+@Serializable
+data class EduQueue(
+    val categories: List<EduCategory> = emptyList(), val counts: EduCounts = EduCounts(), val items: List<EduItem> = emptyList(),
+    // v2.3 automatic collection and clean-up
+    val autoCheckMinutes: Int = 30, val lastCheckAt: String? = null, val keepApprovedDays: Int = 120,
+)
+
+@Serializable
+data class EduCleared(val deleted: Int = 0, val status: String = "")
+
+@Serializable
+data class EduDecision(val approved: Int = 0, val rejected: Int = 0)
+
+@Serializable
+data class EduFetch(val sources: Int = 0, val new: Int = 0, val errors: List<String> = emptyList())
+
+@Serializable
+data class EduSource(
+    val id: Long, val name: String, val url: String = "", val lang: String = "en", val category: String? = null,
+    val educationOnly: Boolean = false, val isActive: Boolean = true, val isGoogle: Boolean = false,
+    val lastFetchedAt: String? = null, val lastStatus: String? = null, val lastNew: Int = 0, val pending: Int = 0,
+)
+
+@Serializable
+data class EduSources(
+    val categories: List<EduCategory> = emptyList(), val blockedWords: String = "", val sources: List<EduSource> = emptyList(),
+    val autoCheckMinutes: Int = 30, val lastCheckAt: String? = null, // v2.3
+    val keepApprovedDays: Int = 120, val keepChoices: List<Int> = listOf(7, 15, 30, 60, 90, 120, 180, 365, 0),
+)
+
+@Serializable
+data class EduSourceAdded(val source: EduSource, val new: Int = 0)
+
+@Serializable
+data class EduSettings(val blockedWords: String = "", val keepApprovedDays: Int = 120, val removed: Int = 0)
+
+// ---------------------------------------------------------------- v2.1 students: sign-in details and delete preview
+@Serializable
+data class TempLogin(val temporaryPassword: String, val username: String? = null, val loginMessage: String? = null)
+
+@Serializable
+data class StudentDeleteCounts(
+    val invoices: Int = 0, val payments: Int = 0, val testAttempts: Int = 0, val attendance: Int = 0,
+    val homework: Int = 0, val classes: Int = 0, val files: Int = 0,
+)
+
+@Serializable
+data class StudentDeletePreview(val id: Long, val name: String, val studentCode: String? = null, val willDelete: StudentDeleteCounts = StudentDeleteCounts())
+
+// ============================================================ v2.4 admin content library
+@Serializable
+data class ContentItem(
+    val type: String, val id: Long, val kind: String = "", val title: String, val description: String? = null, val author: String? = null,
+    val batchId: Long = 0, val batchName: String? = null, val subjectName: String? = null, val chapterTitle: String? = null,
+    val teacherId: Long = 0, val teacherName: String? = null, val createdAt: String? = null, val isArchived: Boolean = false,
+    val fileId: Long = 0, val durationSec: Int? = null, val sizeBytes: Long = 0,
+)
+
+@Serializable
+data class NamedId(val id: Long, val name: String)
+
+@Serializable
+data class ContentPage(
+    val items: List<ContentItem> = emptyList(), val page: Int = 1, val hasMore: Boolean = false, val total: Int = 0,
+    val totalBytes: Long = 0, val archived: Int = 0, val batches: List<NamedId> = emptyList(), val teachers: List<NamedId> = emptyList(),
+)
+
+// ============================================================ v2.5 discussion reports (Google Play user-content rules)
+@Serializable
+data class DiscussionReport(
+    val id: Long, val messageId: Long, val body: String = "", val messageRemoved: Boolean = false, val batchId: Long = 0, val batchName: String = "",
+    val authorId: Long = 0, val authorName: String = "", val reporterName: String = "", val reason: String? = null, val status: String = "open",
+    val reportCount: Int = 1, val createdAt: String? = null, val messageAt: String? = null,
+)
+
+@Serializable
+data class DiscussionReports(val open: Int = 0, val items: List<DiscussionReport> = emptyList())
+
+@Serializable
+data class OkMessage(val reported: Boolean = false, val message: String = "")
+
+// ============================================================ v2.5 Google Play Billing (Play edition)
+@Serializable
+data class PlayPurchaseResult(val granted: Boolean = false, val pending: Boolean = false, val message: String? = null, val course: Course? = null)

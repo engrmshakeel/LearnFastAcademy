@@ -1,0 +1,249 @@
+{
+ "auto_check_minutes": 30,
+ "last_check_at": null,
+ "keep_approved_days": 30,
+ "keep_choices": [
+  7,
+  15,
+  30,
+  60,
+  90,
+  120,
+  180,
+  365,
+  0
+ ],
+ "categories": [
+  {
+   "key": "jobs",
+   "label": "Jobs"
+  },
+  {
+   "key": "admissions",
+   "label": "Admissions"
+  },
+  {
+   "key": "tests",
+   "label": "Tests"
+  },
+  {
+   "key": "scholarships",
+   "label": "Scholarships"
+  },
+  {
+   "key": "results",
+   "label": "Results"
+  },
+  {
+   "key": "policy",
+   "label": "Education Policy"
+  },
+  {
+   "key": "tech",
+   "label": "Tech"
+  },
+  {
+   "key": "general",
+   "label": "Education"
+  }
+ ],
+ "blocked_words": "casino, betting",
+ "sources": [
+  {
+   "id": 9,
+   "name": "Dawn (education stories only)",
+   "url": "https://www.dawn.com/feeds/home",
+   "lang": "en",
+   "category": null,
+   "education_only": true,
+   "is_active": false,
+   "is_google": false,
+   "last_fetched_at": null,
+   "last_status": null,
+   "last_new": 0,
+   "pending": 0
+  },
+  {
+   "id": 8,
+   "name": "Express Tribune — Pakistan (education stories only)",
+   "url": "https://tribune.com.pk/feed/pakistan",
+   "lang": "en",
+   "category": null,
+   "education_only": true,
+   "is_active": false,
+   "is_google": false,
+   "last_fetched_at": null,
+   "last_status": null,
+   "last_new": 0,
+   "pending": 0
+  },
+  {
+   "id": 2,
+   "name": "Google News — Admissions",
+   "url": "https://news.google.com/rss/search?q=admissions+(university+OR+college+OR+MDCAT+OR+ECAT)+Pakistan+when:7d&hl=en-PK&gl=PK&ceid=PK:en",
+   "lang": "en",
+   "category": "admissions",
+   "education_only": false,
+   "is_active": false,
+   "is_google": true,
+   "last_fetched_at": null,
+   "last_status": null,
+   "last_new": 0,
+   "pending": 0
+  },
+  {
+   "id": 5,
+   "name": "Google News — Board results",
+   "url": "https://news.google.com/rss/search?q=(BISE+OR+FBISE+OR+matric+OR+inter)+result+Pakistan+when:7d&hl=en-PK&gl=PK&ceid=PK:en",
+   "lang": "en",
+   "category": "results",
+   "education_only": true,
+   "is_active": false,
+   "is_google": true,
+   "last_fetched_at": null,
+   "last_status": null,
+   "last_new": 0,
+   "pending": 0
+  },
+  {
+   "id": 7,
+   "name": "Google News — EdTech & digital skills",
+   "url": "https://news.google.com/rss/search?q=(edtech+OR+%22online+learning%22+OR+%22AI+in+education%22+OR+%22digital+skills%22)+Pakistan+when:14d&hl=en-PK&gl=PK&ceid=PK:en",
+   "lang": "en",
+   "category": "tech",
+   "education_only": false,
+   "is_active": false,
+   "is_google": true,
+   "last_fetched_at": null,
+   "last_status": null,
+   "last_new": 0,
+   "pending": 0
+  },
+  {
+   "id": 6,
+   "name": "Google News — Education policy & HEC",
+   "url": "https://news.google.com/rss/search?q=(%22education+policy%22+OR+HEC+OR+%22education+department%22+OR+syllabus)+Pakistan+when:7d&hl=en-PK&gl=PK&ceid=PK:en",
+   "lang": "en",
+   "category": "policy",
+   "education_only": false,
+   "is_active": false,
+   "is_google": true,
+   "last_fetched_at": null,
+   "last_status": null,
+   "last_new": 0,
+   "pending": 0
+  },
+  {
+   "id": 1,
+   "name": "Google News — Jobs (Pakistan)",
+   "url": "https://news.google.com/rss/search?q=(jobs+OR+vacancies+OR+recruitment)+(FPSC+OR+PPSC+OR+KPPSC+OR+SPSC+OR+teachers)+Pakistan+when:7d&hl=en-PK&gl=PK&ceid=PK:en",
+   "lang": "en",
+   "category": "jobs",
+   "education_only": false,
+   "is_active": false,
+   "is_google": true,
+   "last_fetched_at": null,
+   "last_status": null,
+   "last_new": 0,
+   "pending": 0
+  },
+  {
+   "id": 4,
+   "name": "Google News — Scholarships",
+   "url": "https://news.google.com/rss/search?q=scholarship+(HEC+OR+students)+Pakistan+when:14d&hl=en-PK&gl=PK&ceid=PK:en",
+   "lang": "en",
+   "category": "scholarships",
+   "education_only": false,
+   "is_active": false,
+   "is_google": true,
+   "last_fetched_at": null,
+   "last_status": null,
+   "last_new": 0,
+   "pending": 0
+  },
+  {
+   "id": 3,
+   "name": "Google News — Tests (MDCAT, ECAT, NTS, CSS)",
+   "url": "https://news.google.com/rss/search?q=(NTS+OR+MDCAT+OR+ECAT+OR+ETEA+OR+CSS+OR+%22entry+test%22)+Pakistan+when:7d&hl=en-PK&gl=PK&ceid=PK:en",
+   "lang": "en",
+   "category": "tests",
+   "education_only": false,
+   "is_active": false,
+   "is_google": true,
+   "last_fetched_at": null,
+   "last_status": null,
+   "last_new": 0,
+   "pending": 0
+  },
+  {
+   "id": 13,
+   "name": "BBC Urdu (education stories only)",
+   "url": "https://feeds.bbci.co.uk/urdu/rss.xml",
+   "lang": "ur",
+   "category": null,
+   "education_only": true,
+   "is_active": false,
+   "is_google": false,
+   "last_fetched_at": null,
+   "last_status": null,
+   "last_new": 0,
+   "pending": 0
+  },
+  {
+   "id": 11,
+   "name": "Daily Jang (education stories only)",
+   "url": "https://jang.com.pk/rss/1/1",
+   "lang": "ur",
+   "category": null,
+   "education_only": true,
+   "is_active": false,
+   "is_google": false,
+   "last_fetched_at": null,
+   "last_status": null,
+   "last_new": 0,
+   "pending": 0
+  },
+  {
+   "id": 10,
+   "name": "Express Urdu (education stories only)",
+   "url": "https://www.express.pk/feed/",
+   "lang": "ur",
+   "category": null,
+   "education_only": true,
+   "is_active": false,
+   "is_google": false,
+   "last_fetched_at": null,
+   "last_status": null,
+   "last_new": 0,
+   "pending": 0
+  },
+  {
+   "id": 12,
+   "name": "Independent Urdu (education stories only)",
+   "url": "https://www.independenturdu.com/rss.xml",
+   "lang": "ur",
+   "category": null,
+   "education_only": true,
+   "is_active": false,
+   "is_google": false,
+   "last_fetched_at": null,
+   "last_status": null,
+   "last_new": 0,
+   "pending": 0
+  },
+  {
+   "id": 15,
+   "name": "Test UR 7170864",
+   "url": "http://127.0.0.1:8091/ur.xml",
+   "lang": "ur",
+   "category": null,
+   "education_only": true,
+   "is_active": false,
+   "is_google": false,
+   "last_fetched_at": "2026-12-13 19:07:44",
+   "last_status": "ok · 3 read",
+   "last_new": 2,
+   "pending": 0
+  }
+ ]
+}

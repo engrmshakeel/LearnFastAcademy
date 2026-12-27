@@ -387,6 +387,11 @@ private fun StudentsBody(app: AppViewModel, nav: NavHostController, withTopBar: 
     val snack = remember { SnackbarHostState() }
     MessageEffect(msg, snack, vm::clearMessage)
     var adding by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf<User?>(null) }
+    val deleting by vm.deleting.collectAsStateWithLifecycle()
+    val session by app.session.collectAsStateWithLifecycle()
+    val me = (session as? site.learnfastacademy.app.ui.SessionState.SignedIn)?.user
+    val canDelete = me?.admin == true && me.can("users.manage")
     var query by rememberSaveable { mutableStateOf("") }
     Scaffold(
         topBar = { if (withTopBar) AppTopBar("Students", onBack = { nav.popBackStack() }) },
@@ -398,14 +403,14 @@ private fun StudentsBody(app: AppViewModel, nav: NavHostController, withTopBar: 
             OutlinedTextField(query, { query = it }, placeholder = { Text("Search name, roll no, phone") }, leadingIcon = { Icon(Icons.Default.Search, null) },
                 singleLine = true, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp))
             StateContent(s, vm.students::refresh, emptyTitle = "No students yet", emptyMessage = "Add your home-tuition students; they'll get a temporary password to sign in.") { list ->
-                val filtered = list.filter { query.isBlank() || listOfNotNull(it.name, it.rollNo, it.phone).any { f -> f.contains(query, true) } }
+                val filtered = list.filter { query.isBlank() || listOfNotNull(it.name, it.rollNo, it.phone, it.username).any { f -> f.contains(query, true) } }
                 LazyColumn(contentPadding = PaddingValues(bottom = 88.dp)) {
                     items(filtered, key = { it.id }) { u ->
                         var menu by remember { mutableStateOf(false) }
                         ListItem(
                             headlineContent = { Text(u.name) },
                             supportingContent = {
-                                Text(listOfNotNull(u.rollNo?.let { "Roll $it" }, u.phone,
+                                Text(listOfNotNull(u.username?.let { "@$it" }, u.rollNo?.let { "Roll $it" }, u.phone,
                                     u.batchIds.mapNotNull { id -> batches.firstOrNull { it.id == id }?.name }.joinToString().ifBlank { "No batch" },
                                 ).joinToString(" · "))
                             },
@@ -416,7 +421,9 @@ private fun StudentsBody(app: AppViewModel, nav: NavHostController, withTopBar: 
                                     DropdownMenu(menu, { menu = false }) {
                                         DropdownMenuItem(text = { Text("Scoreboard") }, onClick = { menu = false; nav.navigate(ScoreboardRoute(u.id, u.name)) })
                                         DropdownMenuItem(text = { Text("Improvement") }, onClick = { menu = false; nav.navigate(ImprovementRoute(u.id)) })
+                                        DropdownMenuItem(text = { Text("Edit details") }, onClick = { menu = false; editing = u }) // v2.1
                                         DropdownMenuItem(text = { Text("Reset password") }, onClick = { menu = false; vm.resetPassword(u) })
+                                        if (canDelete) DropdownMenuItem(text = { Text("Delete student…", color = MaterialTheme.colorScheme.error) }, onClick = { menu = false; vm.askDelete(u) })
                                     }
                                 }
                             },
@@ -427,12 +434,15 @@ private fun StudentsBody(app: AppViewModel, nav: NavHostController, withTopBar: 
             }
         }
     }
-    if (adding) NewStudentDialog(batches, batch, onDismiss = { adding = false }) { n, p, e, r, g, b -> vm.create(n, p, e, r, g, b); adding = false }
-    created?.let { u ->
-        AlertDialog(onDismissRequest = vm::dismissCreated, title = { Text("Share sign-in details") }, text = {
-            Text("${u.name}\nSign in with: ${u.phone ?: u.email ?: u.rollNo ?: "—"}\nTemporary password: ${u.temporaryPassword}\n\nThis password is shown only once. Ask the student to change it in Settings.")
-        }, confirmButton = { TextButton(vm::dismissCreated) { Text("Done") } })
+    // v2.1: full form; sign-in details (username + temporary password) shown once; delete for good
+    if (adding) StudentFormDialog("New student", StudentForm(batchIds = listOfNotNull(batch?.id)), batches, showBatches = true, onDismiss = { adding = false }) { f ->
+        vm.create(f) { adding = false }
     }
+    editing?.let { u -> StudentFormDialog("Edit ${u.name}", StudentForm.of(u), batches, showBatches = false, onDismiss = { editing = null }) { f -> vm.update(u, f) { editing = null } } }
+    created?.let { u ->
+        LoginDetailsDialog(u.name, u.username, u.temporaryPassword.orEmpty(), u.loginMessage, listOf(u.phone, u.profile?.guardianWhatsapp, u.guardianPhone), onDone = vm::dismissCreated)
+    }
+    deleting?.let { p -> DeleteStudentDialog(p, onDismiss = vm::cancelDelete) { typed -> vm.delete(typed) } }
 }
 
 @Composable

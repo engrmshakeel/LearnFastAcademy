@@ -1,0 +1,19 @@
+{
+ "type": "video",
+ "id": 3,
+ "kind": "video",
+ "title": "Edited title 1797172891359",
+ "description": null,
+ "author": null,
+ "batch_id": 15,
+ "batch_name": "V24 Class 7172874",
+ "subject_name": "Chemistry",
+ "chapter_title": "Atoms 7172874",
+ "teacher_id": 1,
+ "teacher_name": "Academy Admin",
+ "created_at": "2026-12-13 19:41:14",
+ "is_archived": true,
+ "file_id": 21,
+ "duration_sec": 90,
+ "size_bytes": 4108
+}

@@ -142,8 +142,8 @@ final class FileController
         $user = Auth::authenticate($r);
         if (!$user && isset($r->query['st'])) {
             $uid = Auth::verifyStreamToken($r->int('id'), (string) $r->query['st']);
-            $row = $uid ? Db::one("SELECT * FROM users WHERE id = ? AND is_active = 1 AND approval_status = 'approved'", [$uid]) : null;
-            $user = $row ? Auth::effective($row) : null;
+            $row = $uid ? Db::one('SELECT * FROM users WHERE id = ? AND is_active = 1', [$uid]) : null;
+            $user = $row && Auth::mayUseApp($row) ? Auth::effective($row) : null; // v2.6: waiting teachers watch free courses too
         }
         if (!$user) throw new HttpError(401, 'unauthenticated', 'This link has expired. Please reopen the lesson.');
         $f = self::accessible($user, $r->int('id'));
@@ -171,8 +171,8 @@ final class FileController
         $batches = Auth::batchIds($user) ?: [0];
         $in = implode(',', $batches);
         $ok = Db::value(
-            "SELECT 1 FROM materials WHERE file_id = :f AND batch_id IN ($in)
-             UNION SELECT 1 FROM videos WHERE (file_id = :f2 OR thumbnail_file_id = :f3) AND batch_id IN ($in)
+            "SELECT 1 FROM materials WHERE file_id = :f AND batch_id IN ($in) AND is_archived = 0
+             UNION SELECT 1 FROM videos WHERE (file_id = :f2 OR thumbnail_file_id = :f3) AND batch_id IN ($in) AND is_archived = 0
              UNION SELECT 1 FROM assignments WHERE prompt_file_id = :f4 AND batch_id IN ($in)
              LIMIT 1",
             ['f' => $fileId, 'f2' => $fileId, 'f3' => $fileId, 'f4' => $fileId],

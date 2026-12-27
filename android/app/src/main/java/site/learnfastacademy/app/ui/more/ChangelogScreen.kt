@@ -36,6 +36,48 @@ data class Release(val version: String, val code: Int, val title: String, val ch
 /** In-app change log, newest first. Keep in step with CHANGELOG.md in the repository. */
 object Changelog {
     val releases = listOf(
+        Release("2.6", 16, "Quicker sign-up and your profile", listOf(
+            ChangeKind.NEW to "Student sign-up in 2 short steps: name (your username is made for you), class and subjects, Freelancing Courses and Arabic & Quran ticks, then an optional mobile number and a password.",
+            ChangeKind.NEW to "Teacher sign-up: education and experience lists, subject tick boxes, Freelancing and Arabic & Quran courses you can teach, and timing.",
+            ChangeKind.NEW to "After sign-up a popup shows your username and password with Copy and Send to my WhatsApp. More → My profile shows your username any time.",
+            ChangeKind.NEW to "Teachers can sign in before approval to look around and take free courses. Teacher tools open once the academy approves the account.",
+            ChangeKind.NEW to "\"Complete your profile\" card on the student home page. Add school, parent, date of birth and other details in More → My profile.",
+            ChangeKind.IMPROVED to "Freelancing Courses are shown to students who want them: switch \"Show me Freelancing Courses\" in My profile. Courses you joined always stay open.",
+        )),
+        Release("2.5", 15, "Ready for Google Play", listOf(
+            ChangeKind.NEW to "Settings → Delete my account: delete your account and personal data yourself. Fee records stay with the academy without your name.",
+            ChangeKind.NEW to "Discussion room: report a message or block a classmate (press and hold a message). Teachers and the admin review reports.",
+            ChangeKind.NEW to "Privacy policy in Settings and at learnfastacademy.site/privacy.",
+            ChangeKind.NEW to "Google Play app: buy Freelancing Courses with Google Play. The course opens as soon as the academy's server confirms the payment with Google.",
+            ChangeKind.IMPROVED to "Updated for Android 16.",
+        )),
+        Release("2.4", 14, "Content library, easier sign-up and a tidier menu", listOf(
+            ChangeKind.NEW to "Admins: Admin → Content opens the content library — every book, note, PDF and video from every class. Edit, archive (hidden from students, kept) or delete (type the title).",
+            ChangeKind.IMPROVED to "Sign-up is now three short steps, with a calendar for the date of birth.",
+            ChangeKind.IMPROVED to "Paid Courses is now called Freelancing Courses and opens on the Freelancing courses; academic courses are still there.",
+            ChangeKind.IMPROVED to "The More menu is organised into groups: Teaching / My learning, Students & fees, Courses, Fees, News & messages.",
+        )),
+        Release("2.3", 13, "Easier clean-up of Education updates", listOf(
+            ChangeKind.NEW to "Admins: delete all approved or all rejected Education updates at once (type DELETE to confirm). Deleted headlines are not collected again.",
+            ChangeKind.NEW to "Admins choose how long approved updates are kept (1 week to 1 year, or always). Pinned updates always stay.",
+            ChangeKind.IMPROVED to "New headlines are now collected automatically every 30 minutes, and the review screen shows when the last check ran.",
+        )),
+        Release("2.2", 12, "Read news without leaving the app", listOf(
+            ChangeKind.NEW to "Built-in browser: Education updates and links in academy News now open inside the app, with back and forward, reload, share, copy link and a text-size button.",
+            ChangeKind.IMPROVED to "\"Open in browser\" is always in the menu. WhatsApp, YouTube, phone and download links still open in the right app on your phone.",
+        )),
+        Release("2.1", 11, "Student accounts, freelancing sign-up and a new Home", listOf(
+            ChangeKind.NEW to "When an admin or teacher adds a student, a username and a temporary password are made automatically. Copy them or send them to the student on WhatsApp. The student sets their own password at first sign-in.",
+            ChangeKind.NEW to "Admins can edit every detail of a student (name, username, phone, class, subjects, parent) or delete a student completely after typing their name.",
+            ChangeKind.NEW to "Student sign-up now lists Freelancing & Skills courses. Choosing one makes class and subjects optional.",
+            ChangeKind.NEW to "The main admin can show or hide About & Credits for a single person.",
+            ChangeKind.IMPROVED to "Home: Academy News is highlighted in the academy's colours, and approved Education updates slide past one at a time underneath.",
+        )),
+        Release("2.0", 10, "Education updates from English and Urdu news", listOf(
+            ChangeKind.NEW to "News → Education updates: the latest Jobs, Admissions, Tests, Scholarships, Results, Education Policy and Tech news from Pakistani English and Urdu news websites. Filter by category or language, or search. Tap a headline to read it on its website.",
+            ChangeKind.NEW to "Every headline is checked by the academy first. Admins approve or reject collected items in the review queue, change categories, pin items, and add or switch off sources.",
+            ChangeKind.IMPROVED to "Newly approved updates appear as one notification inside the app (not on the phone's notification bar).",
+        )),
         Release("1.9", 9, "News, notifications, teacher management and smoother updates", listOf(
             ChangeKind.NEW to "News: the academy's latest posts with pictures and videos (More → News, and the newest post on Home). Admins write, publish, pin and delete posts.",
             ChangeKind.NEW to "Phone notifications for new notices, homework, tests, courses, News and live classes — tap one to open it. The admin can make notifications required.",

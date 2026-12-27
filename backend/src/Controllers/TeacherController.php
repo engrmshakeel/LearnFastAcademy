@@ -93,19 +93,29 @@ final class TeacherController
             throw new HttpError(409, 'confirm_delete', 'Type the teacher\'s name exactly to confirm. Their classes, lessons and tests are kept and move to the admin.');
         }
         $adminId = (int) (Db::value("SELECT id FROM users WHERE role = 'admin' ORDER BY id LIMIT 1") ?? $r->user['id']);
-        $moved = Db::tx(static function () use ($id, $adminId) {
+        $moved = self::erase($id, $adminId);
+        Audit::log($r->user, 'teacher.delete', 'user', $id, ['name' => $t['name'], 'items_moved_to_admin' => $moved]);
+        return ['deleted' => true, 'items_moved' => $moved];
+    }
+
+    /**
+     * Deletes a teacher account but keeps the academy's work: everything they created (classes, lessons, files, tests,
+     * notices, live classes, …) moves to the admin; subjects they taught show "no teacher". Used by the admin's delete
+     * and (v2.5) by a teacher deleting their own account. Returns how many records moved.
+     */
+    public static function erase(int $id, int $adminId): int
+    {
+        return Db::tx(static function () use ($id, $adminId) {
             $moved = 0;
-            // Every "who made this" column in the database (classes, lessons, files, tests, notices, live classes, …)
+            // Every "who made this" column. v2.5 fix: citations.owner_id is a book/video id, not a person — never touch it.
             foreach (Db::all("SELECT TABLE_NAME AS t, COLUMN_NAME AS c FROM information_schema.COLUMNS
-                    WHERE TABLE_SCHEMA = DATABASE() AND COLUMN_NAME IN ('created_by', 'owner_id', 'uploaded_by', 'decided_by', 'updated_by')
-                    AND TABLE_NAME NOT IN ('users')") as $col) {
+                    WHERE TABLE_SCHEMA = DATABASE() AND COLUMN_NAME IN ('created_by', 'owner_id', 'uploaded_by', 'decided_by', 'updated_by', 'handled_by')
+                    AND TABLE_NAME NOT IN ('users', 'citations')") as $col) {
                 $moved += Db::exec("UPDATE `{$col['t']}` SET `{$col['c']}` = ? WHERE `{$col['c']}` = ?", [$adminId, $id]);
             }
             Db::exec('UPDATE subjects SET teacher_id = NULL WHERE teacher_id = ?', [$id]);
             Db::exec('DELETE FROM users WHERE id = ?', [$id]);
             return $moved;
         });
-        Audit::log($r->user, 'teacher.delete', 'user', $id, ['name' => $t['name'], 'items_moved_to_admin' => $moved]);
-        return ['deleted' => true, 'items_moved' => $moved];
     }
 }

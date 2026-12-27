@@ -1,6 +1,6 @@
-import { html, mount, $, post, patch, toast, session, signOut, applyTheme, showFormError, clearFormErrors, logo, VERSION } from '../core.js?v=21';
-import { header, state, isTeacher, roleLabel } from '../app.js?v=21';
-import { input } from './_ui.js?v=21';
+import { html, mount, $, post, patch, toast, session, signOut, applyTheme, showFormError, clearFormErrors, logo, VERSION, modal } from '../core.js?v=31';
+import { header, state, isTeacher, roleLabel, loadSession } from '../app.js?v=31';
+import { input } from './_ui.js?v=31';
 
 const CREDITS = { by: 'Muhammad Shakeel', phone: '0300-4097608', phoneDial: '+923004097608', whatsapp: '0300-4097608', whatsappIntl: '923004097608', email: 'engrshakeel78@gmail.com' };
 
@@ -19,14 +19,22 @@ export async function settings({ el }) {
       <div class="form-grid">${input('name', 'Full name', u.name, { required: true })}${input('whatsapp', 'WhatsApp number', u.whatsapp, { type: 'tel', ph: '03XX-XXXXXXX' })}</div>
       <div class="form-grid">${input('username', 'Username (for sign-in)', u.username || '', { ph: 'e.g. ali.khan' })}${input('dob', 'Date of birth', p.dob || '', { type: 'date' })}</div>
       ${input('gender', 'Gender', p.gender || '', { options: [['', '—'], ['male', 'Male'], ['female', 'Female'], ['other', 'Other']] })}
+      <div class="form-grid">${!u.phone ? input('phone', 'Mobile number', '', { type: 'tel', ph: '0300 1234567', hint: 'You can then sign in with it too.' }) : ''}${input('email', 'Email', u.email || '', { type: 'email' })}</div>
       ${isTeacher() ? html`<div class="form-grid">${input('qualification', 'Qualification', p.qualification)}${input('experience_years', 'Experience (years)', p.experience_years, { type: 'number', min: 0 })}</div>
           ${input('subjects', 'Subjects I teach', p.subjects)}${input('preferred_timing', 'Available timing', p.preferred_timing)}
           ${input('area', 'Area / city', p.area)}${input('bio', 'Short introduction', p.bio, { textarea: true, rows: 3 })}
-          ${input('skills', 'Professional skills', p.skills, { hint: 'Comma-separated, e.g. Web Designing, SEO Expert' })}${input('other_skills', 'Other skills', p.other_skills)}`
+          ${input('skills', 'Freelancing courses I can teach', p.skills, { hint: 'Comma-separated, e.g. Web Designing, SEO Expert' })}${input('other_skills', 'Other skills', p.other_skills)}
+          ${input('quran_interests', 'Arabic and Quran I can teach', p.quran_interests, { ph: 'e.g. Nazra Quran, Tajweed' })}`
         : html`<div class="form-grid">${input('class_level', 'Class / grade', p.class_level)}${input('father_name', "Father's name", p.father_name)}</div>
-          <div class="form-grid">${input('parent_name', 'Parent / Guardian name', p.parent_name)}${input('guardian_whatsapp', 'Parent / Guardian WhatsApp', p.guardian_whatsapp, { type: 'tel' })}</div>
+          <div class="form-grid">${input('parent_name', 'Parent / Guardian name', p.parent_name)}${input('guardian_phone', 'Parent / Guardian mobile', u.guardian_phone || '', { type: 'tel', hint: 'Used for fee and attendance updates' })}</div>
+          ${input('guardian_whatsapp', 'Parent / Guardian WhatsApp', p.guardian_whatsapp, { type: 'tel' })}
           ${input('school', 'School or institution', p.school)}
-          ${input('subjects', 'Subjects I want to study', p.subjects)}${input('preferred_timing', 'Feasible timing', p.preferred_timing)}${input('area', 'Area / city', p.area)}`}
+          ${input('subjects', 'Subjects I want to study', p.subjects)}${input('preferred_timing', 'Feasible timing', p.preferred_timing)}${input('area', 'Area / city', p.area)}
+          <label class="row" style="justify-content:space-between;cursor:pointer"><span><span class="t">Show me Freelancing Courses</span>
+            <span class="small muted" style="display:block">Courses you already joined always stay open.</span></span>
+            <span class="switch"><input type="checkbox" name="freelance_interest" ${p.freelance_interest !== false ? 'checked' : ''}><i></i></span></label>
+          ${input('skill_interests', 'Freelancing courses I want to learn', p.skill_interests, { ph: 'e.g. Graphic Design, Web Development' })}
+          ${input('quran_interests', 'Arabic and Quran courses I want to learn', p.quran_interests, { ph: 'e.g. Nazra Quran, Tajweed' })}`}
       <div><button class="btn">Save profile</button></div></form>
 
     ${!isTeacher() ? html`<div class="sec">Privacy on scoreboards</div>
@@ -44,8 +52,23 @@ export async function settings({ el }) {
     <div class="sec">App</div>
     <div class="card flush"><a class="li" href="/app/whats-new" data-link><span class="bub sm grape">✨</span><span class="grow t">What's new</span>›</a>
       <a class="li" href="/app/about" data-link><span class="bub sm royal">ℹ️</span><span class="grow t">About & credits</span>›</a>
-      <a class="li" href="#" data-logout><span class="bub sm rose">🚪</span><span class="grow t">Log out</span></a></div>`);
+      <a class="li" href="/privacy/" target="_blank" rel="noopener"><span class="bub sm ocean">🔒</span><span class="grow t">Privacy policy</span>↗</a>
+      <a class="li" href="#" data-logout><span class="bub sm rose">🚪</span><span class="grow t">Log out</span></a></div>
+    ${u.role !== 'admin' ? html`<div class="sec">Delete account</div>
+      <div class="card stack"><p style="margin:0">${isTeacher()
+        ? 'Delete your teacher account and sign out everywhere. Your classes, lessons and tests stay with the academy.'
+        : 'Delete your account and your personal data: profile, photo, homework, test results, attendance, messages and files. Fee and payment records stay with the academy for its accounts, without your name or phone number.'}</p>
+        <div><button class="btn danger" id="delAcc">Delete my account…</button></div></div>` : ''}`);
+  $('#delAcc', el)?.addEventListener('click', () => modal({ title: 'Delete your account?', submit: 'Delete for good', danger: true,
+    body: html`<p style="margin:0">This cannot be undone. You will be signed out on every device and cannot sign in again with this account.</p>
+      ${input('password', 'Your password', '', { type: 'password', required: true })}
+      ${input('confirm', 'Type DELETE to confirm', '', { required: true })}`,
+    onSubmit: async (fd) => {
+      await post('/me/delete', { password: fd.get('password'), confirm: String(fd.get('confirm')).trim() });
+      await signOut().catch(() => {}); location.href = '/?msg=' + encodeURIComponent('Your account was deleted. Thank you for learning with us.');
+    } }));
 
+  if (location.hash === '#profile') setTimeout(() => $('#profile', el)?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 60); // v2.6
   el.querySelectorAll('[data-theme-set]').forEach((b) => b.addEventListener('click', () => {
     localStorage.setItem('lfa.theme', b.dataset.themeSet); applyTheme();
     el.querySelectorAll('[data-theme-set]').forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-checked', String(x === b)); });
@@ -60,10 +83,11 @@ export async function settings({ el }) {
   submitting($('#profile', el), async (fd) => {
     const body = {};
     for (const [k, v] of fd) body[k] = k === 'experience_years' ? (v === '' ? null : Number(v)) : String(v).trim();
-    for (const k of ['whatsapp', 'username', 'guardian_whatsapp', 'dob', 'gender']) if (!body[k]) delete body[k];
-    const me = await patch('/me', body);
-    state.user = { ...state.user, ...me, profile: { ...state.user.profile, ...Object.fromEntries(Object.entries(body).filter(([k]) => !['name', 'whatsapp', 'username'].includes(k))) } };
-    session.setUser(state.user); toast('Profile saved');
+    for (const k of ['whatsapp', 'username', 'guardian_whatsapp', 'guardian_phone', 'phone', 'email', 'dob', 'gender']) if (!body[k]) delete body[k];
+    if (!isTeacher()) body.freelance_interest = fd.get('freelance_interest') === 'on'; // v2.6
+    await patch('/me', body);
+    await loadSession(true); // v2.6: fresh profile and "Complete your profile" percentage
+    toast('Profile saved');
   });
   submitting($('#privacy', el), async (fd) => {
     const me = await patch('/me', { show_full_name: fd.get('show_full_name') === 'on', handle: String(fd.get('handle') || '').trim() || null });
@@ -78,6 +102,44 @@ export async function settings({ el }) {
 }
 
 const LOG = [
+  ['Version 2.6', 'versionCode 16 · app and website', [
+    'Shorter student sign-up in 2 steps: name (a username is made for you), class and subjects, Freelancing Courses and Arabic & Quran ticks, then an optional mobile number and a password.',
+    'New teacher sign-up: education and experience lists, subject tick boxes, Freelancing and Arabic & Quran courses you can teach, and timing.',
+    'After sign-up a popup shows your username and password with Copy and Send to my WhatsApp. Your username is also shown under Profile.',
+    'Teachers can sign in before approval to look around and take free courses. Teacher tools open after the academy approves the account.',
+    '"Complete your profile" card on the student home page: add school, parent, date of birth and other details any time.',
+    'Freelancing Courses are shown to students who want them: switch "Show me Freelancing Courses" under Profile. Courses you joined always stay open.',
+  ]],
+  ['Version 2.5', 'versionCode 15 · app and website', [
+    'Settings → Delete my account: students and teachers delete their own account. Fee and payment records stay with the academy without the name, phone or screenshots.',
+    'Discussion room: report a message (🚩) or block a classmate (🚫). Teachers and the admin review reports in Discussion room → Reports.',
+    'Privacy policy (learnfastacademy.site/privacy) and an account deletion page with a request form (learnfastacademy.site/delete-account). Admins handle requests in Admin → Deletion requests.',
+    'The Android app targets Android 16 and has a Google Play edition, where Freelancing Courses are bought with Google Play. Admins set each course\'s Google Play product ID in the course editor.',
+  ]],
+  ['Version 2.4', 'versionCode 14 · app and website', [
+    'Admin → Content library: every book, note, PDF and video from every class. Edit the details, archive (hidden from students, kept) or delete after typing the title.',
+    'Sign-up is now three short steps; the date of birth uses Day / Month / Year lists (website) and a calendar (app).',
+    'Paid Courses is now Freelancing Courses and opens on the freelancing courses; academic courses are still there.',
+    'The side menu is organised into groups in a fixed order.',
+  ]],
+  ['Version 2.3', 'versionCode 13 · app and website', [
+    'Admins can delete all approved or all rejected Education updates at once (type DELETE to confirm); deleted headlines are not collected again.',
+    'Admins choose how long approved updates are kept (1 week to 1 year, or always). Pinned updates always stay.',
+    'New headlines are collected automatically every 30 minutes; the review page shows the last check.',
+  ]],
+  ['Version 2.2', 'versionCode 12 · Android app', [
+    'Built-in browser in the app: Education updates and links in academy News open inside the app, with back, forward, reload, share, copy link, text size and Open in browser.',
+  ]],
+  ['Version 2.1', 'versionCode 11 · app and website', [
+    'Students added by the admin or a teacher get a username and a temporary password (shown once, with Copy and Send on WhatsApp). At the first sign-in they choose their own password.',
+    'Admins edit every student detail (username, class, subjects, parent, freelancing courses) and can delete a student with all their records after typing the name.',
+    'Sign-up: students can pick Freelancing & professional skills courses, and may join for those courses only.',
+    'The main admin can hide About & Credits for a specific person.',
+    'Home: the academy\'s own news is highlighted in the academy colours, with Education updates below as a carousel (one headline at a time).']],
+  ['Version 2.0', 'versionCode 10 · app and website', [
+    'News → Education updates: the latest Jobs, Admissions, Tests, Scholarships, Results, Education Policy and Tech news from English and Urdu news websites, with category, language and search filters. Tap a headline to read it on its website.',
+    'Every headline is checked by the academy first: admins approve or reject collected items in the review queue, and can change the category, pin items, add or switch off sources and block words.',
+    'New approved updates show as one in-app notification, not on the phone.']],
   ['Version 1.9', 'versionCode 9 · app and website', [
     'News: the academy posts the latest news with pictures and videos (uploaded or YouTube). Everyone can read it, and the latest post is shown on the home page.',
     'Phone notifications for new notices, homework, tests, courses and News. The admin can make notifications required in the Android app.',

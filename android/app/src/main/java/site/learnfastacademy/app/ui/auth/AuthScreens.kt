@@ -1,5 +1,9 @@
 package site.learnfastacademy.app.ui.auth
 
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
@@ -59,6 +63,8 @@ data class AuthUiState(
     val fieldErrors: Map<String, String> = emptyMap(),
     /** v1.6 the admin's class / subject / skill lists (null until loaded or when offline). */
     val lists: Lookups? = null,
+    /** v2.6 username suggested from the name while signing up. */
+    val suggestedUsername: String? = null,
 )
 
 @HiltViewModel
@@ -101,6 +107,18 @@ class AuthViewModel @Inject constructor(private val auth: AuthRepository) : View
         }
     }
     fun clearError() = _state.update { it.copy(error = null) }
+
+    /** v2.6 a username suggested from the name as it is typed (it can be changed). */
+    private var suggestJob: kotlinx.coroutines.Job? = null
+    fun suggestUsername(name: String) {
+        suggestJob?.cancel()
+        if (name.trim().length < 2) { _state.update { it.copy(suggestedUsername = null) }; return }
+        suggestJob = viewModelScope.launch {
+            kotlinx.coroutines.delay(400)
+            val u = auth.suggestUsername(name.trim())
+            _state.update { it.copy(suggestedUsername = u) }
+        }
+    }
 }
 
 /**
@@ -242,7 +260,7 @@ private val CLASS_CHOICES = listOf("KG", "Nursery / Prep", "Class 1", "Class 2",
 private val SKILL_CHOICES = listOf("Freelancing", "Video Generation", "AI Video Editing", "Graphic Designing", "Web Designing", "WordPress Development",
     "App Development", "Android Development", "Software Development", "IT Teacher", "Computer Science Teacher", "Digital Marketing", "SEO Expert",
     "Content Creator", "Other Skills")
-private val GENDERS = listOf("Male" to "male", "Female" to "female", "Other" to "other")
+internal val GENDERS = listOf("Male" to "male", "Female" to "female", "Other" to "other")
 
 /**
  * v1.3 sign-up: one short page with a Student / Teacher switch.
@@ -257,150 +275,289 @@ fun RegisterScreen(onBack: () -> Unit, vm: AuthViewModel = hiltViewModel()) {
         PendingCard(pending, onBack)
         return
     }
-    RegisterForm(s, vm::register, onBack)
+    RegisterForm(s, vm::register, onBack, vm::suggestUsername)
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun RegisterForm(s: AuthUiState, onSubmit: (Map<String, String>) -> Unit, onBack: () -> Unit) {
+internal fun RegisterForm(s: AuthUiState, onSubmit: (Map<String, String>) -> Unit, onBack: () -> Unit, onNameChanged: (String) -> Unit = {}) {
     val classChoices = s.lists?.classLevel?.map { it.name }?.takeIf { it.isNotEmpty() } ?: CLASS_CHOICES
-    val subjectGroups = s.lists?.subject?.takeIf { it.isNotEmpty() }
+    val freelanceChoices = s.lists?.freelanceCategory?.map { it.name }?.takeIf { it.isNotEmpty() } ?: FREELANCE_CHOICES
+    val allGroups = s.lists?.subject?.takeIf { it.isNotEmpty() }
         ?.groupBy { it.group ?: "Subjects" }?.map { (g, l) -> g to l.map { it.name } } ?: SUBJECT_CHOICES
+    val isQuran = { g: String -> g.contains("quran", true) || g.contains("arabic", true) }
+    // v2.6: Arabic and Quran have their own tick box, so the subject lists show the academic groups only
+    val subjectGroups = allGroups.filterNot { isQuran(it.first) }.ifEmpty { allGroups }
+    val quranChoices = allGroups.firstOrNull { isQuran(it.first) }?.second ?: QURAN_CHOICES
     val skillChoices = s.lists?.teacherSkill?.map { it.name }?.takeIf { it.isNotEmpty() } ?: SKILL_CHOICES
     var teacher by rememberSaveable { mutableStateOf(false) }
     var name by rememberSaveable { mutableStateOf("") }
-    // v1.6 extras
-    var fatherName by rememberSaveable { mutableStateOf("") }
-    var dob by rememberSaveable { mutableStateOf("") }
-    var gender by rememberSaveable { mutableStateOf("") }
-    var school by rememberSaveable { mutableStateOf("") }
-    var guardianWa by rememberSaveable { mutableStateOf("") }
     var username by rememberSaveable { mutableStateOf("") }
-    var skills by rememberSaveable { mutableStateOf(listOf<String>()) }
-    var otherSkills by rememberSaveable { mutableStateOf("") }
+    var editUsername by rememberSaveable { mutableStateOf(false) }
+    var gender by rememberSaveable { mutableStateOf("") }
     var phone by rememberSaveable { mutableStateOf("") }
+    var waSame by rememberSaveable { mutableStateOf(true) }
     var whatsapp by rememberSaveable { mutableStateOf("") }
-    var email by rememberSaveable { mutableStateOf("") }
     var pw by rememberSaveable { mutableStateOf("") }
     var subjects by rememberSaveable { mutableStateOf(listOf<String>()) }
-    var otherSubject by rememberSaveable { mutableStateOf("") }
     var timing by rememberSaveable { mutableStateOf(listOf<String>()) }
-    var area by rememberSaveable { mutableStateOf("") }
+    var flOn by rememberSaveable { mutableStateOf(false) }
+    var quOn by rememberSaveable { mutableStateOf(false) }
+    var quran by rememberSaveable { mutableStateOf(listOf<String>()) }
     // student
     var classLevel by rememberSaveable { mutableStateOf("") }
-    var parentName by rememberSaveable { mutableStateOf("") }
-    var parentPhone by rememberSaveable { mutableStateOf("") }
+    var skillInterests by rememberSaveable { mutableStateOf(listOf<String>()) }
     // teacher
-    var qualification by rememberSaveable { mutableStateOf("") }
+    var qual by rememberSaveable { mutableStateOf("") }
+    var qualOther by rememberSaveable { mutableStateOf("") }
     var experience by rememberSaveable { mutableStateOf("") }
-    var bio by rememberSaveable { mutableStateOf("") }
+    var skills by rememberSaveable { mutableStateOf(listOf<String>()) }
     var code by rememberSaveable { mutableStateOf("") }
     var showCode by rememberSaveable { mutableStateOf(false) }
     val fe = s.fieldErrors
     if ("teacher_code" in fe) showCode = true
+    if ("username" in fe) editUsername = true
+    LaunchedEffect(s.suggestedUsername) { if (!editUsername) username = s.suggestedUsername.orEmpty() }
 
     val submit = {
-        val subj = (subjects + otherSubject.split(',').map { it.trim() }.filter { it.isNotEmpty() }).distinct().joinToString(", ")
         val m = mutableMapOf(
-            "role" to if (teacher) "teacher" else "student",
-            "name" to name, "phone" to phone, "whatsapp" to whatsapp, "email" to email, "password" to pw,
-            "subjects" to subj, "preferred_timing" to timing.joinToString(", "), "area" to area,
-            "username" to username, "dob" to dob, "gender" to gender,
+            "role" to if (teacher) "teacher" else "student", "short_form" to "true",
+            "name" to name, "phone" to phone, "whatsapp" to if (waSame) phone else whatsapp, "password" to pw,
+            "subjects" to subjects.distinct().joinToString(", "), "preferred_timing" to timing.joinToString(", "),
+            "quran_interests" to if (quOn) quran.joinToString(", ") else "",
         )
         if (teacher) {
-            m += mapOf("qualification" to qualification, "experience_years" to experience, "bio" to bio, "teacher_code" to code,
-                "skills" to skills.joinToString(", "), "other_skills" to otherSkills)
+            m += mapOf("qualification" to if (qual == "Other") qualOther.trim() else qual, "experience_years" to experience, "gender" to gender,
+                "teacher_code" to code, "skills" to if (flOn) skills.joinToString(", ") else "")
         } else {
-            m += mapOf("class_level" to classLevel, "parent_name" to parentName, "guardian_phone" to parentPhone,
-                "father_name" to fatherName, "school" to school, "guardian_whatsapp" to guardianWa)
+            m += mapOf("class_level" to classLevel, "username" to username, "freelance_interest" to flOn.toString(),
+                "skill_interests" to if (flOn) skillInterests.joinToString(", ") else "")
         }
         onSubmit(m)
     }
 
-    AuthPage(onBack = onBack, headline = "Create account", tagline = "A short form — most answers are just a tap") {
-        RoleSwitch(teacher) { teacher = it }
-
-        SectionLabel("About you", Icons.Default.Person)
-        Field(name, { name = it }, if (teacher) "Full name" else "Student name", Icons.Default.Badge, error = fe["name"])
-        if (!teacher) Field(fatherName, { fatherName = it }, "Father's name", Icons.Default.Person, error = fe["father_name"])
-        Field(phone, { phone = it }, if (teacher) "Mobile number" else "Student mobile number", Icons.Default.PhoneAndroid,
-            KeyboardType.Phone, error = fe["phone"], supporting = "e.g. 0300 1234567 — you will sign in with this")
-        Field(whatsapp, { whatsapp = it }, "WhatsApp number", Icons.AutoMirrored.Filled.Chat, KeyboardType.Phone, error = fe["whatsapp"])
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            QuickChip("Same as mobile", phone.isNotBlank() && whatsapp == phone) { whatsapp = phone }
-            if (!teacher) QuickChip("Same as parent / guardian", parentPhone.isNotBlank() && whatsapp == parentPhone) { whatsapp = parentPhone }
+    // v2.6 short sign-up in two steps (same as the website). Students: name, class, subjects and interests, then an optional
+    // mobile number and a password. Teachers: about you, then teaching details and the password.
+    var step by rememberSaveable { mutableIntStateOf(1) }
+    var local by remember { mutableStateOf(mapOf<String, String>()) }
+    val err = { k: String -> local[k] ?: fe[k] }
+    val stepOf = { k: String ->
+        if (teacher) when (k) { "name", "phone", "whatsapp", "gender" -> 1; else -> 2 }
+        else when (k) { "name", "username", "class_level", "subjects", "skill_interests", "quran_interests" -> 1; else -> 2 }
+    }
+    LaunchedEffect(fe) { fe.keys.minOfOrNull(stepOf)?.let { step = it } } // server errors: go to the step that needs fixing
+    val digits = { v: String -> v.count(Char::isDigit) }
+    fun check(upTo: Int): Boolean {
+        val e = mutableMapOf<String, String>()
+        if (name.trim().length < 2) e["name"] = "Please enter the name."
+        if (teacher && digits(phone) < 10) e["phone"] = "Enter a mobile number like 0300 1234567."
+        if (!teacher && classLevel.isBlank() && !(flOn && skillInterests.isNotEmpty()) && !(quOn && quran.isNotEmpty()))
+            e["class_level"] = "Choose your class, or tick Freelancing Courses or Arabic and Quran and pick a course."
+        if (upTo >= 2) {
+            if (teacher && qual.isBlank()) e["qualification"] = "Please choose your education."
+            if (teacher && qual == "Other" && qualOther.isBlank()) e["qualification"] = "Please write your education."
+            if (!teacher && phone.isNotBlank() && digits(phone) < 10) e["phone"] = "Enter a mobile number like 0300 1234567, or leave it empty."
+            if (!waSame && whatsapp.isNotBlank() && digits(whatsapp) < 10) e["whatsapp"] = "Enter a WhatsApp number like 0300 1234567."
+            if (pw.length < 8) e["password"] = "Use at least 8 characters."
         }
-        Field(dob, { dob = it.filter { c -> c.isDigit() || c == '-' }.take(10) }, "Date of birth (optional, YYYY-MM-DD)", Icons.Default.Cake,
-            KeyboardType.Number, error = fe["dob"], supporting = "e.g. 2011-04-05")
-        Text("Gender (optional)", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        ChoiceChips(GENDERS.map { it.first }, listOfNotNull(GENDERS.firstOrNull { it.second == gender }?.first), single = true) { sel ->
-            gender = GENDERS.firstOrNull { it.first == sel.firstOrNull() }?.second.orEmpty()
-        }
+        local = e
+        e.keys.minOfOrNull(stepOf)?.let { if (it < step) step = it }
+        return e.isEmpty()
+    }
+    val steps = if (teacher) listOf("About you", "Teaching & password") else listOf("Class & subjects", "Mobile & password")
 
-        AnimatedContent(teacher, transitionSpec = { fadeIn(tween(250)) togetherWith fadeOut(tween(150)) }, label = "role") { isT ->
-            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                if (!isT) {
-                    SectionLabel("Class", Icons.Default.School)
-                    ChoiceChips(classChoices, listOfNotNull(classLevel.takeIf { it.isNotBlank() }), single = true) { classLevel = it.firstOrNull().orEmpty() }
-                    fe["class_level"]?.let { FieldError(it) }
-                    Field(school, { school = it }, "School or institution (optional)", Icons.Default.AccountBalance, error = fe["school"])
-                    SectionLabel("Parent / Guardian", Icons.Default.FamilyRestroom)
-                    Field(parentName, { parentName = it }, "Parent / Guardian name (optional)", Icons.Default.Person, error = fe["parent_name"])
-                    Field(parentPhone, { parentPhone = it }, "Parent / Guardian mobile number", Icons.Default.Phone, KeyboardType.Phone,
-                        error = fe["guardian_phone"], supporting = "Used for fee and attendance updates")
-                    Field(guardianWa, { guardianWa = it }, "Parent / Guardian WhatsApp (optional)", Icons.AutoMirrored.Filled.Chat, KeyboardType.Phone,
-                        error = fe["guardian_whatsapp"], supporting = "Teachers share reports on this number")
-                    QuickChip("Same as parent / guardian mobile", parentPhone.isNotBlank() && guardianWa == parentPhone) { guardianWa = parentPhone }
-                } else {
-                    SectionLabel("Teaching profile", Icons.Default.WorkspacePremium)
-                    Field(qualification, { qualification = it }, "Qualification (e.g. MSc Physics)", Icons.Default.School, error = fe["qualification"])
-                    Field(experience, { experience = it.filter(Char::isDigit).take(2) }, "Teaching experience (years)", Icons.Default.Timeline,
-                        KeyboardType.Number, error = fe["experience_years"])
-                    SectionLabel("Professional skills", Icons.Default.Work)
-                    ChoiceChips(skillChoices, skills) { skills = it }
-                    Field(otherSkills, { otherSkills = it.take(300) }, "Other skills (optional)", Icons.Default.Add, error = fe["other_skills"])
+    @Composable
+    fun PhoneFields(required: Boolean) {
+        Field(phone, { phone = it }, "Mobile number" + if (required) " *" else " (optional)", Icons.Default.PhoneAndroid,
+            KeyboardType.Phone, error = err("phone"), supporting = "e.g. 0300 1234567 — you can sign in with this")
+        TickRow("This number is also on WhatsApp", waSame) { waSame = it }
+        AnimatedVisibility(!waSame, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+            Field(whatsapp, { whatsapp = it }, "WhatsApp number", Icons.AutoMirrored.Filled.Chat, KeyboardType.Phone, error = err("whatsapp"))
+        }
+    }
+
+    @Composable
+    fun PasswordField() = Field(pw, { pw = it }, "Password (at least 8 characters) *", Icons.Default.Lock, KeyboardType.Password,
+        ImeAction.Done, onIme = { if (check(2)) submit() }, password = true, error = err("password"))
+
+    AuthPage(onBack = onBack, headline = "Create account", tagline = "Two short steps — most answers are just a tap") {
+        RoleSwitch(teacher) { teacher = it; step = 1; local = emptyMap() }
+        StepsBar(steps, step)
+
+        when {
+            teacher && step == 1 -> {
+                Field(name, { name = it }, "Full name *", Icons.Default.Badge, error = err("name"))
+                PhoneFields(required = true)
+                Text("Gender (optional)", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                ChoiceChips(GENDERS.map { it.first }, listOfNotNull(GENDERS.firstOrNull { it.second == gender }?.first), single = true) { sel ->
+                    gender = GENDERS.firstOrNull { it.first == sel.firstOrNull() }?.second.orEmpty()
                 }
             }
-        }
-
-        SectionLabel(if (teacher) "Subjects you teach" else "Subjects you want to study", Icons.AutoMirrored.Filled.MenuBook)
-        subjectGroups.forEach { (group, list) ->
-            if (subjectGroups.size > 1) Text(group, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            ChoiceChips(list, subjects.filter { it in list }) { sel -> subjects = subjects.filterNot { it in list } + sel }
-        }
-        Field(otherSubject, { otherSubject = it }, "Other subjects (optional)", Icons.Default.Add, error = fe["subjects"])
-
-        SectionLabel(if (teacher) "Available timing" else "Feasible timing", Icons.Default.Schedule)
-        ChoiceChips(TIMING_CHOICES, timing) { timing = it }
-        fe["preferred_timing"]?.let { FieldError(it) }
-
-        SectionLabel("A few more details", Icons.Default.Tune)
-        Field(area, { area = it }, "Area / city (optional)", Icons.Default.LocationOn, error = fe["area"])
-        Field(email, { email = it }, "Email (optional)", Icons.Default.AlternateEmail, KeyboardType.Email, error = fe["email"])
-        Field(username, { username = it.trim().take(30) }, "Username (optional)", Icons.Default.AccountCircle, error = fe["username"],
-            supporting = "You can also sign in with this. Letters, numbers, dot or underscore.")
-        if (teacher) {
-            Field(bio, { bio = it.take(600) }, "Short introduction (optional)", Icons.Default.Description, lines = 3, error = fe["bio"])
-        }
-        Field(pw, { pw = it }, "Password (min 8 characters)", Icons.Default.Lock, KeyboardType.Password,
-            if (teacher && showCode) ImeAction.Next else ImeAction.Done, onIme = submit, password = true, error = fe["password"])
-
-        if (teacher) {
-            if (!showCode) {
-                TextButton({ showCode = true }) { Text("I have an academy teacher code") }
+            teacher -> {
+                SectionLabel("Education *", Icons.Default.School)
+                ChoiceChips(QUALIFICATIONS, listOfNotNull(qual.takeIf { it.isNotBlank() }), single = true) { qual = it.firstOrNull().orEmpty() }
+                AnimatedVisibility(qual == "Other") { Field(qualOther, { qualOther = it.take(160) }, "Write your education", Icons.Default.Edit) }
+                err("qualification")?.let { FieldError(it) }
+                SectionLabel("Teaching experience (optional)", Icons.Default.Timeline)
+                ChoiceChips(EXPERIENCE.map { it.second }, listOfNotNull(EXPERIENCE.firstOrNull { it.first == experience }?.second), single = true) { sel ->
+                    experience = EXPERIENCE.firstOrNull { it.second == sel.firstOrNull() }?.first.orEmpty()
+                }
+                SubjectPicker(subjectGroups, subjects, "Subjects you teach") { subjects = it }
+                err("subjects")?.let { FieldError(it) }
+                TickRow("I can teach Freelancing Courses", flOn) { flOn = it }
+                AnimatedVisibility(flOn) { ChoiceChips(skillChoices, skills) { skills = it } }
+                TickRow("I can teach Arabic and Quran", quOn) { quOn = it }
+                AnimatedVisibility(quOn) { ChoiceChips(quranChoices, quran) { quran = it } }
+                SectionLabel("Available timing", Icons.Default.Schedule)
+                ChoiceChips(TIMING_CHOICES, timing) { timing = it }
+                PasswordField()
+                if (!showCode) TextButton({ showCode = true }) { Text("I have an academy teacher code") }
+                AnimatedVisibility(showCode, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+                    Field(code, { code = it }, "Academy teacher code", Icons.Default.Key, error = err("teacher_code"))
+                }
+                Text("You can sign in straight away. Teacher tools open after the academy admin approves your account.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            AnimatedVisibility(showCode, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
-                Field(code, { code = it }, "Academy teacher code", Icons.Default.Key, imeAction = ImeAction.Done, onIme = submit,
-                    error = fe["teacher_code"])
+            step == 1 -> {
+                Field(name, { name = it; onNameChanged(it) }, "Student name *", Icons.Default.Badge, error = err("name"))
+                if (!editUsername && username.isNotBlank()) Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Your username: ", style = MaterialTheme.typography.bodySmall)
+                    Text(username, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
+                    TextButton({ editUsername = true }) { Text("Change") }
+                }
+                AnimatedVisibility(editUsername) {
+                    Field(username, { username = it.trim().lowercase().take(30) }, "Username", Icons.Default.AccountCircle, error = err("username"),
+                        supporting = "Letters, numbers, dot or underscore. You will sign in with this.")
+                }
+                SectionLabel("Class", Icons.Default.School)
+                ChoiceChips(classChoices, listOfNotNull(classLevel.takeIf { it.isNotBlank() }), single = true) { classLevel = it.firstOrNull().orEmpty() }
+                err("class_level")?.let { FieldError(it) }
+                AnimatedVisibility(classLevel.isNotBlank()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { SubjectPicker(subjectGroups, subjects, "Subjects you want to study") { subjects = it } }
+                }
+                err("subjects")?.let { FieldError(it) }
+                TickRow("I am interested in Freelancing Courses", flOn) { flOn = it }
+                AnimatedVisibility(flOn) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("Pick the skills you want to learn.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        ChoiceChips(freelanceChoices, skillInterests) { skillInterests = it }
+                    }
+                }
+                TickRow("Arabic and Quran", quOn) { quOn = it }
+                AnimatedVisibility(quOn) { ChoiceChips(quranChoices, quran) { quran = it } }
+            }
+            else -> {
+                PhoneFields(required = false)
+                PasswordField()
+                Text("You go straight to your panel. Other details (school, parent, date of birth…) can be added later under My profile.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        Text(
-            if (teacher) "Teacher accounts are checked by the academy admin before first sign-in."
-            else "You go straight to your panel. Then choose your class — the academy approves it and assigns your teachers.",
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        ErrorBanner(s.error)
-        PrimaryButton(if (teacher) "Send teacher request" else "Create account", s.busy, Icons.Default.HowToReg, submit)
+        if (local.isNotEmpty()) ErrorBanner(local["class_level"].takeIf { local.size == 1 } ?: "Please check the highlighted fields.") else ErrorBanner(s.error)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (step > 1) TextButton({ step--; local = emptyMap() }) { Text("‹ Back") }
+            Box(Modifier.weight(1f)) {
+                if (step < 2) PrimaryButton("Next", false, Icons.Default.ChevronRight) { if (check(step)) step++ }
+                else PrimaryButton("Create account", s.busy, Icons.Default.HowToReg) { if (check(2)) submit() }
+            }
+        }
+        val ctx = androidx.compose.ui.platform.LocalContext.current
+        Text("* required · By creating an account you agree to our privacy policy (tap to read).", style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.primary, modifier = Modifier.clickable {
+                runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://learnfastacademy.site/privacy/"))) }
+            })
+    }
+}
+
+/** v2.6 a tick box row that opens a list (Freelancing Courses, Arabic and Quran, same number on WhatsApp). */
+@Composable
+private fun TickRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = if (checked) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f) else Color.Transparent,
+        border = androidx.compose.foundation.BorderStroke(1.dp, if (checked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { onChange(!checked) },
+    ) {
+        Row(Modifier.padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(checked, onChange)
+            Text(label, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+        }
+    }
+}
+
+@Composable
+private fun SubjectPicker(groups: List<Pair<String, List<String>>>, selected: List<String>, title: String, onChange: (List<String>) -> Unit) {
+    SectionLabel(title, Icons.AutoMirrored.Filled.MenuBook)
+    groups.forEach { (group, list) ->
+        if (groups.size > 1) Text(group, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        ChoiceChips(list, selected.filter { it in list }) { sel -> onChange(selected.filterNot { it in list } + sel) }
+    }
+}
+
+/** v2.6 teacher sign-up lists. Experience is stored in years: "More than 5" = 6, "More than 10" = 11. */
+private val QUALIFICATIONS = listOf("Intermediate", "Bachelor's", "Master's", "PhD", "Other")
+private val EXPERIENCE = listOf("1" to "1 year", "2" to "2 years", "3" to "3 years", "5" to "5 years", "6" to "More than 5 years", "11" to "More than 10 years")
+private val QURAN_CHOICES = listOf("Arabic", "Nazra Quran", "Hifz-ul-Quran", "Tajweed", "Quran Translation", "Islamic Studies")
+
+/** v2.4: "1 About you — 2 … — 3 …" progress bar for the sign-up steps. */
+@Composable
+private fun StepsBar(steps: List<String>, step: Int) {
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        steps.forEachIndexed { i, t ->
+            val on = i + 1 <= step
+            Column(Modifier.weight(1f)) {
+                Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp))
+                    .background(if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant))
+                Spacer(Modifier.height(4.dp))
+                Text("${i + 1}. $t", style = MaterialTheme.typography.labelSmall, maxLines = 1,
+                    fontWeight = if (i + 1 == step) FontWeight.Bold else FontWeight.Normal,
+                    color = if (on) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+private val DOB_SHOWN = java.time.format.DateTimeFormatter.ofPattern("d MMMM yyyy")
+
+/** v2.4: date of birth with a calendar (was a typed YYYY-MM-DD box). Tapping the field opens the picker. */
+@Composable
+internal fun DobField(dob: String, error: String?, onPick: () -> Unit, onClear: () -> Unit) {
+    val shown = runCatching { java.time.LocalDate.parse(dob).format(DOB_SHOWN) }.getOrDefault("")
+    val source = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    LaunchedEffect(pressed) { if (pressed) onPick() }
+    OutlinedTextField(shown, {}, readOnly = true, label = { Text("Date of birth (optional)") }, placeholder = { Text("Tap to choose") },
+        leadingIcon = { Icon(Icons.Default.Cake, null) },
+        trailingIcon = {
+            if (dob.isNotBlank()) IconButton(onClear) { Icon(Icons.Default.Close, "Clear date") }
+            else IconButton(onPick) { Icon(Icons.Default.CalendarMonth, "Choose date") }
+        },
+        isError = error != null, supportingText = error?.let { { Text(it) } }, interactionSource = source, singleLine = true,
+        modifier = Modifier.fillMaxWidth())
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun DobPickerDialog(current: String, onDismiss: () -> Unit, onPicked: (String) -> Unit) {
+    val utc = java.time.ZoneOffset.UTC
+    val today = java.time.LocalDate.now()
+    val initial = runCatching { java.time.LocalDate.parse(current) }.getOrNull() ?: today.minusYears(12)
+    val state = rememberDatePickerState(
+        initialSelectedDateMillis = initial.atStartOfDay(utc).toInstant().toEpochMilli(),
+        yearRange = (today.year - 80)..today.year,
+        selectableDates = object : SelectableDates {
+            override fun isSelectableDate(utcTimeMillis: Long) = utcTimeMillis <= today.atStartOfDay(utc).toInstant().toEpochMilli()
+            override fun isSelectableYear(year: Int) = year <= today.year
+        },
+    )
+    DatePickerDialog(onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton({
+                state.selectedDateMillis?.let { onPicked(java.time.Instant.ofEpochMilli(it).atZone(utc).toLocalDate().toString()) } ?: onDismiss()
+            }) { Text("OK") }
+        },
+        dismissButton = { TextButton(onDismiss) { Text("Cancel") } }) {
+        DatePicker(state, title = { Text("Date of birth", Modifier.padding(start = 24.dp, top = 16.dp)) })
     }
 }
 
@@ -465,3 +622,7 @@ private fun PendingCard(message: String, onBack: () -> Unit) {
         PrimaryButton("Back to sign in", false, Icons.AutoMirrored.Filled.Login, onBack)
     }
 }
+
+/** v2.1 fallback when the admin's "Freelancing categories" list has not loaded. */
+private val FREELANCE_CHOICES = listOf("Graphic Design", "Web Development", "App Development", "Video Editing", "AI Tools",
+    "Digital Marketing", "Content Writing", "SEO", "E-commerce", "Freelancing Basics")

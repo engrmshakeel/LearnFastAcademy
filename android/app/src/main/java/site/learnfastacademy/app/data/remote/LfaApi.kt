@@ -25,10 +25,12 @@ interface LfaApi {
     @GET("app/version") suspend fun version(): AppVersionInfo
     @POST("auth/login") suspend fun login(@Body body: Map<String, String>): AuthTokens
     @POST("auth/register") suspend fun register(@Body body: JsonObject): RegisterResult
+    @GET("auth/username") suspend fun suggestUsername(@retrofit2.http.Query("name") name: String): site.learnfastacademy.app.domain.model.UsernameSuggestion // v2.6
     @POST("auth/logout") suspend fun logout(@Body body: Map<String, String>)
     @GET("me") suspend fun me(): User
     @PATCH("me") suspend fun updateMe(@Body body: JsonObject): User
     @POST("me/password") suspend fun changePassword(@Body body: Map<String, String>)
+    @POST("me/password") suspend fun setOwnPassword(@Body body: Map<String, String>): JsonObject // v2.1 after a temporary password
 
     // ---- v1.6 lists, site settings, notification inbox --------------------------
     @GET("lookups") suspend fun lookups(): Lookups
@@ -47,6 +49,19 @@ interface LfaApi {
     @DELETE("admin/integrations/{name}") suspend fun clearIntegration(@Path("name") name: String): IntegrationList
     @POST("admin/integrations/{name}/test") suspend fun testIntegration(@Path("name") name: String): IntegrationTest
     @POST("admin/whatsapp/prepare") suspend fun prepareWhatsApp(@Body body: JsonObject): WhatsAppShare
+    // v2.0 Education updates
+    @GET("edu-news") suspend fun eduNews(@Query("category") category: String? = null, @Query("lang") lang: String? = null,
+                                         @Query("q") q: String? = null, @Query("page") page: Int = 1, @Query("limit") limit: Int? = null): EduPage
+    @GET("admin/edu-news") suspend fun eduQueue(@Query("status") status: String, @Query("lang") lang: String? = null): EduQueue
+    @POST("admin/edu-news/decide") suspend fun eduDecide(@Body body: JsonObject): EduDecision
+    @POST("admin/edu-news/clear") suspend fun eduClear(@Body body: JsonObject): EduCleared // v2.3
+    @PATCH("admin/edu-news/{id}") suspend fun eduUpdate(@Path("id") id: Long, @Body body: JsonObject): EduItem
+    @GET("admin/edu-sources") suspend fun eduSources(): EduSources
+    @POST("admin/edu-sources") suspend fun eduAddSource(@Body body: JsonObject): EduSourceAdded
+    @PATCH("admin/edu-sources/{id}") suspend fun eduUpdateSource(@Path("id") id: Long, @Body body: JsonObject): EduSource
+    @DELETE("admin/edu-sources/{id}") suspend fun eduDeleteSource(@Path("id") id: Long)
+    @POST("admin/edu-fetch") suspend fun eduFetch(@Body body: JsonObject): EduFetch
+    @PUT("admin/edu-settings") suspend fun eduSaveSettings(@Body body: JsonObject): EduSettings
     // v1.9 News and teacher accounts
     @GET("news") suspend fun news(@Query("all") all: Int? = null, @Query("limit") limit: Int = 30): List<NewsPost>
     @GET("news/{id}") suspend fun newsPost(@Path("id") id: Long): NewsPost
@@ -122,6 +137,14 @@ interface LfaApi {
     @POST("discussions") suspend fun postDiscussion(@Body body: JsonObject): DiscussionMessage
     @DELETE("discussions/{id}") suspend fun deleteDiscussion(@Path("id") id: Long)
     @POST("discussions/{id}/pin") suspend fun pinDiscussion(@Path("id") id: Long): DiscussionMessage
+    // v2.5 Google Play readiness
+    @POST("discussions/{id}/report") suspend fun reportDiscussion(@Path("id") id: Long, @Body body: JsonObject): OkMessage
+    @POST("discussions/block") suspend fun blockUser(@Body body: JsonObject): JsonObject
+    @DELETE("discussions/block/{id}") suspend fun unblockUser(@Path("id") id: Long)
+    @GET("discussions/reports") suspend fun discussionReports(@Query("status") status: String): DiscussionReports
+    @POST("discussions/reports/{id}") suspend fun handleReport(@Path("id") id: Long, @Body body: JsonObject): JsonObject
+    @POST("me/delete") suspend fun deleteMe(@Body body: JsonObject): JsonObject
+    @POST("play/purchases") suspend fun playPurchase(@Body body: JsonObject): PlayPurchaseResult // v2.5 Google Play Billing
 
     // ---- students (teacher) ---------------------------------------------
     @GET("students") suspend fun students(@Query("q") q: String? = null): List<User>
@@ -129,6 +152,8 @@ interface LfaApi {
     @PATCH("students/{id}") suspend fun updateStudent(@Path("id") id: Long, @Body body: JsonObject): User
     @DELETE("students/{id}") suspend fun deactivateStudent(@Path("id") id: Long)
     @POST("students/{id}/reset-password") suspend fun resetPassword(@Path("id") id: Long): JsonObject
+    @GET("admin/students/{id}/delete-preview") suspend fun studentDeletePreview(@Path("id") id: Long): StudentDeletePreview // v2.1
+    @DELETE("admin/students/{id}") suspend fun deleteStudent(@Path("id") id: Long, @Query("confirm_name") confirmName: String): JsonObject
 
     // ---- batches / subjects / chapters ---------------------------------
     @GET("batches") suspend fun batches(): List<Batch>
@@ -169,6 +194,12 @@ interface LfaApi {
     @POST suspend fun postJson(@Url relativeUrl: String, @Body body: JsonObject): JsonObject
 
     // ---- materials ------------------------------------------------------
+    // v2.4 admin content library
+    @GET("admin/content") suspend fun adminContent(@Query("type") type: String? = null, @Query("status") status: String? = null,
+                                                   @Query("batch_id") batchId: Long? = null, @Query("teacher_id") teacherId: Long? = null,
+                                                   @Query("q") q: String? = null, @Query("page") page: Int = 1): ContentPage
+    @PATCH("admin/content/{type}/{id}") suspend fun updateContent(@Path("type") type: String, @Path("id") id: Long, @Body body: JsonObject): ContentItem
+    @DELETE("admin/content/{type}/{id}") suspend fun deleteContent(@Path("type") type: String, @Path("id") id: Long, @Query("confirm_title") confirmTitle: String): JsonObject
     @GET("materials") suspend fun materials(@QueryMap filters: Map<String, String>): List<Material>
     @GET("materials/{id}") suspend fun material(@Path("id") id: Long): Material
     @POST("materials") suspend fun createMaterial(@Body body: JsonObject): Material

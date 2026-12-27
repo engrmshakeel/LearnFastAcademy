@@ -58,6 +58,29 @@ class AcademyRepository @Inject constructor(private val api: LfaApi, private val
         is Outcome.Failure -> r
     }
 
+    // ---- v2.1: full student form, sign-in details, delete ----------------------
+    private fun formJson(f: site.learnfastacademy.app.ui.academy.StudentForm, create: Boolean) = buildJsonObject {
+        put("name", f.name.trim())
+        fun opt(k: String, v: String) { if (v.isNotBlank()) put(k, v.trim()) else if (!create) put(k, JsonPrimitive(null as String?)) }
+        if (f.phone.isNotBlank()) put("phone", f.phone.trim())
+        if (f.email.isNotBlank()) put("email", f.email.trim())
+        if (f.username.isNotBlank()) put("username", f.username.trim())
+        if (f.guardianPhone.isNotBlank()) put("guardian_phone", f.guardianPhone.trim())
+        if (f.guardianWhatsapp.isNotBlank()) put("guardian_whatsapp", f.guardianWhatsapp.trim())
+        opt("roll_no", f.rollNo); opt("class_level", f.classLevel); opt("subjects", f.subjects)
+        opt("skill_interests", f.skillInterests); opt("parent_name", f.parentName)
+        if (create) put("batch_ids", JsonArray(f.batchIds.map(::JsonPrimitive))) else put("is_active", f.active)
+    }
+    suspend fun createStudent(f: site.learnfastacademy.app.ui.academy.StudentForm) = safeCall { api.createStudent(formJson(f, true)) }
+    suspend fun updateStudent(id: Long, f: site.learnfastacademy.app.ui.academy.StudentForm) = safeCall { api.updateStudent(id, formJson(f, false)) }
+    suspend fun resetLogin(studentId: Long) = safeCall {
+        val r = api.resetPassword(studentId)
+        site.learnfastacademy.app.domain.model.TempLogin((r["temporary_password"] as JsonPrimitive).content,
+            (r["username"] as? JsonPrimitive)?.content, (r["login_message"] as? JsonPrimitive)?.content)
+    }
+    suspend fun deletePreview(id: Long) = safeCall { api.studentDeletePreview(id) }
+    suspend fun deleteStudent(id: Long, typed: String) = safeCall { api.deleteStudent(id, typed) }
+
     // ---- sessions & attendance ---------------------------------------------
     suspend fun sessions(batchId: Long) = cache.fetch("sessions:$batchId", ListSerializer(ClassSession.serializer())) { api.sessions(batchId) }
     suspend fun createSession(batchId: Long, date: String, start: String?, end: String?, topic: String?, notes: String?, subjectId: Long?) = safeCall {

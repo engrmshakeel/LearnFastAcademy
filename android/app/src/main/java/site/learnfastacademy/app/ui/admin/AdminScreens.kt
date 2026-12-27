@@ -111,7 +111,7 @@ class AdminViewModel @Inject constructor(private val repo: AdminRepository) : Ac
 class AdminUserViewModel @Inject constructor(handle: SavedStateHandle, private val repo: AdminRepository) : ActionViewModel() {
     private val id = handle.toRoute<AdminUserRoute>().userId
     val user = Loader(viewModelScope) { repo.user(id) }
-    private val _temp = MutableStateFlow<String?>(null)
+    private val _temp = MutableStateFlow<site.learnfastacademy.app.domain.model.TempLogin?>(null)
     val tempPassword = _temp.asStateFlow()
     fun clearTemp() { _temp.value = null }
 
@@ -119,7 +119,8 @@ class AdminUserViewModel @Inject constructor(handle: SavedStateHandle, private v
     fun reject() = act("Rejected", { repo.reject(id) }) { user.set(it) }
     fun setActive(on: Boolean) = act(if (on) "Account activated" else "Account deactivated", { repo.setActive(id, on) }) { user.set(it) }
     fun setRole(role: String) = act("Role changed to $role", { repo.setRole(id, role) }) { user.set(it) }
-    fun resetPassword() = act(null, { repo.resetPassword(id) }) { _temp.value = it }
+    fun resetPassword() = act(null, { repo.resetLogin(id) }) { _temp.value = it }
+    fun setShowCredits(on: Boolean) = act(if (on) "About & Credits shown" else "About & Credits hidden for this person", { repo.setShowCredits(id, on) }) { user.set(it) } // v2.1
     fun setCoAdmin(on: Boolean) = act(if (on) "Co-admin access turned on" else "Co-admin access turned off", { repo.setExtendedAccess(id, on) }) { user.set(it); loadPerms() }
     // v1.6 stage 2: per-user permissions (main admin)
     private val _perms = MutableStateFlow<site.learnfastacademy.app.domain.model.UserPermissions?>(null)
@@ -155,14 +156,22 @@ fun AdminTab(app: AppViewModel, nav: NavHostController, vm: AdminViewModel = hil
                     GradientStat("Teacher requests", s.teacherRequestsPending.toString(), Icons.Default.Inbox, LfaGradients.Grape,
                         m.clickable { nav.navigate(site.learnfastacademy.app.ui.navigation.TeacherRequestsRoute) }, 5)
                     if (s.liveNow > 0) GradientStat("Live now", s.liveNow.toString(), Icons.Default.Videocam, LfaGradients.Mint, m, 6)
+                    // v2.0 Education updates waiting for review
+                    GradientStat("News to review", s.eduPending.toString(), Icons.Default.Newspaper, LfaGradients.Royal,
+                        m.clickable { nav.navigate(site.learnfastacademy.app.ui.navigation.EduReviewRoute) }, 7)
                 }
             }
         }) {
-            LfaTabs(listOf(TabSpec("Approvals", Icons.Default.HowToReg), TabSpec("Users", Icons.Default.Groups), TabSpec("Teachers", Icons.Default.CoPresent), TabSpec("Access", Icons.Default.ToggleOn))) { p ->
+            LfaTabs(listOf(TabSpec("Approvals", Icons.Default.HowToReg), TabSpec("Users", Icons.Default.Groups), TabSpec("Teachers", Icons.Default.CoPresent), TabSpec("Content", Icons.Default.LibraryBooks), TabSpec("Access", Icons.Default.ToggleOn))) { p ->
                 when (p) {
                     0 -> ApprovalsList(approvals, onChanged = { vm.summary.refresh(); vm.users.refresh() }) { nav.navigate(AdminUserRoute(it.id)) }
                     1 -> UsersPage(vm) { nav.navigate(AdminUserRoute(it.id)) }
                     2 -> TeachersTabPage { nav.navigate(site.learnfastacademy.app.ui.navigation.TeachersRoute) }
+                    3 -> { // v2.4
+                        val session by app.session.collectAsStateWithLifecycle()
+                        val me = (session as? site.learnfastacademy.app.ui.SessionState.SignedIn)?.user
+                        ContentTabPage(allowed = me?.can("academics.manage") != false) { nav.navigate(site.learnfastacademy.app.ui.navigation.ContentLibraryRoute) }
+                    }
                     else -> {
                         val session by app.session.collectAsStateWithLifecycle()
                         val me = (session as? site.learnfastacademy.app.ui.SessionState.SignedIn)?.user
@@ -312,7 +321,7 @@ private val RULES = listOf(
     "Teachers & classes" to listOf(
         Rule("teacher_contact_visible", "Show teacher contacts to students", "Students see their teachers' phone, WhatsApp and email", Icons.Default.ContactPhone, LfaGradients.Grape) { it.teacherContactVisible },
         Rule("live_classes_enabled", "Live online classes", "Students can join live video classes their teacher starts", Icons.Default.Videocam, LfaGradients.Rose) { it.liveClassesEnabled },
-        Rule("courses_enabled", "Paid courses", "Students see the course catalog and can send enrolment requests", Icons.Default.School, LfaGradients.Royal) { it.coursesEnabled },
+        Rule("courses_enabled", "Freelancing Courses", "Students see the course catalog and can send enrolment requests", Icons.Default.School, LfaGradients.Royal) { it.coursesEnabled },
     ),
     "Phone notifications" to listOf( // v1.9
         Rule("notifications_required", "Notifications are required", "On: everyone must allow notifications before using the app. Off: each user chooses", Icons.Default.NotificationsActive, LfaGradients.Mint) { it.notificationsRequired },
@@ -353,6 +362,17 @@ private fun AccessRulesPage(vm: AdminViewModel, onLeads: () -> Unit, onContact: 
             "The TikTok Pixel ID and extra payment instructions are set on the website admin panel (Admin → Access rules).",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(16.dp))
+    }
+}
+
+/** v2.4: entry to the content library (all books, notes and videos). */
+@Composable
+private fun ContentTabPage(allowed: Boolean, onOpen: () -> Unit) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).readableWidth()) {
+        if (allowed) ActionRow(Icons.Default.LibraryBooks, "Content library", "Every book, note, PDF and video from every class: edit, archive or delete", LfaGradients.Ocean) { onOpen() }
+        Text(if (allowed) "Archived items are hidden from students but kept; teachers and admins can still see and restore them. Deleting removes the file from the server."
+            else "You need the \"Create and edit batches, classes and subjects\" permission to manage content.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp))
     }
 }
 
@@ -411,6 +431,19 @@ fun AdminUserScreen(me: User, onBack: () -> Unit, vm: AdminUserViewModel = hiltV
                         style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(16.dp))
                     return@Column
                 }
+                // v2.1: only the main admin decides who sees About & Credits
+                if (me.mainAdmin && u.role != Role.admin) {
+                    SectionHeader("What ${u.name} sees")
+                    SectionCard(index = 1) {
+                        ListItem(
+                            headlineContent = { Text("Show \"About & Credits\"", fontWeight = FontWeight.SemiBold) },
+                            supportingContent = { Text("Off: the About & Credits page is hidden for ${u.name} in the app and on the website.") },
+                            leadingContent = { IconBubble(Icons.Default.Info, LfaGradients.Grape, size = 36.dp, iconSize = 18.dp) },
+                            trailingContent = { Switch(u.showCredits, { on -> vm.setShowCredits(on) }) },
+                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                        )
+                    }
+                }
                 if (me.mainAdmin && u.role == Role.teacher) {
                     SectionHeader("Admin access")
                     SectionCard(index = 1) {
@@ -468,15 +501,10 @@ fun AdminUserScreen(me: User, onBack: () -> Unit, vm: AdminUserViewModel = hiltV
     confirm?.let { (title, action) ->
         ConfirmDialog(title, "You can change this again later.", "Yes", onConfirm = { confirm = null; action() }, onDismiss = { confirm = null })
     }
-    temp?.let { pw ->
-        AlertDialog(onDismissRequest = vm::clearTemp, title = { Text("Temporary password") },
-            text = { Text("Share this with the user; they should change it after signing in.\n\n$pw", style = MaterialTheme.typography.bodyLarge) },
-            confirmButton = {
-                TextButton({
-                    (ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("Password", pw))
-                    vm.clearTemp()
-                }) { Text("Copy & close") }
-            })
+    temp?.let { t -> // v2.1: username + temporary password, copy and WhatsApp
+        val u = s.data
+        site.learnfastacademy.app.ui.academy.LoginDetailsDialog(u?.name.orEmpty(), t.username, t.temporaryPassword, t.loginMessage,
+            listOf(u?.phone, u?.profile?.guardianWhatsapp, u?.guardianPhone), onDone = vm::clearTemp)
     }
 }
 

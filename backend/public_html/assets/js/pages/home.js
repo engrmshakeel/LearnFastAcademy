@@ -1,7 +1,8 @@
-import { html, mount, $, get, fmtDate, pct, ago } from '../core.js?v=21';
-import { state, header, batch, isTeacher, isAdmin, needBatch, empty } from '../app.js?v=21';
-import { liveCard, wireJoin } from './live.js?v=21';
-import { latestNewsCard } from './news.js?v=21';
+import { html, mount, $, get, fmtDate, pct, ago } from '../core.js?v=31';
+import { state, header, batch, isTeacher, isAdmin, needBatch, empty, isPendingTeacher, pendingBanner } from '../app.js?v=31';
+import { liveCard, wireJoin } from './live.js?v=31';
+import { latestNewsCard } from './news.js?v=31';
+import { eduCarousel } from './edunews.js?v=31';
 
 /** Live class that is on now, else the next one (v1.4). */
 const nextLive = (list) => (list || []).find((l) => l.status === 'live') || (list || [])[0] || null;
@@ -22,11 +23,27 @@ export async function home({ el }) {
   const first = (u?.name || '').split(' ')[0];
   header({ title: `Assalam-o-Alaikum, ${first} 👋`, sub: isTeacher() ? 'Here is your academy today' : 'Ready to learn something new today?', batchPicker: true });
   const newsCard = latestNewsCard(); // v1.9: the latest News post on top of the home page
-  if (!b) mount(el, html`${!isTeacher() ? idCard(u, null) : ''}${needBatch()}${!isTeacher() ? html`${await myRequests()}${coursesCard(u)}` : ''}`);
+  const edu = eduCarousel();          // v2.1
+  if (isPendingTeacher()) { // v2.6: waiting for approval — look around and take free courses
+    mount(el, html`${pendingBanner()}<a class="card row" href="${A}/courses" data-link style="color:inherit;text-decoration:none">
+      <div class="bub grape">🎓</div><div class="grow"><div class="t">Free courses</div><div class="small muted">Open Freelancing Courses and start a free course now. Paid courses open after approval.</div></div>›</a>`);
+  } else if (!b) mount(el, html`${!isTeacher() ? idCard(u, null) : ''}${needBatch()}${!isTeacher() ? html`${await myRequests()}${coursesCard(u)}` : ''}`);
   else await (isTeacher() ? teacherHome(el, b) : studentHome(el, b, u));
-  const card = await newsCard;
-  if (card && el.isConnected) el.insertAdjacentHTML('afterbegin', String(card));
+  const [card, carousel] = await Promise.all([newsCard, edu]);
+  if (!el.isConnected) return;
+  // v2.1: Academy News (highlighted) first, then the Education updates carousel
+  if (carousel) el.prepend(carousel);
+  if (card) el.insertAdjacentHTML('afterbegin', String(card));
+  // v2.6: "Complete your profile" reminder for students (never blocks anything)
+  const pc = u?.profile_completion;
+  if (pc && pc.percent < 100) el.insertAdjacentHTML('afterbegin', String(profileCard(pc)));
 }
+
+/** v2.6 reminder card with a progress bar; the missing details are filled in under Settings → My profile. */
+export const profileCard = (pc) => html`<a class="card profile-card" href="${A}/settings#profile" data-link style="display:block;color:inherit;text-decoration:none;margin-bottom:12px">
+  <div class="row"><div class="bub ocean">📝</div><div class="grow"><div class="t">Complete your profile · ${pc.percent}%</div>
+    <div class="small muted">Add ${pc.missing.slice(0, 3).map((m) => m.label.toLowerCase()).join(', ')}${pc.missing.length > 3 ? ' and more' : ''}.</div></div>›</div>
+  <div class="bar" style="margin-top:8px"><i style="width:${pc.percent}%"></i></div></a>`;
 
 async function studentHome(el, b, u) {
   const liveOn = u.settings?.live_classes_enabled !== false;
@@ -92,7 +109,7 @@ async function myRequests() {
 
 /** v1.4: link to the paid course catalog (also shown to students who are not in a batch yet). */
 const coursesCard = (u) => u.settings?.courses_enabled === false ? '' : html`<a class="card row" href="${A}/courses" data-link style="color:inherit;text-decoration:none;margin-top:12px">
-  <div class="bub sunset">🎓</div><div class="grow"><div class="t">Paid Courses</div><div class="small muted">Academic courses plus Freelancing &amp; Skills: design, web &amp; app development, video editing, AI tools and more</div></div>›</a>`;
+  <div class="bub sunset">🎓</div><div class="grow"><div class="t">Freelancing Courses</div><div class="small muted">Design, web &amp; app development, video editing, AI tools, digital marketing and more — plus academic courses</div></div>›</a>`;
 
 export const noticeRow = (n) => html`<a class="li" href="${A}/notices" data-link><div class="bub ${n.category === 'holiday' ? 'mint' : n.category === 'fee' ? 'rose' : 'sunset'}">${n.is_pinned ? '📌' : '📣'}</div>
   <div class="grow"><div class="t">${n.title}</div><div class="s ellipsis">${n.body}</div></div><span class="small muted">${ago(n.created_at)}</span></a>`;
@@ -122,7 +139,7 @@ async function teacherHome(el, b) {
     <div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(110px,1fr))">
       ${q('library/videos/new', '🎬', 'Upload video', 'rose')}${q('library/books/new', '📄', 'Upload PDF', 'ocean')}
       ${q('assignments/new', '📝', 'Homework', 'sunset')}${q('tests/new', '❓', 'New test', 'grape')}
-      ${q('notices', '📣', 'Notice', 'mint')}${q('attendance', '📅', 'Attendance', 'royal')}${q('discussion', '💬', 'Discussion', 'ocean')}${q('live', '🎥', 'Live class', 'rose')}${q('courses', '🎓', 'Paid Courses', 'grape')}
+      ${q('notices', '📣', 'Notice', 'mint')}${q('attendance', '📅', 'Attendance', 'royal')}${q('discussion', '💬', 'Discussion', 'ocean')}${q('live', '🎥', 'Live class', 'rose')}${q('courses', '💼', 'Freelancing Courses', 'grape')}
       ${summary ? q('admin?tab=leads', '📈', `Ad leads${summary.leads_new ? ' (' + summary.leads_new + ')' : ''}`, 'sunset') : ''}
     </div>
     <div class="sec">Needs attention <a class="small" href="${A}/insights" data-link>Full report</a></div>

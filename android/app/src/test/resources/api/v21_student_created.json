@@ -1,0 +1,22 @@
+{
+ "id": 27,
+ "role": "student",
+ "name": "Fixture Student",
+ "email": null,
+ "phone": null,
+ "roll_no": null,
+ "handle": null,
+ "show_full_name": true,
+ "avatar_file_id": null,
+ "whatsapp": null,
+ "username": "fixture.student",
+ "student_code": "LFA-00027",
+ "approval_status": "approved",
+ "is_admin": false,
+ "is_main_admin": false,
+ "extended_access": false,
+ "must_change_password": true,
+ "show_credits": true,
+ "temporary_password": "wm2XEChbDd",
+ "login_message": "Assalam-o-Alaikum Fixture Student,\n\nYour Learn Fast Academy account is ready.\nUsername: fixture.student\nTemporary password: wm2XEChbDd\n\nSign in at https://learnfastacademy.site or in the Learn Fast Academy app. You will be asked to choose your own password."
+}

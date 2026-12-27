@@ -47,7 +47,8 @@ class SyncWorker @AssistedInject constructor(
             val seen = applicationContext.syncState.data.first()[kSeen]?.toLongOrNull()
             val items = api.notifications(30).items
             if (seen != null) {
-                items.filter { it.id > seen && !it.read }.sortedBy { it.id }.takeLast(5).forEach {
+                // v2.0: Education updates are in-app only — never a phone notification
+                items.filter { it.id > seen && !it.read && it.kind != "edu_updates" }.sortedBy { it.id }.takeLast(5).forEach {
                     Notifications.notice(applicationContext, 60_000 + (it.id % 9_000).toInt(), it.title, it.body, it.link)
                 }
             }

@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -27,6 +29,7 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
 import site.learnfastacademy.app.domain.model.Citation
 import site.learnfastacademy.app.ui.live.LiveClassScreen
 import site.learnfastacademy.app.ui.live.LiveClassesScreen
@@ -111,8 +114,10 @@ private fun SessionGraph(app: AppViewModel, session: SessionState) {
             composable<CreditsRoute> { CreditsScreen(onBack = { nav.popBackStack() }, onWhatsNew = { nav.navigate(ChangelogRoute) }) }
             composable<ChangelogRoute> { ChangelogScreen(onBack = { nav.popBackStack() }) }
         }
-        is SessionState.SignedIn -> {
+        is SessionState.SignedIn -> if (s.user.mustChangePassword) site.learnfastacademy.app.ui.auth.ForcePasswordScreen(s.user) else { // v2.1
             val user = s.user
+            val openInApp = remember(nav) { { url: String, title: String? -> nav.navigate(BrowserRoute(url, title.orEmpty())) } } // v2.2
+            CompositionLocalProvider(site.learnfastacademy.app.ui.browser.LocalInAppBrowser provides openInApp) {
             NavHost(nav, startDestination = MainRoute,
                 enterTransition = enter, exitTransition = exit, popEnterTransition = popEnter, popExitTransition = popExit) {
                 composable<MainRoute> { MainShell(app, user, nav) }
@@ -134,9 +139,12 @@ private fun SessionGraph(app: AppViewModel, session: SessionState) {
                 composable<MyFeesRoute> { site.learnfastacademy.app.ui.payment.StudentFeesScreen(onBack = { nav.popBackStack() }) }
                 composable<AdminPaymentsRoute> { site.learnfastacademy.app.ui.payment.AdminPaymentsScreen(onBack = { nav.popBackStack() }) }
                 composable<IntegrationsRoute> { site.learnfastacademy.app.ui.admin.IntegrationsScreen(onBack = { nav.popBackStack() }) }
-                composable<NewsRoute> { site.learnfastacademy.app.ui.news.NewsScreen(user, nav, onBack = { nav.popBackStack() }) }
+                composable<NewsRoute> { site.learnfastacademy.app.ui.news.NewsScreen(user, nav, it.toRoute<NewsRoute>().tab, onBack = { nav.popBackStack() }) }
+                composable<EduReviewRoute> { site.learnfastacademy.app.ui.news.EduReviewScreen(nav) }
+                composable<EduSourcesRoute> { site.learnfastacademy.app.ui.news.EduSourcesScreen(nav) }
                 composable<NewsPostRoute> { site.learnfastacademy.app.ui.news.NewsPostScreen(user, nav) }
                 composable<NewsEditorRoute> { site.learnfastacademy.app.ui.news.NewsEditorScreen(nav) }
+                composable<ContentLibraryRoute> { site.learnfastacademy.app.ui.admin.ContentLibraryScreen(nav) } // v2.4
                 composable<TeachersRoute> { site.learnfastacademy.app.ui.admin.TeachersScreen(user, nav) }
                 composable<AcademyContactRoute> { site.learnfastacademy.app.ui.admin.AcademyContactScreen(onBack = { nav.popBackStack() }) }
 
@@ -162,12 +170,17 @@ private fun SessionGraph(app: AppViewModel, session: SessionState) {
                 composable<DoubtThreadRoute> { DoubtThreadScreen(user, onBack = { nav.popBackStack() }) }
 
                 composable<SettingsRoute> { SettingsScreen(app, user, onBack = { nav.popBackStack() }) }
-                composable<CreditsRoute> { CreditsScreen(onBack = { nav.popBackStack() }, onWhatsNew = { nav.navigate(ChangelogRoute) }) }
+                composable<ProfileRoute> { site.learnfastacademy.app.ui.more.ProfileScreen(user, onBack = { nav.popBackStack() }) } // v2.6
+                composable<CreditsRoute> {
+                    if (user.showCredits) CreditsScreen(onBack = { nav.popBackStack() }, onWhatsNew = { nav.navigate(ChangelogRoute) })
+                    else LaunchedEffect(Unit) { nav.popBackStack() } // v2.1 hidden for this person
+                }
                 composable<ChangelogRoute> { ChangelogScreen(onBack = { nav.popBackStack() }) }
 
                 composable<AdminUserRoute> { AdminUserScreen(me = user, onBack = { nav.popBackStack() }) }
                 composable<ApprovalsRoute> { ApprovalsScreen(onBack = { nav.popBackStack() }) }
-                composable<DiscussionRoute> { DiscussionScreen(app, user, onBack = { nav.popBackStack() }) }
+                composable<DiscussionRoute> { DiscussionScreen(app, user, onBack = { nav.popBackStack() }, onReports = { nav.navigate(DiscussionReportsRoute) }) }
+                composable<DiscussionReportsRoute> { site.learnfastacademy.app.ui.discussion.DiscussionReportsScreen(onBack = { nav.popBackStack() }) } // v2.5
                 composable<LiveClassesRoute> { LiveClassesScreen(app, user, nav) }
                 composable<LiveClassRoute> { LiveClassScreen(nav) }
                 composable<LeadsRoute> { LeadsScreen(onBack = { nav.popBackStack() }) }
@@ -180,6 +193,11 @@ private fun SessionGraph(app: AppViewModel, session: SessionState) {
                 composable<ClassRoute> { ClassScreen(app, user, nav) }
                 composable<TeacherRequestsRoute> { site.learnfastacademy.app.ui.teacher.TeacherRequestsScreen(user, onBack = { nav.popBackStack() }) }
                 composable<MeetRoute> { site.learnfastacademy.app.ui.live.MeetScreen(onLeave = { nav.popBackStack() }) }
+                composable<BrowserRoute> { e ->
+                    val r = e.toRoute<BrowserRoute>()
+                    site.learnfastacademy.app.ui.browser.BrowserScreen(r.url, r.title, onClose = { nav.popBackStack() })
+                }
+            }
             }
         }
     }

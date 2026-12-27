@@ -50,6 +50,10 @@ class AppViewModel @Inject constructor(
         .map { if (it == null) SessionState.SignedOut else SessionState.SignedIn(it) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, SessionState.Loading)
 
+    /** v2.6 username + password shown once after sign-up. */
+    val welcome = auth.welcome
+    fun welcomeShown() = auth.welcomeShown()
+
     val online: StateFlow<Boolean> = network.online.stateIn(viewModelScope, SharingStarted.Eagerly, true)
 
     private val _batches = MutableStateFlow<List<Batch>>(emptyList())
@@ -79,8 +83,11 @@ class AppViewModel @Inject constructor(
         // Runs on every sign-in, including signing in again as the same user after a logout
         // (v1.0 skipped that case, so the second session never loaded its batches).
         viewModelScope.launch {
-            session.map { (it as? SessionState.SignedIn)?.user?.id }.distinctUntilChanged().collect { uid ->
+            // v2.1: also runs again once a temporary password has been replaced (the same user, now allowed to load data)
+            session.map { (it as? SessionState.SignedIn)?.user?.let { u -> u.id to u.mustChangePassword } }.distinctUntilChanged().collect { key ->
+                val uid = key?.first
                 _batches.value = emptyList()
+                if (key?.second == true) return@collect // the password screen comes first
                 if (uid != null) {
                     val me = auth.refreshMe()
                     val err = (me as? Outcome.Failure)?.error

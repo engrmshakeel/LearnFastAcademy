@@ -93,6 +93,62 @@ class ApiContractTest {
         decode("v19_admin_settings", AccessSettings.serializer()).also { assertTrue(!it.notificationsRequired) }
     }
 
+    /** v2.0: Education updates — public list, review queue, sources (English + Urdu), admin summary count. */
+    @Test fun v20() {
+        val pub = decode("v20_edu_news", EduPage.serializer())
+        assertTrue(pub.categories.size == 8 && pub.items.isNotEmpty() && pub.items.all { it.status == "approved" && it.url.startsWith("http") })
+        assertTrue(pub.items.any { it.lang == "ur" })
+        val q = decode("v20_edu_queue", EduQueue.serializer())
+        assertTrue(q.counts.pending > 0 && q.items.all { it.status == "pending" && it.categoryLabel.isNotBlank() })
+        val src = decode("v20_edu_sources", EduSources.serializer())
+        assertTrue(src.sources.size >= 13 && src.sources.any { it.lang == "ur" } && src.sources.any { it.isGoogle })
+        assertTrue(decode("v20_admin_summary", AdminSummary.serializer()).eduPending >= 0)
+    }
+
+    /** v2.1: student login made by the admin, forced password change, delete preview, Home carousel data. */
+    @Test fun v21() {
+        val c = decode("v21_student_created", User.serializer())
+        assertTrue(c.username!!.startsWith("fixture.student") && c.mustChangePassword && c.temporaryPassword!!.isNotBlank()
+            && c.loginMessage!!.contains(c.username!!))
+        val r = decode("v21_reset", TempLogin.serializer())
+        assertTrue(r.temporaryPassword.length >= 8 && r.username == c.username && r.loginMessage!!.contains(r.temporaryPassword))
+        decode("v21_me_must_change", User.serializer()).also { assertTrue(it.mustChangePassword && it.showCredits) }
+        val p = decode("v21_delete_preview", StudentDeletePreview.serializer())
+        assertTrue(p.name == "Fixture Student" && p.studentCode!!.startsWith("LFA-") && p.willDelete.classes == 0)
+        assertTrue(decode("v21_edu_carousel", EduPage.serializer()).items.size <= 10)
+    }
+
+    /** v2.3: Education updates clean-up — schedule, keep period, delete all. */
+    @Test fun v23() {
+        val q = decode("v23_edu_queue", EduQueue.serializer())
+        assertTrue(q.autoCheckMinutes == 30 && q.keepApprovedDays == 30 && q.counts.approvedPinned >= 1 && q.counts.approved >= q.counts.approvedPinned)
+        val s = decode("v23_edu_sources", EduSources.serializer())
+        assertTrue(s.autoCheckMinutes == 30 && 0 in s.keepChoices && s.keepChoices.size == 9)
+        assertEquals(120, decode("v23_edu_settings", EduSettings.serializer()).keepApprovedDays)
+        assertEquals("rejected", decode("v23_edu_cleared", EduCleared.serializer()).status)
+    }
+
+    /** v2.4: admin content library. */
+    @Test fun v24() {
+        val p = decode("v24_content", ContentPage.serializer())
+        assertTrue(p.total >= 4 && p.items.any { it.type == "video" && (it.durationSec ?: 0) > 0 } && p.items.any { it.type == "material" } &&
+            p.batches.isNotEmpty() && p.teachers.isNotEmpty() && p.totalBytes > 0)
+        assertTrue(decode("v24_content_item", ContentItem.serializer()).isArchived)
+    }
+
+    /** v2.5: discussion report / block (Google Play user-content rules). */
+    @Test fun v25() {
+        val d = decode("v25_discussion", DiscussionPage.serializer())
+        assertTrue(d.blocked.any { it.name == "Fixture Three" } && d.messages.none { it.authorName == "Fixture Three" })
+        val r = decode("v25_reports", DiscussionReports.serializer())
+        assertTrue(r.open >= 1 && r.items.isNotEmpty() && r.items.all { it.status == "open" && it.reporterName.isNotBlank() && it.reason != null })
+        assertTrue(decode("v25_report_ok", OkMessage.serializer()).reported)
+        // Google Play Billing (Play edition)
+        val c = decode("v25_play_course", Course.serializer())
+        assertTrue(c.playProductId == "course_fixture" && c.playAccountTag!!.length == 64 && !c.hasAccess)
+        assertTrue(decode("v25_play_result", PlayPurchaseResult.serializer()).course?.playProductId == "course_fixture")
+    }
+
     @Test fun authAndProfile() {
         val t = decode("login", AuthTokens.serializer())
         assertEquals(Role.teacher, t.user.role)
@@ -249,5 +305,20 @@ class ApiContractTest {
         assertTrue(decode("v15_summary", AdminSummary.serializer()).teacherRequestsPending >= 0)
         val j = decode("v15_live_join", LiveJoin.serializer())
         assertTrue(j.embed!!.domain == "8x8.vc" && j.embed!!.scriptUrl.startsWith("https://8x8.vc/") && j.embed!!.isModerator)
+    }
+
+    /** v2.6 short sign-up, waiting teachers signed in, profile completion and interests. */
+    @Test fun v26ShortSignUpAndProfile() {
+        val st = decode("v26_register_student", RegisterResult.serializer())
+        assertTrue(!st.pending && st.accessToken != null && st.user?.username == "fixture.student" && st.user?.phone == null)
+        val t = decode("v26_register_teacher_pending", RegisterResult.serializer())
+        assertTrue(t.pending && t.accessToken != null && t.user?.isPendingTeacher == true && !t.message.isNullOrBlank())
+        val me = decode("v26_me_student", User.serializer())
+        val pc = me.profileCompletion!!
+        assertTrue(pc.percent in 1..99 && pc.missing.any { it.field == "phone" })
+        assertEquals(false, me.profile?.freelanceInterest)
+        assertEquals("Tajweed", me.profile?.quranInterests)
+        assertTrue(!me.isPendingTeacher)
+        assertEquals("fixture.person", decode("v26_username", UsernameSuggestion.serializer()).username)
     }
 }

@@ -1,0 +1,52 @@
+{
+ "granted": true,
+ "pending": false,
+ "course": {
+  "id": 3,
+  "name": "Fixture Play Course",
+  "grade": null,
+  "description": null,
+  "price": 2999.0,
+  "access_days": null,
+  "is_published": true,
+  "is_archived": false,
+  "teacher_name": "Academy Admin",
+  "video_count": 0,
+  "material_count": 0,
+  "test_count": 0,
+  "chapter_count": 0,
+  "student_count": 0,
+  "pending_count": 0,
+  "my_status": null,
+  "my_expires_at": null,
+  "has_access": true,
+  "can_edit": true,
+  "course_type_id": null,
+  "course_type_name": null,
+  "category_id": null,
+  "category_name": null,
+  "duration_text": null,
+  "is_professional": false,
+  "play_product_id": "course_fixture",
+  "play_account_tag": null,
+  "outline": [],
+  "payment_instructions": null,
+  "payment_accounts": [
+   {
+    "method": "jazzcash",
+    "label": "JazzCash",
+    "title": "Muhammad Shakeel",
+    "number": "03004097608",
+    "bank": null
+   },
+   {
+    "method": "bank",
+    "label": "Bank Al Habib",
+    "title": "Muhammad Shakeel",
+    "number": "10960081001678010",
+    "bank": "Bank Al Habib"
+   }
+  ],
+  "my_request": null
+ }
+}

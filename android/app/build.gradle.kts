@@ -11,21 +11,39 @@ val apiBaseUrl: String = (project.findProperty("LFA_API_BASE_URL") as String?)
     ?: "https://learnfastacademy.site/api/"
 
 android {
+    testOptions { unitTests { isIncludeAndroidResources = true; all { t -> listOf("lfaShots" to "lfa.shots", "lfaUser" to "lfa.user", "lfaPass" to "lfa.pass").forEach { (k, v) -> (project.findProperty(k) as String?)?.let { t.systemProperty(v, it) } }; t.testLogging.showStandardStreams = true } } }
     namespace = "site.learnfastacademy.app"
-    compileSdk = 35
+    compileSdk = 36 // v2.5: Google Play requires Android 16 for new apps
 
     defaultConfig {
         applicationId = "site.learnfastacademy.app"
         minSdk = 24
-        targetSdk = 35
-        versionCode = 9
-        versionName = "1.9"
+        targetSdk = 36
+        versionCode = 16
+        versionName = "2.6"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         // Single switch for the backend on the learnfastacademy.site hosting account
         buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
         buildConfigField("String", "APP_DOMAIN", "\"learnfastacademy.site\"")
         buildConfigField("String", "APP_DISPLAY_NAME", "\"Learn Fast Academy\"")
+    }
+
+    // v2.5: two editions from the same code. "site" = the APK on learnfastacademy.site (updates itself, as before);
+    // "play" = Google Play (no self-updater and no "install other apps" permission — Play forbids them; Play updates it).
+    flavorDimensions += "store"
+    productFlavors {
+        create("site") {
+            dimension = "store"
+            isDefault = true
+            buildConfigField("boolean", "SELF_UPDATE", "true")
+            buildConfigField("String", "STORE", "\"site\"")
+        }
+        create("play") {
+            dimension = "store"
+            buildConfigField("boolean", "SELF_UPDATE", "false")
+            buildConfigField("String", "STORE", "\"play\"")
+        }
     }
 
     signingConfigs {
@@ -73,6 +91,7 @@ ksp {
 }
 
 dependencies {
+    "playImplementation"(libs.billing.ktx) // v2.5: Google Play Billing only in the Play edition
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
@@ -122,4 +141,9 @@ dependencies {
     implementation(libs.exifinterface)
 
     testImplementation(libs.junit)
+    testImplementation("org.robolectric:robolectric:4.14.1")
+    testImplementation(platform(libs.compose.bom))
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    testImplementation("androidx.test:core-ktx:1.6.1")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
 }

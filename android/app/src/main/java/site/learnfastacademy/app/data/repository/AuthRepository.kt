@@ -15,6 +15,9 @@ import site.learnfastacademy.app.domain.model.User
 import javax.inject.Inject
 import javax.inject.Singleton
 
+/** v2.6 shown once right after sign-up: username + password with Copy / Send to my WhatsApp / Continue. */
+data class Welcome(val username: String?, val password: String, val phone: String?, val pendingMessage: String?)
+
 sealed interface SignUp {
     data class SignedIn(val user: User) : SignUp
     data class Pending(val message: String) : SignUp
@@ -29,6 +32,11 @@ class AuthRepository @Inject constructor(
     private val sync: SyncManager,
 ) {
     val currentUser: Flow<User?> = tokens.userFlow
+
+    private val _welcome = kotlinx.coroutines.flow.MutableStateFlow<Welcome?>(null)
+    /** v2.6 the sign-up details to show once in the main screen (cleared by [welcomeShown]). */
+    val welcome: kotlinx.coroutines.flow.StateFlow<Welcome?> = _welcome
+    fun welcomeShown() { _welcome.value = null }
 
     suspend fun login(identifier: String, password: String): Outcome<User> =
         persist(safeCall { api.login(mapOf("identifier" to identifier.trim(), "password" to password)) })
@@ -45,14 +53,27 @@ class AuthRepository @Inject constructor(
             is Outcome.Failure -> r
             is Outcome.Success -> {
                 val v = r.value
-                if (v.pending || v.accessToken == null || v.user == null) {
+                // v2.6: a teacher waiting for approval is signed in too (pending = true with tokens)
+                if (v.accessToken == null || v.user == null) {
                     Outcome.Success(SignUp.Pending(v.message ?: "Your request was sent. You can sign in once it is approved."))
-                } else when (val p = persist(Outcome.Success(AuthTokens(v.accessToken, v.refreshToken ?: "", v.expiresIn, v.user)))) {
+                } else {
+                    _welcome.value = Welcome(v.user.username, fields["password"].orEmpty(), v.user.whatsapp ?: v.user.phone, v.message.takeIf { v.pending })
+                    when (val p = persist(Outcome.Success(AuthTokens(v.accessToken, v.refreshToken ?: "", v.expiresIn, v.user)))) {
                     is Outcome.Success -> Outcome.Success(SignUp.SignedIn(p.value))
-                    is Outcome.Failure -> p
+                    is Outcome.Failure -> { _welcome.value = null; p }
+                }
                 }
             }
         }
+    }
+
+    /** v2.6 a free username made from the name while signing up (null when offline: the server picks one). */
+    suspend fun suggestUsername(name: String): String? = (safeCall { api.suggestUsername(name) } as? Outcome.Success)?.value?.username
+
+    /** v2.6 save the details from "My profile" (only the keys given). */
+    suspend fun updateProfile(fields: kotlinx.serialization.json.JsonObject): Outcome<User> = when (val r = safeCall { api.updateMe(fields) }) {
+        is Outcome.Success -> refreshMe()
+        is Outcome.Failure -> r
     }
 
     /** v1.6 admin-managed lists for the sign-up form (null when offline: the form uses its built-in lists). */
@@ -73,6 +94,14 @@ class AuthRepository @Inject constructor(
 
     suspend fun changePassword(current: String, new: String): Outcome<Unit> =
         safeCall { api.changePassword(mapOf("current_password" to current, "new_password" to new)) }
+
+    /** v2.1: first sign-in with a temporary password from the academy — this phone stays signed in. */
+    suspend fun setOwnPassword(new: String): Outcome<User> = when (val r = safeCall {
+        api.setOwnPassword(mapOf("new_password" to new, "refresh_token" to tokens.refreshToken().orEmpty()))
+    }) {
+        is Outcome.Success -> refreshMe()
+        is Outcome.Failure -> r
+    }
 
     /**
      * Ends the session on this phone: pushes pending progress, stops background transfers

@@ -1,0 +1,11 @@
+Google Play Console — release notes for version 2.6 (versionCode 16)
+Paste the text between the tags into "Release notes" when you create the release.
+
+<en-US>
+• Quicker sign-up in 2 short steps, with your username made for you
+• New teacher sign-up with simple lists and tick boxes
+• Your username and password are shown after sign-up, with Copy and Send to WhatsApp
+• Teachers can look around and take free courses while waiting for approval
+• "Complete your profile" card and a new My profile screen
+• Choose whether to see Freelancing Courses
+</en-US>

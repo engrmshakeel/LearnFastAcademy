@@ -17,6 +17,7 @@ final class App
 
         // ---- auth ---------------------------------------------------------
         $r->post('/auth/register', [C\AuthController::class, 'register'], null);
+        $r->get('/auth/username', [C\AuthController::class, 'suggestUsername'], null); // v2.6 username shown while signing up
         $r->post('/auth/login', [C\AuthController::class, 'login'], null);
         $r->post('/auth/refresh', [C\AuthController::class, 'refresh'], null);
         $r->post('/auth/logout', [C\AuthController::class, 'logout'], null);
@@ -62,6 +63,7 @@ final class App
         $r->delete('/courses/{id}', [C\CourseController::class, 'delete'], 'admin:courses.manage');
         $r->post('/courses/{id}/enroll', [C\CourseController::class, 'enroll']);          // v1.5: students and teachers
         $r->delete('/courses/{id}/enroll', [C\CourseController::class, 'cancelRequest']);
+        $r->post('/play/purchases', [C\CourseController::class, 'playPurchase']); // v2.5 Google Play Billing (Play edition)
         $r->post('/courses/{id}/students', [C\CourseController::class, 'addStudent'], 'admin:enrollments.approve');
         // v1.4 open sign-up: class catalog and join requests (approved on the same screen as courses)
         $r->get('/classes', [C\ClassController::class, 'index']);
@@ -99,6 +101,18 @@ final class App
         $r->get('/admin/teacher-accounts', [C\TeacherController::class, 'index'], 'admin');
         $r->post('/admin/teacher-accounts', [C\TeacherController::class, 'create'], 'admin');
         $r->delete('/admin/teacher-accounts/{id}', [C\TeacherController::class, 'delete'], 'admin');
+        // v2.0 Education updates (collected news; admin review is mandatory)
+        $r->get('/edu-news', [C\EduNewsController::class, 'index']);
+        $r->get('/admin/edu-news', [C\EduNewsController::class, 'queue'], 'admin');
+        $r->post('/admin/edu-news/decide', [C\EduNewsController::class, 'decide'], 'admin');
+        $r->post('/admin/edu-news/clear', [C\EduNewsController::class, 'clear'], 'admin'); // v2.3
+        $r->patch('/admin/edu-news/{id}', [C\EduNewsController::class, 'update'], 'admin');
+        $r->get('/admin/edu-sources', [C\EduNewsController::class, 'sources'], 'admin');
+        $r->post('/admin/edu-sources', [C\EduNewsController::class, 'createSource'], 'admin');
+        $r->patch('/admin/edu-sources/{id}', [C\EduNewsController::class, 'updateSource'], 'admin');
+        $r->delete('/admin/edu-sources/{id}', [C\EduNewsController::class, 'deleteSource'], 'admin');
+        $r->post('/admin/edu-fetch', [C\EduNewsController::class, 'fetchNow'], 'admin');
+        $r->put('/admin/edu-settings', [C\EduNewsController::class, 'saveSettings'], 'admin');
         // v1.8 third-party API keys (main admin only, checked inside)
         $r->get('/admin/integrations', [C\IntegrationController::class, 'index'], 'admin');
         $r->put('/admin/integrations/{name}', [C\IntegrationController::class, 'save'], 'admin');
@@ -131,6 +145,16 @@ final class App
         $r->post('/discussions', [C\DiscussionController::class, 'create']);
         $r->delete('/discussions/{id}', [C\DiscussionController::class, 'delete']);
         $r->post('/discussions/{id}/pin', [C\DiscussionController::class, 'pin'], 'teacher');
+        // v2.5 Google Play readiness: reports, blocks, account deletion
+        $r->get('/discussions/reports', [C\DiscussionController::class, 'reports'], 'teacher');
+        $r->post('/discussions/reports/{id}', [C\DiscussionController::class, 'handleReport'], 'teacher');
+        $r->post('/discussions/block', [C\DiscussionController::class, 'block']);
+        $r->delete('/discussions/block/{id}', [C\DiscussionController::class, 'unblock']);
+        $r->post('/discussions/{id}/report', [C\DiscussionController::class, 'report']);
+        $r->post('/me/delete', [C\AccountController::class, 'deleteSelf']);
+        $r->post('/account-deletion-requests', [C\AccountController::class, 'request'], null);
+        $r->get('/admin/deletion-requests', [C\AccountController::class, 'requests'], 'admin');
+        $r->patch('/admin/deletion-requests/{id}', [C\AccountController::class, 'handle'], 'admin');
 
         // ---- students (teacher) -------------------------------------------
         $r->get('/students', [C\UserController::class, 'index'], 'teacher');
@@ -138,6 +162,8 @@ final class App
         $r->patch('/students/{id}', [C\UserController::class, 'update'], 'teacher');
         $r->delete('/students/{id}', [C\UserController::class, 'deactivate'], 'teacher');
         $r->post('/students/{id}/reset-password', [C\UserController::class, 'resetPassword'], 'teacher');
+        $r->get('/admin/students/{id}/delete-preview', [C\UserController::class, 'deletePreview'], 'admin:users.manage'); // v2.1
+        $r->delete('/admin/students/{id}', [C\UserController::class, 'deleteStudent'], 'admin:users.manage');
 
         // ---- batches / subjects / chapters / tags -------------------------
         $r->get('/batches', [C\BatchController::class, 'index']);
@@ -179,6 +205,10 @@ final class App
         $r->get('/files/{id}/content', [C\FileController::class, 'content'], null); // bearer OR ?st=
 
         // ---- books / notes / PDFs ------------------------------------------
+        // ---- v2.4 admin content library (study material across all classes)
+        $r->get('/admin/content', [C\ContentController::class, 'index'], 'admin');
+        $r->patch('/admin/content/{type}/{id}', [C\ContentController::class, 'update'], 'admin');
+        $r->delete('/admin/content/{type}/{id}', [C\ContentController::class, 'delete'], 'admin');
         $r->get('/materials', [C\MaterialController::class, 'index']);
         $r->post('/materials', [C\MaterialController::class, 'create'], 'teacher');
         $r->get('/materials/{id}', [C\MaterialController::class, 'show']);
