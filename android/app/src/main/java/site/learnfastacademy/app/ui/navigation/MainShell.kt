@@ -49,7 +49,14 @@ fun MainShell(app: AppViewModel, user: User, nav: NavHostController) {
     val updateAvailable by updateVm.available.collectAsStateWithLifecycle()
     site.learnfastacademy.app.ui.more.NotificationGate(user) // v1.9: asks for (or requires) phone notifications
     DeepLinkEffect(app, nav) // v1.9: a tapped phone notification opens its screen
-    val tabs = if (user.admin) listOf(
+    // v2.6: sign-up details shown once
+    val welcome by app.welcome.collectAsStateWithLifecycle()
+    welcome?.let { site.learnfastacademy.app.ui.more.WelcomeDialog(it, onDone = app::welcomeShown) }
+    val pendingTeacher = user.isPendingTeacher // v2.6: teacher tools stay locked until the academy approves
+    val tabs = if (pendingTeacher) listOf(
+        Tab("Home", Icons.Outlined.Dashboard, Icons.Filled.Dashboard),
+        Tab("More", Icons.Outlined.GridView, Icons.Filled.GridView),
+    ) else if (user.admin) listOf(
         Tab("Home", Icons.Outlined.Dashboard, Icons.Filled.Dashboard),
         Tab("Content", Icons.AutoMirrored.Outlined.LibraryBooks, Icons.AutoMirrored.Filled.LibraryBooks),
         Tab("Tasks", Icons.AutoMirrored.Outlined.Assignment, Icons.AutoMirrored.Filled.Assignment),
@@ -100,7 +107,8 @@ fun MainShell(app: AppViewModel, user: User, nav: NavHostController) {
                 label = "tabs",
             ) { tab ->
                 Box(Modifier.fillMaxSize()) {
-                    when (if (user.admin) tab + 20 else if (user.isTeacher) tab + 10 else tab) {
+                    when (if (pendingTeacher) (if (tab == 0) 30 else 99) else if (user.admin) tab + 20 else if (user.isTeacher) tab + 10 else tab) {
+                        30 -> site.learnfastacademy.app.ui.home.PendingTeacherHome(app, user, nav)
                         0 -> StudentHomeTab(app, user, nav)
                         1 -> StudentLibraryTab(app, nav)
                         2 -> TasksTab(app, user, nav)

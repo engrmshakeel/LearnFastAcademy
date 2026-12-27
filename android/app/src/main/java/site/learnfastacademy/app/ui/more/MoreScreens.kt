@@ -68,7 +68,12 @@ fun MoreTab(app: AppViewModel, user: User, nav: NavHostController, updates: Upda
             val live = user.isTeacher || user.settings?.liveClassesEnabled != false
             val chat = user.isTeacher || user.settings?.discussionEnabled != false
             val courses = user.isTeacher || user.settings?.coursesEnabled != false
-            if (user.isTeacher) {
+            if (user.isPendingTeacher) { // v2.6: waiting for approval — teacher tools open after approval
+                SectionHeader("Teaching")
+                SectionCard(index = 1) {
+                    MoreItem(Icons.Default.HourglassTop, "Waiting for approval", "Classes, students, content, tests, attendance and live classes open after the academy approves you", LfaGradients.Sunset) {}
+                }
+            } else if (user.isTeacher) {
                 SectionHeader("Teaching")
                 SectionCard(index = 1) {
                     MoreItem(Icons.Default.Groups, "Classes", if (user.admin) "Every class and its join requests" else "Your classes, and ask to teach a subject", LfaGradients.Ocean) { nav.navigate(ClassesRoute) }
@@ -134,6 +139,8 @@ fun MoreTab(app: AppViewModel, user: User, nav: NavHostController, updates: Upda
                     sync.lastSyncedAt?.let { "Last synced ${DateUtils.getRelativeTimeSpanString(it)}" } ?: "Refresh everything from ${AppInfo.DOMAIN}",
                     LfaGradients.Mint,
                 ) { app.syncNow() }
+                MoreItem(Icons.Default.AccountCircle, "My profile", user.profileCompletion?.takeIf { it.percent < 100 }?.let { "${it.percent}% complete — add your details" }
+                    ?: "Username ${user.username ?: "—"} · your details", LfaGradients.Grape) { nav.navigate(ProfileRoute) } // v2.6
                 MoreItem(Icons.Default.Settings, "Settings", "Theme, downloads, privacy, password", LfaGradients.Ocean) { nav.navigate(SettingsRoute) }
                 val newer by updates.available.collectAsStateWithLifecycle()
                 if (site.learnfastacademy.app.BuildConfig.SELF_UPDATE) MoreItem(Icons.Default.SystemUpdate, "Check for updates",

@@ -50,6 +50,10 @@ class AppViewModel @Inject constructor(
         .map { if (it == null) SessionState.SignedOut else SessionState.SignedIn(it) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, SessionState.Loading)
 
+    /** v2.6 username + password shown once after sign-up. */
+    val welcome = auth.welcome
+    fun welcomeShown() = auth.welcomeShown()
+
     val online: StateFlow<Boolean> = network.online.stateIn(viewModelScope, SharingStarted.Eagerly, true)
 
     private val _batches = MutableStateFlow<List<Batch>>(emptyList())

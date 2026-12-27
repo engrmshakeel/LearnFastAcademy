@@ -36,6 +36,14 @@ data class Release(val version: String, val code: Int, val title: String, val ch
 /** In-app change log, newest first. Keep in step with CHANGELOG.md in the repository. */
 object Changelog {
     val releases = listOf(
+        Release("2.6", 16, "Quicker sign-up and your profile", listOf(
+            ChangeKind.NEW to "Student sign-up in 2 short steps: name (your username is made for you), class and subjects, Freelancing Courses and Arabic & Quran ticks, then an optional mobile number and a password.",
+            ChangeKind.NEW to "Teacher sign-up: education and experience lists, subject tick boxes, Freelancing and Arabic & Quran courses you can teach, and timing.",
+            ChangeKind.NEW to "After sign-up a popup shows your username and password with Copy and Send to my WhatsApp. More → My profile shows your username any time.",
+            ChangeKind.NEW to "Teachers can sign in before approval to look around and take free courses. Teacher tools open once the academy approves the account.",
+            ChangeKind.NEW to "\"Complete your profile\" card on the student home page. Add school, parent, date of birth and other details in More → My profile.",
+            ChangeKind.IMPROVED to "Freelancing Courses are shown to students who want them: switch \"Show me Freelancing Courses\" in My profile. Courses you joined always stay open.",
+        )),
         Release("2.5", 15, "Ready for Google Play", listOf(
             ChangeKind.NEW to "Settings → Delete my account: delete your account and personal data yourself. Fee records stay with the academy without your name.",
             ChangeKind.NEW to "Discussion room: report a message or block a classmate (press and hold a message). Teachers and the admin review reports.",

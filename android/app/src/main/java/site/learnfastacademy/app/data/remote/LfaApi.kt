@@ -25,6 +25,7 @@ interface LfaApi {
     @GET("app/version") suspend fun version(): AppVersionInfo
     @POST("auth/login") suspend fun login(@Body body: Map<String, String>): AuthTokens
     @POST("auth/register") suspend fun register(@Body body: JsonObject): RegisterResult
+    @GET("auth/username") suspend fun suggestUsername(@retrofit2.http.Query("name") name: String): site.learnfastacademy.app.domain.model.UsernameSuggestion // v2.6
     @POST("auth/logout") suspend fun logout(@Body body: Map<String, String>)
     @GET("me") suspend fun me(): User
     @PATCH("me") suspend fun updateMe(@Body body: JsonObject): User

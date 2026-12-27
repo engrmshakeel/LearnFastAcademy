@@ -306,4 +306,19 @@ class ApiContractTest {
         val j = decode("v15_live_join", LiveJoin.serializer())
         assertTrue(j.embed!!.domain == "8x8.vc" && j.embed!!.scriptUrl.startsWith("https://8x8.vc/") && j.embed!!.isModerator)
     }
+
+    /** v2.6 short sign-up, waiting teachers signed in, profile completion and interests. */
+    @Test fun v26ShortSignUpAndProfile() {
+        val st = decode("v26_register_student", RegisterResult.serializer())
+        assertTrue(!st.pending && st.accessToken != null && st.user?.username == "fixture.student" && st.user?.phone == null)
+        val t = decode("v26_register_teacher_pending", RegisterResult.serializer())
+        assertTrue(t.pending && t.accessToken != null && t.user?.isPendingTeacher == true && !t.message.isNullOrBlank())
+        val me = decode("v26_me_student", User.serializer())
+        val pc = me.profileCompletion!!
+        assertTrue(pc.percent in 1..99 && pc.missing.any { it.field == "phone" })
+        assertEquals(false, me.profile?.freelanceInterest)
+        assertEquals("Tajweed", me.profile?.quranInterests)
+        assertTrue(!me.isPendingTeacher)
+        assertEquals("fixture.person", decode("v26_username", UsernameSuggestion.serializer()).username)
+    }
 }

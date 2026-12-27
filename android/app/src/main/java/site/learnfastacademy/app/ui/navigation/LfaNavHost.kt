@@ -170,6 +170,7 @@ private fun SessionGraph(app: AppViewModel, session: SessionState) {
                 composable<DoubtThreadRoute> { DoubtThreadScreen(user, onBack = { nav.popBackStack() }) }
 
                 composable<SettingsRoute> { SettingsScreen(app, user, onBack = { nav.popBackStack() }) }
+                composable<ProfileRoute> { site.learnfastacademy.app.ui.more.ProfileScreen(user, onBack = { nav.popBackStack() }) } // v2.6
                 composable<CreditsRoute> {
                     if (user.showCredits) CreditsScreen(onBack = { nav.popBackStack() }, onWhatsNew = { nav.navigate(ChangelogRoute) })
                     else LaunchedEffect(Unit) { nav.popBackStack() } // v2.1 hidden for this person

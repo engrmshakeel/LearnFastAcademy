@@ -53,6 +53,7 @@ import kotlinx.serialization.Serializable
 
 // Misc
 @Serializable object SettingsRoute
+@Serializable object ProfileRoute // v2.6 My profile
 @Serializable object CreditsRoute
 
 // v1.3: admin panel, approvals, discussion room, change log

@@ -45,7 +45,11 @@ data class User(
     val mustChangePassword: Boolean = false,  // temporary password from the academy: choose your own first
     val showCredits: Boolean = true,          // the main admin can hide About & Credits for this person
     val loginMessage: String? = null,         // sign-in details to copy / send on WhatsApp (shown once)
+    // v2.6
+    val profileCompletion: ProfileCompletion? = null, // students: "Complete your profile" card (from GET /me)
 ) {
+    /** v2.6: a teacher who signed up and waits for the academy's approval — can look around and take free courses. */
+    val isPendingTeacher get() = role == Role.teacher && approvalStatus == "pending"
     /** v1.6 per-user permission; the server checks it too. Older servers send none = allowed. */
     fun can(perm: String) = permissions?.get(perm) != false
     val isCoAdmin get() = isAdmin && !mainAdmin
@@ -80,7 +84,17 @@ data class UserProfile(
     val skills: String? = null,
     val otherSkills: String? = null,
     val skillInterests: String? = null, // v2.1 freelancing / professional courses the student wants
+    // v2.6
+    val freelanceInterest: Boolean? = null, // false = hide Freelancing Courses; null = never asked (shown)
+    val quranInterests: String? = null,     // Arabic / Quran courses to learn (student) or teach (teacher)
 )
+
+/** v2.6 how complete a student's profile is; [missing] lists the details still to add (a reminder only). */
+@Serializable
+data class ProfileCompletion(val percent: Int = 100, val missing: List<MissingField> = emptyList())
+
+@Serializable
+data class MissingField(val field: String, val label: String)
 
 // ---------------------------------------------------------------- v1.6 stage 3: invoices and fee payments
 @Serializable
@@ -181,7 +195,10 @@ data class AccessSettings(
     val notificationsRequired: Boolean = false, // v1.9: the app cannot be used until phone notifications are allowed
 )
 
-/** auth/register answers either tokens (signed in) or pending=true (waiting for approval). */
+@Serializable
+data class UsernameSuggestion(val username: String = "", val available: Boolean = true) // v2.6 GET /auth/username
+
+/** auth/register answers either tokens (signed in) or pending=true (waiting for approval; since 2.6 teachers also get tokens). */
 @Serializable
 data class RegisterResult(
     val pending: Boolean = false,

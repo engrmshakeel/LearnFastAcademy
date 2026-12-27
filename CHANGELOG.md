@@ -1,5 +1,33 @@
 # Changelog
 
+## Version 2.6 (versionCode 16) — short sign-up, waiting teachers, profile reminder
+
+- **Student sign-up in 2 steps** (web `landing.js`, app `RegisterForm`, both send `short_form: true`): step 1 name (a username is
+  suggested at once from `GET /auth/username?name=` and can be changed), class, subjects (shown once a class is chosen), a
+  "Freelancing Courses" tick (opens the list) and an "Arabic and Quran" tick (opens the Quran list, saved as
+  `user_profiles.quran_interests`); step 2 optional mobile number with "This number is also on WhatsApp" (unticked → WhatsApp box)
+  and the password. Removed from the form: father's name, date of birth, gender, timing, school, email, parent details and
+  **area/city** (owner's decision, 27 Dec: filled in later under Profile). Older apps keep the old, longer rules (no `short_form`).
+  A student may now have no mobile number and signs in with the username.
+- **Teacher sign-up**: step 1 full name, mobile with the WhatsApp tick, gender; step 2 education list (Intermediate, Bachelor's,
+  Master's, PhD, Other → write it), experience list (1, 2, 3, 5 years, more than 5 = 6, more than 10 = 11, stored as years),
+  subject tick boxes, Freelancing courses they can teach (`skills`), Arabic/Quran they can teach (`quran_interests`), timing, password.
+- **Welcome popup** after sign-up (web and app): username and password with Copy, Send to my WhatsApp (wa.me, free) and Continue.
+  Every short-form account gets a username (`Auth::uniqueUsername`); it is shown under Profile.
+- **Teachers sign in before approval** (`Auth::mayUseApp`, `Auth::isPendingTeacher`): a waiting teacher is signed in at once
+  (`register` returns tokens + `pending: true` for `short_form` clients), can look around and take **free** courses; the Router
+  answers `403 approval_pending` on every `teacher*` and `admin*` route, and paid course enrolment waits for approval. Web and app
+  show a "waiting for approval" card and a reduced menu. Rejected teachers still cannot sign in.
+- **Complete your profile**: `GET /me` returns `profile_completion {percent, missing[]}` for students (mobile, father's name, date of
+  birth, gender, school, area, parent's phone, email, timing). Card on the student home page (web and app); a reminder only.
+  Web Settings → My profile and the new app screen **More → My profile** hold every detail; `PATCH /me` now also takes `email`,
+  `guardian_phone`, `freelance_interest`, `quran_interests` and `phone` (only when the account has none).
+- **Freelancing Courses by interest** (`user_profiles.freelance_interest`: 1 show, 0 hide, NULL = never asked → shown, owner's
+  decision): `GET /courses` hides freelancing (category) courses from students who said no; academic courses and courses the
+  student already joined or asked for stay visible. Profile switch "Show me Freelancing Courses". Teachers and admins see all.
+- Website assets `?v=31`. Tests: `smoke_v26.py`; `smoke_test.py` now expects a waiting teacher to sign in with tools locked.
+- Upgrade: run `cron/migrate_v26.php` once.
+
 ## Version 2.5 (versionCode 15) — Google Play readiness
 
 - **Two app editions** (`productFlavors`, dimension `store`): `site` (the APK on learnfastacademy.site, self-updating as before) and
