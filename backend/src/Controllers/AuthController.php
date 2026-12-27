@@ -24,22 +24,25 @@ final class AuthController
         $common = [
             'name' => 'required|min:2|max:120',
             'email' => 'email|max:190',
-            'phone' => 'required|phone',
+            // v2.6: the student form is short — mobile number optional (they sign in with their username); teachers still give it
+            'phone' => ($role === 'teacher' ? 'required|' : '') . 'phone',
             'whatsapp' => 'phone',
             'password' => 'required|min:8|max:72',
-            'subjects' => 'required|max:500',
-            'preferred_timing' => 'required|max:200',
+            'subjects' => ($role === 'teacher' ? 'required|' : '') . 'max:500',
+            'preferred_timing' => ($role === 'teacher' ? 'required|' : '') . 'max:200',
             'area' => 'max:160',
             'teacher_code' => 'max:100',
             // v1.6 optional extras (older app versions simply do not send them)
             'username' => 'max:30', 'father_name' => 'max:120', 'dob' => 'max:10', 'gender' => 'in:male,female,other',
             'school' => 'max:160',
+            'show_freelancing' => 'bool', // v2.6 "interested in Freelancing Courses?" (students)
         ];
         // v2.1: a student who picks at least one freelancing course may skip the school class and subjects
         $skillsOnly = $role === 'student' && trim((string) ($r->body()['skill_interests'] ?? '')) !== '';
-        if ($skillsOnly) $common['subjects'] = 'max:500';
+        // v2.6: a teacher who only teaches freelancing courses may skip the school subjects
+        if ($role === 'teacher' && trim((string) ($r->body()['skills'] ?? '')) !== '') $common['subjects'] = 'max:500';
         $extra = $role === 'student'
-            ? ['class_level' => ($skillsOnly ? '' : 'required|') . 'max:60', 'guardian_phone' => 'required|phone', 'parent_name' => 'max:120', 'guardian_whatsapp' => 'phone',
+            ? ['class_level' => ($skillsOnly ? '' : 'required|') . 'max:60', 'guardian_phone' => 'phone', 'parent_name' => 'max:120', 'guardian_whatsapp' => 'phone',
                'skill_interests' => 'max:500']
             : ['qualification' => 'required|max:160', 'experience_years' => 'int', 'bio' => 'max:600', 'skills' => 'max:500', 'other_skills' => 'max:300'];
         $d = V::check($r->body(), $common + $extra);
@@ -47,9 +50,9 @@ final class AuthController
         if (isset($d['experience_years']) && ($d['experience_years'] < 0 || $d['experience_years'] > 60)) {
             throw HttpError::validation(['experience_years' => 'Enter years between 0 and 60.']);
         }
-        $phone = V::normalizePhone($d['phone']);
+        $phone = isset($d['phone']) && $d['phone'] !== '' ? V::normalizePhone($d['phone']) : null;
         $email = isset($d['email']) ? strtolower($d['email']) : null;
-        if (Db::value('SELECT 1 FROM users WHERE phone = ?', [$phone])) {
+        if ($phone !== null && Db::value('SELECT 1 FROM users WHERE phone = ?', [$phone])) {
             throw HttpError::validation(['phone' => 'An account with this mobile number already exists. Sign in instead.']);
         }
         if ($email && Db::value('SELECT 1 FROM users WHERE email = ?', [$email])) {
@@ -59,6 +62,8 @@ final class AuthController
         if ($username !== null && Db::value('SELECT 1 FROM users WHERE username = ?', [$username])) {
             throw HttpError::validation(['username' => 'This username is taken. Please choose another.']);
         }
+        // v2.6: everyone gets a username (made from the name when none was typed) and sees it once after sign-up
+        $username ??= Auth::uniqueUsername($d['name'], $role);
 
         // v1.4: students always go straight to their panel; each class or course they want needs approval instead.
         $needsApproval = $role === 'teacher' && Settings::on('teacher_approval_required');
@@ -79,6 +84,7 @@ final class AuthController
                 'username' => $username,
                 'password_hash' => password_hash($d['password'], PASSWORD_DEFAULT),
                 'approval_status' => $needsApproval ? 'pending' : 'approved',
+                'show_freelancing' => $role === 'student' && array_key_exists('show_freelancing', $d) ? (int) $d['show_freelancing'] : 1,
             ]);
             Auth::saveProfile($id, $d);
             return $id;
@@ -86,14 +92,16 @@ final class AuthController
         Notify::admins($role === 'teacher' ? 'new_teacher' : 'new_student',
             ($role === 'teacher' ? 'New teacher sign-up: ' : 'New student sign-up: ') . $d['name'],
             $needsApproval ? 'Waiting for your approval.' : null, '/app/people');
-        if ($needsApproval) {
+        $user = Db::one('SELECT * FROM users WHERE id = ?', [$id]);
+        if ($needsApproval && Auth::legacyClient($r)) {
+            // apps before 2.6 do not know the "waiting for approval" dashboard, so their teachers still wait outside
             return [
                 'pending' => true,
                 'message' => 'Thank you! Your teacher account request was sent to the academy admin. You can sign in once it is approved.',
             ];
         }
-        $user = Db::one('SELECT * FROM users WHERE id = ?', [$id]);
-        return Auth::issueTokens($user, $r->header('user-agent'));
+        // v2.6: a new teacher signs in straight away; teacher tools open once the admin approves them
+        return Auth::issueTokens($user, $r->header('user-agent')) + ['pending' => $needsApproval, 'username' => $username];
     }
 
     public static function login(Request $r): array
@@ -107,7 +115,7 @@ final class AuthController
         if (!$user || !$user['password_hash'] || !password_verify($d['password'], $user['password_hash'])) {
             throw new HttpError(401, 'invalid_credentials', 'Incorrect email/phone or password.');
         }
-        Auth::assertCanSignIn($user);
+        Auth::assertCanSignIn($user, Auth::legacyClient($r));
         return Auth::issueTokens($user, $r->header('user-agent'));
     }
 
@@ -121,10 +129,10 @@ final class AuthController
         ) ?? throw new HttpError(401, 'session_expired', 'Your session has expired. Please sign in again.');
         Db::exec('UPDATE refresh_tokens SET revoked = 1 WHERE id = ?', [$row['id']]);
         $user = Db::one('SELECT * FROM users WHERE id = ?', [$row['user_id']]);
-        if (!$user || !$user['is_active'] || $user['approval_status'] !== 'approved') {
+        if (!$user || !$user['is_active'] || !Auth::mayUseApp($user)) {
             throw new HttpError(401, 'session_expired', 'Your session has expired. Please sign in again.');
         }
-        Auth::assertCanSignIn($user); // e.g. student access paused → 403 with the reason
+        Auth::assertCanSignIn($user, Auth::legacyClient($r)); // e.g. student access paused → 403 with the reason
         return Auth::issueTokens($user, $row['device']);
     }
 
@@ -161,11 +169,27 @@ final class AuthController
             'username' => 'max:30', 'father_name' => 'max:120', 'dob' => 'max:10', 'gender' => 'in:male,female,other', 'school' => 'max:160',
             'guardian_whatsapp' => 'phone', 'skills' => 'max:500', 'other_skills' => 'max:300',
             'skill_interests' => 'max:500', // v2.1
+            // v2.6: details the short sign-up form no longer asks for are added here later ("Complete your profile")
+            'show_freelancing' => 'bool', 'phone' => 'phone', 'email' => 'email|max:190', 'guardian_phone' => 'phone',
         ]);
         self::checkExtras($d);
         if (isset($d['username']) && Db::value('SELECT 1 FROM users WHERE username = ? AND id <> ?', [$d['username'], $r->user['id']])) {
             throw HttpError::validation(['username' => 'This username is taken. Please choose another.']);
         }
+        if (isset($d['phone'])) {
+            $d['phone'] = V::normalizePhone($d['phone']);
+            if (Db::value('SELECT 1 FROM users WHERE phone = ? AND id <> ?', [$d['phone'], $r->user['id']])) {
+                throw HttpError::validation(['phone' => 'Another account already uses this mobile number.']);
+            }
+        }
+        if (isset($d['email'])) {
+            $d['email'] = strtolower($d['email']);
+            if (Db::value('SELECT 1 FROM users WHERE email = ? AND id <> ?', [$d['email'], $r->user['id']])) {
+                throw HttpError::validation(['email' => 'Another account already uses this email.']);
+            }
+        }
+        if (isset($d['guardian_phone'])) $d['guardian_phone'] = V::normalizePhone($d['guardian_phone']);
+        if (isset($d['show_freelancing'])) $d['show_freelancing'] = (int) $d['show_freelancing'];
         if (isset($d['whatsapp'])) $d['whatsapp'] = V::normalizePhone($d['whatsapp']);
         Auth::saveProfile((int) $r->user['id'], $d);
         $d = array_diff_key($d, array_flip(Auth::PROFILE_FIELDS));

@@ -151,7 +151,8 @@ final class AdminController
         Db::update('users', (int) $u['id'], ['approval_status' => $status]);
         if ($status === 'rejected') Db::exec('UPDATE refresh_tokens SET revoked = 1 WHERE user_id = ?', [$u['id']]);
         Audit::log($r->user, 'user.' . ($status === 'approved' ? 'approve' : 'reject'), 'user', (int) $u['id']);
-        if ($status === 'approved') Notify::users((int) $u['id'], 'account_approved', 'Welcome to Learn Fast Academy', 'Your account was approved.');
+        if ($status === 'approved') Notify::users((int) $u['id'], 'account_approved', 'Welcome to Learn Fast Academy',
+            $u['role'] === 'teacher' ? 'Your teacher account was approved. Classes, students and teacher tools are now open.' : 'Your account was approved.');
         return self::row(self::find((int) $u['id']));
     }
 

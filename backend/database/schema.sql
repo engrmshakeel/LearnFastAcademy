@@ -26,6 +26,7 @@ CREATE TABLE IF NOT EXISTS users (
   extended_access TINYINT(1)   NOT NULL DEFAULT 0, -- v1.4 co-admin: teacher with admin-panel access
   must_change_password TINYINT(1) NOT NULL DEFAULT 0, -- v2.1 temporary password from the admin: choose own at first sign-in
   show_credits    TINYINT(1)   NOT NULL DEFAULT 1, -- v2.1 the main admin can hide About & Credits for this person
+  show_freelancing TINYINT(1)  NOT NULL DEFAULT 1, -- v2.6 show Freelancing Courses (students choose at sign-up)
   avatar_file_id  BIGINT UNSIGNED NULL,
   deleted_at  DATETIME NULL, -- v2.5: the person deleted their own account (row kept, anonymised)
   is_active       TINYINT(1)   NOT NULL DEFAULT 1,

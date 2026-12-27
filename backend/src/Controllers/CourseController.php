@@ -48,6 +48,11 @@ final class CourseController
                 [$r->user['id'], $r->user['id']],
             )), static fn ($c) => !in_array($c['id'], $seen, true));
             $out = array_merge($out, array_values($mine));
+            // v2.6: a student who said "not interested" does not see freelancing courses (academic courses and the
+            // courses they already joined stay); they can switch this on in their profile
+            if ($r->user['role'] === 'student' && isset($r->user['show_freelancing']) && !(int) $r->user['show_freelancing']) {
+                $out = array_values(array_filter($out, static fn ($c) => !$c['is_professional'] || $c['has_access'] || !in_array($c['my_status'], [null, 'none'], true)));
+            }
         }
         return $out;
     }
@@ -145,6 +150,9 @@ final class CourseController
             throw new HttpError(409, 'already_enrolled', 'You are already enrolled in this course.');
         }
         $price = (float) ($c['price'] ?? 0);
+        if ($price > 0 && Auth::isPendingTeacher($r->user)) { // v2.6: free courses only until the academy approves the teacher
+            throw new HttpError(403, 'teacher_pending', 'Paid courses open once your teacher account is approved by the academy. Free courses are open now.');
+        }
         if ($price <= 0) { // free course: unlock straight away
             $eid = Db::insert('course_enrollments', ['batch_id' => $id, 'student_id' => $sid, 'amount' => 0, 'method' => 'free']);
             self::activate($eid, null, null);

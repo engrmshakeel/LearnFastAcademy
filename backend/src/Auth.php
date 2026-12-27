@@ -40,8 +40,25 @@ final class Auth
             if ($claims && ($claims['typ'] ?? '') !== 'access') $claims = null;
         }
         if (!$claims) return null;
-        $user = Db::one("SELECT * FROM users WHERE id = ? AND is_active = 1 AND approval_status = 'approved'", [$claims['sub']]);
-        return $user ? self::effective($user) : null;
+        $user = Db::one('SELECT * FROM users WHERE id = ? AND is_active = 1', [$claims['sub']]);
+        return $user && self::mayUseApp($user) ? self::effective($user) : null;
+    }
+
+    /** v2.6: approved people, plus teachers still waiting for approval (they look around; teacher tools stay locked). */
+    public static function mayUseApp(array $user): bool
+    {
+        return $user['approval_status'] === 'approved' || self::isPendingTeacher($user);
+    }
+
+    public static function isPendingTeacher(array $user): bool
+    {
+        return ($user['approval_status'] ?? '') === 'pending' && ($user['real_role'] ?? $user['role']) === 'teacher';
+    }
+
+    /** v2.6: Android apps before 2.6 cannot show the "waiting for approval" dashboard; the website always can. */
+    public static function legacyClient(Request $r): bool
+    {
+        return (bool) preg_match('#LearnFastAcademy/(1\.\d+|2\.[0-5])\b#', (string) $r->header('user-agent'));
     }
 
     /**
@@ -59,10 +76,10 @@ final class Auth
     }
 
     /** Sign-in gate shared by login, refresh and every request. */
-    public static function assertCanSignIn(array $user): void
+    public static function assertCanSignIn(array $user, bool $legacy = true): void
     {
         if (!$user['is_active']) throw HttpError::forbidden('This account has been deactivated. Contact your academy.');
-        if ($user['approval_status'] === 'pending') {
+        if ($user['approval_status'] === 'pending' && ($legacy || !self::isPendingTeacher($user))) {
             throw new HttpError(403, 'approval_pending', 'Your account is waiting for approval by the academy. Please try again later.');
         }
         if ($user['approval_status'] === 'rejected') {
@@ -76,6 +93,11 @@ final class Auth
     public static function require(Request $req, ?string $role = null): array
     {
         $user = $req->user ?? throw new HttpError(401, 'unauthenticated', 'Please sign in again.');
+        // v2.6: a teacher waiting for approval may look around and take free courses, but not use teacher or admin tools
+        if ($role !== null && $role !== 'student' && self::isPendingTeacher($user)) {
+            throw new HttpError(403, 'teacher_pending',
+                'Your teacher account is waiting for approval by the academy. Classes, students and other teacher tools open once you are approved.');
+        }
         // v1.6: "admin:perm" / "teacher:perm" — the role, then the user's permission
         if ($role !== null && str_contains($role, ':')) {
             [$role, $perm] = explode(':', $role, 2);
@@ -118,6 +140,7 @@ final class Auth
             'extended_access' => !empty($u['extended_access']),
             'must_change_password' => !empty($u['must_change_password']),            // v2.1 temporary password from the admin
             'show_credits' => !array_key_exists('show_credits', $u) || (bool) $u['show_credits'], // v2.1 per-person switch
+            'show_freelancing' => !array_key_exists('show_freelancing', $u) || (bool) $u['show_freelancing'], // v2.6
         ];
     }
 
